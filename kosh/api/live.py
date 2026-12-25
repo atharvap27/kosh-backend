@@ -1,0 +1,103 @@
+"""The live channel. A socket says "server is here" every few seconds, and names what changed."""
+
+import asyncio
+import contextlib
+import json
+
+from fastapi import APIRouter, Request, WebSocket, WebSocketDisconnect
+
+from kosh.api.access import app_of, device, office
+from kosh.api.routing import entered
+from kosh.api.shapes import LiveTicket
+from kosh.core.context import Context
+from kosh.core.database import Database
+from kosh.core.live import LiveChannel, Ticket, new_ticket, use_ticket
+from kosh.core.problems import Problem
+from kosh.core.redis import RedisProblem
+from kosh.identity import devices, owners
+from kosh.settings import get_settings
+
+router = APIRouter()
+
+SAYS_HELLO_EVERY = 4
+CHECKS_ACCESS_EVERY = 30
+WAITS_FOR_TICKET = 5
+NO_ACCESS = 4401
+
+
+@router.post("/live/ticket")
+async def get_live_ticket(request: Request) -> LiveTicket:
+    async with entered(request, office if app_of(request) == "office" else device) as context:
+        session = request.state.session if app_of(request) == "office" else None
+        ticket = Ticket(context.restaurant_id, context.device, session)
+    try:
+        return LiveTicket(ticket=await new_ticket(ticket), url=get_settings().live_url)
+    except RedisProblem:
+        raise Problem(503, "no-live-channel", "Live updates are not there right now.") from None
+
+
+@router.websocket("/live")
+async def live(socket: WebSocket) -> None:
+    if not _is_our_address(socket):
+        await socket.close(NO_ACCESS)
+        return
+    await socket.accept()
+    # The ticket comes as the first message, because addresses end up in logs.
+    try:
+        key = await asyncio.wait_for(socket.receive_text(), WAITS_FOR_TICKET)
+        ticket = await use_ticket(key)
+    except (TimeoutError, WebSocketDisconnect, KeyError, *RedisProblem):
+        ticket = None
+    if ticket is None:
+        with contextlib.suppress(RuntimeError):
+            await socket.close(NO_ACCESS)
+        return
+    channel: LiveChannel = socket.app.state.live
+    listener = channel.join(ticket.restaurant)
+    tasks = [
+        asyncio.create_task(_send_news(socket, listener.news)),
+        asyncio.create_task(_until_closed(socket)),
+        asyncio.create_task(_until_no_access(socket.app.state.database, ticket)),
+    ]
+    try:
+        await asyncio.wait(tasks, return_when=asyncio.FIRST_COMPLETED)
+    finally:
+        channel.leave(listener)
+        for task in tasks:
+            task.cancel()
+        await asyncio.gather(*tasks, return_exceptions=True)
+        with contextlib.suppress(RuntimeError):
+            await socket.close(NO_ACCESS)
+
+
+def _is_our_address(socket: WebSocket) -> bool:
+    """Browsers always say which page opens a socket."""
+    origin = socket.headers.get("Origin", "")
+    return origin in get_settings().origins or origin.split("://")[-1] == socket.headers.get("Host")
+
+
+async def _send_news(socket: WebSocket, news: asyncio.Queue[list[str]]) -> None:
+    while True:
+        try:
+            topics = await asyncio.wait_for(news.get(), SAYS_HELLO_EVERY)
+        except TimeoutError:
+            topics = []
+        await socket.send_text(json.dumps({"topics": topics}))
+
+
+async def _until_closed(socket: WebSocket) -> None:
+    with contextlib.suppress(WebSocketDisconnect):
+        while True:
+            await socket.receive_text()
+
+
+async def _until_no_access(database: Database, ticket: Ticket) -> None:
+    """Ends when the device was removed or the owner signed out. Also keeps the device "online" in the Back office."""
+    while True:
+        await asyncio.sleep(CHECKS_ACCESS_EVERY)
+        async with database.transaction(ticket.restaurant) as tx:
+            context = Context(tx, restaurant=ticket.restaurant)
+            if ticket.device and not await devices.still_works(context, ticket.device):
+                return
+            if ticket.session and not await owners.is_open(context, ticket.session):
+                return

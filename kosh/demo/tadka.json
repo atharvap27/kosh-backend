@@ -1,0 +1,1462 @@
+{
+ "name": "Tadka House",
+ "city": "Pune",
+ "owner": "Harpreet Bedi",
+ "outlets": [
+  {
+   "id": "main",
+   "name": "Koregaon Park",
+   "phone": "020 0000 0147",
+   "address": "Lane 6, Koregaon Park, Pune 411001",
+   "gstin": "27ABCDE1234F1Z5",
+   "fssai": "11526000000147",
+   "hours": [
+    {
+     "days": "Monday to Thursday",
+     "opens": "12:00",
+     "closes": "23:30",
+     "pickup": "23:00"
+    },
+    {
+     "days": "Friday to Sunday",
+     "opens": "12:00",
+     "closes": "00:30",
+     "pickup": "00:00"
+    }
+   ],
+   "ways": [
+    "upi",
+    "cash",
+    "card",
+    "online"
+   ],
+   "upiId": "tadkahouse@examplebank",
+   "openingCash": 300000,
+   "zReportTo": "9822000101",
+   "prefix": "KP/26-27/",
+   "areas": [
+    {
+     "name": "Main hall",
+     "letter": "T",
+     "seats": [
+      2,
+      4,
+      4,
+      6,
+      2,
+      4,
+      4,
+      2,
+      6,
+      6
+     ]
+    },
+    {
+     "name": "Terrace",
+     "letter": "R",
+     "seats": [
+      4,
+      4,
+      2,
+      2
+     ]
+    },
+    {
+     "name": "Family room",
+     "letter": "F",
+     "seats": [
+      10,
+      8
+     ]
+    }
+   ],
+   "staff": [
+    {
+     "id": "sunita",
+     "name": "Sunita Pawar",
+     "role": "Cashier",
+     "mobile": "9822000110",
+     "pin": "1234"
+    },
+    {
+     "id": "imran",
+     "name": "Imran Shaikh",
+     "role": "Cashier",
+     "mobile": "9822000111",
+     "pin": "2345"
+    },
+    {
+     "id": "kavita",
+     "name": "Kavita Joshi",
+     "role": "Manager",
+     "mobile": "9822000112",
+     "pin": "9876"
+    },
+    {
+     "id": "ramesh",
+     "name": "Ramesh Yadav",
+     "role": "Head chef",
+     "mobile": "9822000113",
+     "pin": "5678"
+    },
+    {
+     "id": "deepak",
+     "name": "Deepak Rawat",
+     "role": "Tandoor chef",
+     "mobile": "9822000114",
+     "pin": "6789"
+    },
+    {
+     "id": "pooja",
+     "name": "Pooja Kale",
+     "role": "Captain",
+     "mobile": "9822000115",
+     "pin": "3456"
+    },
+    {
+     "id": "arjun",
+     "name": "Arjun Thapa",
+     "role": "Captain",
+     "mobile": "9822000116",
+     "pin": "4567"
+    },
+    {
+     "id": "meena",
+     "name": "Meena Solanki",
+     "role": "Helper",
+     "mobile": "9822000117",
+     "pin": "7890"
+    }
+   ]
+  },
+  {
+   "id": "baner",
+   "name": "Baner",
+   "phone": "020 0000 0151",
+   "address": "High Street, Baner, Pune 411045",
+   "gstin": "27ABCDE1234F1Z5",
+   "fssai": "11526000000151",
+   "hours": [
+    {
+     "days": "Every day",
+     "opens": "12:00",
+     "closes": "23:30",
+     "pickup": "23:00"
+    }
+   ],
+   "ways": [
+    "upi",
+    "cash",
+    "card",
+    "online"
+   ],
+   "upiId": "tadkahouse@examplebank",
+   "openingCash": 300000,
+   "zReportTo": "9822000101",
+   "prefix": "BA/26-27/",
+   "areas": [],
+   "staff": [
+    {
+     "id": "rekha",
+     "name": "Rekha Jadhav",
+     "role": "Cashier",
+     "mobile": "9822000120",
+     "pin": "5204"
+    },
+    {
+     "id": "yusuf",
+     "name": "Yusuf Khan",
+     "role": "Cashier",
+     "mobile": "9822000121",
+     "pin": "5214"
+    },
+    {
+     "id": "prakash",
+     "name": "Prakash Desai",
+     "role": "Manager",
+     "mobile": "9822000122",
+     "pin": "5224"
+    },
+    {
+     "id": "ganesh",
+     "name": "Ganesh Pawar",
+     "role": "Head chef",
+     "mobile": "9822000123",
+     "pin": "5234"
+    },
+    {
+     "id": "nitin",
+     "name": "Nitin More",
+     "role": "Captain",
+     "mobile": "9822000124",
+     "pin": "5244"
+    },
+    {
+     "id": "sana",
+     "name": "Sana Mulla",
+     "role": "Captain",
+     "mobile": "9822000125",
+     "pin": "5254"
+    }
+   ]
+  }
+ ],
+ "categories": [
+  {
+   "name": "Starters",
+   "hindi": "स्टार्टर",
+   "gst": "5%"
+  },
+  {
+   "name": "Veg mains",
+   "hindi": "सब्ज़ी",
+   "gst": "5%"
+  },
+  {
+   "name": "Non-veg mains",
+   "hindi": "नॉन-वेज",
+   "gst": "5%"
+  },
+  {
+   "name": "Breads",
+   "hindi": "रोटी और नान",
+   "gst": "5%"
+  },
+  {
+   "name": "Rice",
+   "hindi": "चावल",
+   "gst": "5%"
+  },
+  {
+   "name": "Drinks",
+   "hindi": "पेय",
+   "gst": "5%"
+  },
+  {
+   "name": "Desserts",
+   "hindi": "मिठाई",
+   "gst": "5%"
+  }
+ ],
+ "addOns": [
+  {
+   "id": "butter",
+   "name": "Extra butter",
+   "hindi": "एक्स्ट्रा बटर",
+   "price": 3000
+  },
+  {
+   "id": "chutney",
+   "name": "Extra mint chutney",
+   "hindi": "एक्स्ट्रा पुदीना चटनी",
+   "price": 2000
+  },
+  {
+   "id": "glaze",
+   "name": "Butter glaze",
+   "hindi": "बटर ग्लेज़",
+   "price": 3000
+  },
+  {
+   "id": "boneless",
+   "name": "Boneless pieces",
+   "hindi": "बोनलेस पीस",
+   "price": 6000
+  },
+  {
+   "id": "onion",
+   "name": "Onion salad",
+   "hindi": "प्याज़ का सलाद",
+   "price": 0
+  },
+  {
+   "id": "raita",
+   "name": "Raita",
+   "hindi": "रायता",
+   "price": 5000
+  }
+ ],
+ "dishes": [
+  {
+   "code": 101,
+   "letters": "PT",
+   "name": "Paneer Tikka",
+   "hindi": "पनीर टिक्का",
+   "category": "Starters",
+   "station": "Tandoor",
+   "gst": "5%",
+   "description": "Soft paneer in spiced yoghurt, from the tandoor",
+   "descriptionHindi": "मसालेदार दही में नरम पनीर, तंदूर से",
+   "food": "veg",
+   "price": 28000,
+   "otherPrices": {
+    "baner": 26500
+   },
+   "notAt": [],
+   "addOns": [
+    "chutney",
+    "glaze",
+    "onion"
+   ],
+   "popular": true,
+   "soldOn": [
+    "dine-in",
+    "takeaway",
+    "table-qr",
+    "website"
+   ],
+   "sizes": []
+  },
+  {
+   "code": 102,
+   "letters": "HBK",
+   "name": "Hara Bhara Kebab",
+   "hindi": "हरा भरा कबाब",
+   "category": "Starters",
+   "station": "Curry & fry",
+   "gst": "5%",
+   "description": "Spinach, peas and potato, crisp outside",
+   "descriptionHindi": "पालक, मटर और आलू, ऊपर से करारे",
+   "food": "veg",
+   "price": 22000,
+   "otherPrices": {
+    "baner": 20500
+   },
+   "notAt": [],
+   "addOns": [
+    "chutney",
+    "onion"
+   ],
+   "popular": false,
+   "soldOn": [
+    "dine-in",
+    "takeaway",
+    "table-qr",
+    "website"
+   ],
+   "sizes": []
+  },
+  {
+   "code": 103,
+   "letters": "TM",
+   "name": "Tandoori Mushroom",
+   "hindi": "तंदूरी मशरूम",
+   "category": "Starters",
+   "station": "Tandoor",
+   "gst": "5%",
+   "description": "Mushrooms in garlic yoghurt, from the tandoor",
+   "descriptionHindi": "लहसुन वाले दही में मशरूम, तंदूर से",
+   "food": "veg",
+   "price": 26000,
+   "otherPrices": {
+    "baner": 24500
+   },
+   "notAt": [],
+   "addOns": [
+    "chutney",
+    "glaze",
+    "onion"
+   ],
+   "popular": false,
+   "soldOn": [
+    "dine-in",
+    "takeaway",
+    "table-qr",
+    "website"
+   ],
+   "sizes": []
+  },
+  {
+   "code": 104,
+   "letters": "DKK",
+   "name": "Dahi Ke Kebab",
+   "hindi": "दही के कबाब",
+   "category": "Starters",
+   "station": "Curry & fry",
+   "gst": "5%",
+   "description": "Hung curd, crisp outside and soft inside",
+   "descriptionHindi": "गाढ़ा दही, बाहर से करारा, अंदर से नरम",
+   "food": "veg",
+   "price": 24000,
+   "otherPrices": {
+    "baner": 22500
+   },
+   "notAt": [],
+   "addOns": [
+    "chutney",
+    "onion"
+   ],
+   "popular": false,
+   "soldOn": [
+    "dine-in",
+    "takeaway",
+    "table-qr",
+    "website"
+   ],
+   "sizes": []
+  },
+  {
+   "code": 105,
+   "letters": "CT",
+   "name": "Chicken Tikka",
+   "hindi": "चिकन टिक्का",
+   "category": "Starters",
+   "station": "Tandoor",
+   "gst": "5%",
+   "description": "Boneless chicken in yoghurt and spices",
+   "descriptionHindi": "दही और मसालों में बिना हड्डी का चिकन",
+   "food": "non-veg",
+   "price": 34000,
+   "otherPrices": {
+    "baner": 32000
+   },
+   "notAt": [],
+   "addOns": [
+    "chutney",
+    "glaze",
+    "onion"
+   ],
+   "popular": true,
+   "soldOn": [
+    "dine-in",
+    "takeaway",
+    "table-qr",
+    "website"
+   ],
+   "sizes": []
+  },
+  {
+   "code": 106,
+   "letters": "TC",
+   "name": "Tandoori Chicken",
+   "hindi": "तंदूरी चिकन",
+   "category": "Starters",
+   "station": "Tandoor",
+   "gst": "5%",
+   "description": "Marinated overnight, cooked on the bone",
+   "descriptionHindi": "रात भर मसाले में रखा, हड्डी के साथ पका",
+   "food": "non-veg",
+   "price": 32000,
+   "otherPrices": {
+    "baner": 30000
+   },
+   "notAt": [],
+   "addOns": [
+    "chutney",
+    "glaze",
+    "onion"
+   ],
+   "popular": false,
+   "soldOn": [
+    "dine-in",
+    "takeaway",
+    "table-qr"
+   ],
+   "sizes": [
+    {
+     "name": "Half",
+     "hindi": "हाफ",
+     "price": 32000,
+     "otherPrices": {
+      "baner": 30000
+     }
+    },
+    {
+     "name": "Full",
+     "hindi": "फुल",
+     "price": 58000,
+     "otherPrices": {
+      "baner": 55000
+     }
+    }
+   ]
+  },
+  {
+   "code": 107,
+   "letters": "MSK",
+   "name": "Mutton Seekh Kebab",
+   "hindi": "मटन सीख कबाब",
+   "category": "Starters",
+   "station": "Tandoor",
+   "gst": "5%",
+   "description": "Minced mutton with herbs, grilled on a skewer",
+   "descriptionHindi": "हरे मसाले वाला मटन कीमा, सीख पर सिका",
+   "food": "non-veg",
+   "price": 38000,
+   "otherPrices": {
+    "baner": 35500
+   },
+   "notAt": [],
+   "addOns": [
+    "chutney",
+    "glaze",
+    "onion"
+   ],
+   "popular": false,
+   "soldOn": [
+    "dine-in",
+    "takeaway",
+    "table-qr",
+    "website"
+   ],
+   "sizes": []
+  },
+  {
+   "code": 108,
+   "letters": "AF",
+   "name": "Amritsari Fish",
+   "hindi": "अमृतसरी फ़िश",
+   "category": "Starters",
+   "station": "Curry & fry",
+   "gst": "5%",
+   "description": "Fish in gram flour batter with ajwain",
+   "descriptionHindi": "अजवाइन वाले बेसन में तली मछली",
+   "food": "non-veg",
+   "price": 42000,
+   "otherPrices": {
+    "baner": 39500
+   },
+   "notAt": [],
+   "addOns": [
+    "chutney",
+    "glaze",
+    "onion"
+   ],
+   "popular": true,
+   "soldOn": [
+    "dine-in",
+    "takeaway",
+    "table-qr",
+    "website"
+   ],
+   "sizes": []
+  },
+  {
+   "code": 201,
+   "letters": "DM",
+   "name": "Dal Makhani",
+   "hindi": "दाल मखनी",
+   "category": "Veg mains",
+   "station": "Curry & fry",
+   "gst": "5%",
+   "description": "Black lentils cooked all night with butter",
+   "descriptionHindi": "रात भर मक्खन के साथ पकी काली दाल",
+   "food": "veg",
+   "price": 26000,
+   "otherPrices": {
+    "baner": 24500
+   },
+   "notAt": [],
+   "addOns": [
+    "butter"
+   ],
+   "popular": true,
+   "soldOn": [
+    "dine-in",
+    "takeaway",
+    "table-qr",
+    "website"
+   ],
+   "sizes": []
+  },
+  {
+   "code": 202,
+   "letters": "DT",
+   "name": "Dal Tadka",
+   "hindi": "दाल तड़का",
+   "category": "Veg mains",
+   "station": "Curry & fry",
+   "gst": "5%",
+   "description": "Yellow lentils with garlic, cumin and ghee",
+   "descriptionHindi": "लहसुन, जीरे और घी के तड़के वाली पीली दाल",
+   "food": "veg",
+   "price": 21000,
+   "otherPrices": {
+    "baner": 19500
+   },
+   "notAt": [],
+   "addOns": [
+    "butter"
+   ],
+   "popular": true,
+   "soldOn": [
+    "dine-in",
+    "takeaway",
+    "table-qr",
+    "website"
+   ],
+   "sizes": []
+  },
+  {
+   "code": 203,
+   "letters": "PBM",
+   "name": "Paneer Butter Masala",
+   "hindi": "पनीर बटर मसाला",
+   "category": "Veg mains",
+   "station": "Curry & fry",
+   "gst": "5%",
+   "description": "Paneer in a rich tomato and butter gravy",
+   "descriptionHindi": "टमाटर और मक्खन की गाढ़ी ग्रेवी में पनीर",
+   "food": "veg",
+   "price": 31000,
+   "otherPrices": {
+    "baner": 29000
+   },
+   "notAt": [],
+   "addOns": [
+    "butter"
+   ],
+   "popular": true,
+   "soldOn": [
+    "dine-in",
+    "takeaway",
+    "table-qr",
+    "website"
+   ],
+   "sizes": []
+  },
+  {
+   "code": 204,
+   "letters": "PP",
+   "name": "Palak Paneer",
+   "hindi": "पालक पनीर",
+   "category": "Veg mains",
+   "station": "Curry & fry",
+   "gst": "5%",
+   "description": "Paneer in a smooth spinach gravy, light spice",
+   "descriptionHindi": "पालक की ग्रेवी में पनीर, कम तीखा",
+   "food": "veg",
+   "price": 29000,
+   "otherPrices": {
+    "baner": 27500
+   },
+   "notAt": [],
+   "addOns": [
+    "butter"
+   ],
+   "popular": false,
+   "soldOn": [
+    "dine-in",
+    "takeaway",
+    "table-qr",
+    "website"
+   ],
+   "sizes": []
+  },
+  {
+   "code": 205,
+   "letters": "KP",
+   "name": "Kadhai Paneer",
+   "hindi": "कड़ाही पनीर",
+   "category": "Veg mains",
+   "station": "Curry & fry",
+   "gst": "5%",
+   "description": "Paneer with peppers and onion, medium spicy",
+   "descriptionHindi": "शिमला मिर्च और प्याज़ के साथ पनीर, थोड़ा तीखा",
+   "food": "veg",
+   "price": 31000,
+   "otherPrices": {
+    "baner": 29000
+   },
+   "notAt": [],
+   "addOns": [],
+   "popular": true,
+   "soldOn": [
+    "dine-in",
+    "takeaway",
+    "table-qr",
+    "website"
+   ],
+   "sizes": []
+  },
+  {
+   "code": 206,
+   "letters": "CM",
+   "name": "Chole Masala",
+   "hindi": "छोले मसाला",
+   "category": "Veg mains",
+   "station": "Curry & fry",
+   "gst": "5%",
+   "description": "Chickpeas in a dark, tangy gravy",
+   "descriptionHindi": "खट्टी और मसालेदार ग्रेवी में छोले",
+   "food": "veg",
+   "price": 23000,
+   "otherPrices": {
+    "baner": 21500
+   },
+   "notAt": [],
+   "addOns": [
+    "butter"
+   ],
+   "popular": true,
+   "soldOn": [
+    "dine-in",
+    "takeaway",
+    "table-qr",
+    "website"
+   ],
+   "sizes": []
+  },
+  {
+   "code": 207,
+   "letters": "AG",
+   "name": "Aloo Gobi",
+   "hindi": "आलू गोभी",
+   "category": "Veg mains",
+   "station": "Curry & fry",
+   "gst": "5%",
+   "description": "Dry potato and cauliflower with ginger",
+   "descriptionHindi": "अदरक के साथ आलू और गोभी की सूखी सब्ज़ी",
+   "food": "veg",
+   "price": 21000,
+   "otherPrices": {
+    "baner": 19500
+   },
+   "notAt": [],
+   "addOns": [],
+   "popular": false,
+   "soldOn": [
+    "dine-in",
+    "takeaway",
+    "table-qr",
+    "website"
+   ],
+   "sizes": []
+  },
+  {
+   "code": 208,
+   "letters": "BB",
+   "name": "Baingan Bharta",
+   "hindi": "बैंगन भरता",
+   "category": "Veg mains",
+   "station": "Curry & fry",
+   "gst": "5%",
+   "description": "Smoky brinjal, mashed with tomato and onion",
+   "descriptionHindi": "भुना बैंगन, टमाटर और प्याज़ के साथ",
+   "food": "veg",
+   "price": 23000,
+   "otherPrices": {
+    "baner": 21500
+   },
+   "notAt": [],
+   "addOns": [],
+   "popular": false,
+   "soldOn": [
+    "dine-in",
+    "takeaway",
+    "table-qr",
+    "website"
+   ],
+   "sizes": []
+  },
+  {
+   "code": 209,
+   "letters": "MK",
+   "name": "Malai Kofta",
+   "hindi": "मलाई कोफ़्ता",
+   "category": "Veg mains",
+   "station": "Curry & fry",
+   "gst": "5%",
+   "description": "Paneer and potato dumplings in a mild, creamy gravy",
+   "descriptionHindi": "मलाई वाली हल्की ग्रेवी में पनीर और आलू के कोफ़्ते",
+   "food": "veg",
+   "price": 30000,
+   "otherPrices": {
+    "baner": 28000
+   },
+   "notAt": [],
+   "addOns": [],
+   "popular": false,
+   "soldOn": [
+    "dine-in",
+    "takeaway",
+    "table-qr",
+    "website"
+   ],
+   "sizes": []
+  },
+  {
+   "code": 301,
+   "letters": "BC",
+   "name": "Butter Chicken",
+   "hindi": "बटर चिकन",
+   "category": "Non-veg mains",
+   "station": "Curry & fry",
+   "gst": "5%",
+   "description": "Tandoor chicken in tomato, butter and cream",
+   "descriptionHindi": "टमाटर, मक्खन और मलाई में तंदूरी चिकन",
+   "food": "non-veg",
+   "price": 39000,
+   "otherPrices": {
+    "baner": 36500
+   },
+   "notAt": [],
+   "addOns": [
+    "butter",
+    "boneless"
+   ],
+   "popular": true,
+   "soldOn": [
+    "dine-in",
+    "takeaway",
+    "table-qr",
+    "website"
+   ],
+   "sizes": []
+  },
+  {
+   "code": 302,
+   "letters": "KC",
+   "name": "Kadhai Chicken",
+   "hindi": "कड़ाही चिकन",
+   "category": "Non-veg mains",
+   "station": "Curry & fry",
+   "gst": "5%",
+   "description": "Chicken with peppers and crushed spices, spicy",
+   "descriptionHindi": "शिमला मिर्च और कुटे मसालों में चिकन, तीखा",
+   "food": "non-veg",
+   "price": 37000,
+   "otherPrices": {
+    "baner": 35000
+   },
+   "notAt": [],
+   "addOns": [
+    "butter",
+    "boneless"
+   ],
+   "popular": false,
+   "soldOn": [
+    "dine-in",
+    "takeaway",
+    "table-qr",
+    "website"
+   ],
+   "sizes": []
+  },
+  {
+   "code": 303,
+   "letters": "CC",
+   "name": "Chicken Curry",
+   "hindi": "चिकन करी",
+   "category": "Non-veg mains",
+   "station": "Curry & fry",
+   "gst": "5%",
+   "description": "Home style curry with onion and tomato",
+   "descriptionHindi": "प्याज़ और टमाटर की घर जैसी करी",
+   "food": "non-veg",
+   "price": 34000,
+   "otherPrices": {
+    "baner": 32000
+   },
+   "notAt": [],
+   "addOns": [
+    "boneless"
+   ],
+   "popular": true,
+   "soldOn": [
+    "dine-in",
+    "takeaway",
+    "table-qr",
+    "website"
+   ],
+   "sizes": []
+  },
+  {
+   "code": 304,
+   "letters": "MRJ",
+   "name": "Mutton Rogan Josh",
+   "hindi": "मटन रोगन जोश",
+   "category": "Non-veg mains",
+   "station": "Curry & fry",
+   "gst": "5%",
+   "description": "Slow cooked mutton from Kashmir",
+   "descriptionHindi": "धीमी आँच पर पका कश्मीरी मटन",
+   "food": "non-veg",
+   "price": 48000,
+   "otherPrices": {
+    "baner": 45000
+   },
+   "notAt": [
+    "baner"
+   ],
+   "addOns": [],
+   "popular": false,
+   "soldOn": [
+    "dine-in",
+    "takeaway",
+    "table-qr",
+    "website"
+   ],
+   "sizes": []
+  },
+  {
+   "code": 305,
+   "letters": "EC",
+   "name": "Egg Curry",
+   "hindi": "अंडा करी",
+   "category": "Non-veg mains",
+   "station": "Curry & fry",
+   "gst": "5%",
+   "description": "Three eggs in an onion and tomato gravy",
+   "descriptionHindi": "प्याज़ और टमाटर की ग्रेवी में तीन अंडे",
+   "food": "egg",
+   "price": 24000,
+   "otherPrices": {
+    "baner": 22500
+   },
+   "notAt": [],
+   "addOns": [],
+   "popular": false,
+   "soldOn": [
+    "dine-in",
+    "takeaway",
+    "table-qr",
+    "website"
+   ],
+   "sizes": []
+  },
+  {
+   "code": 306,
+   "letters": "KM",
+   "name": "Keema Matar",
+   "hindi": "कीमा मटर",
+   "category": "Non-veg mains",
+   "station": "Curry & fry",
+   "gst": "5%",
+   "description": "Minced mutton with green peas",
+   "descriptionHindi": "हरी मटर के साथ मटन कीमा",
+   "food": "non-veg",
+   "price": 43000,
+   "otherPrices": {
+    "baner": 40500
+   },
+   "notAt": [],
+   "addOns": [
+    "butter"
+   ],
+   "popular": false,
+   "soldOn": [
+    "dine-in",
+    "takeaway",
+    "table-qr",
+    "website"
+   ],
+   "sizes": []
+  },
+  {
+   "code": 401,
+   "letters": "TR",
+   "name": "Tandoori Roti",
+   "hindi": "तंदूरी रोटी",
+   "category": "Breads",
+   "station": "Tandoor",
+   "gst": "5%",
+   "description": "Whole wheat bread from the tandoor",
+   "descriptionHindi": "तंदूर में सिकी गेहूँ की रोटी",
+   "food": "veg",
+   "price": 3000,
+   "otherPrices": {
+    "baner": 3000
+   },
+   "notAt": [],
+   "addOns": [
+    "butter"
+   ],
+   "popular": true,
+   "soldOn": [
+    "dine-in",
+    "takeaway",
+    "table-qr",
+    "website"
+   ],
+   "sizes": []
+  },
+  {
+   "code": 402,
+   "letters": "BN",
+   "name": "Butter Naan",
+   "hindi": "बटर नान",
+   "category": "Breads",
+   "station": "Tandoor",
+   "gst": "5%",
+   "description": "Soft, brushed with butter",
+   "descriptionHindi": "नरम, मक्खन लगा हुआ",
+   "food": "veg",
+   "price": 6000,
+   "otherPrices": {
+    "baner": 5500
+   },
+   "notAt": [],
+   "addOns": [
+    "butter"
+   ],
+   "popular": true,
+   "soldOn": [
+    "dine-in",
+    "takeaway",
+    "table-qr",
+    "website"
+   ],
+   "sizes": []
+  },
+  {
+   "code": 403,
+   "letters": "GN",
+   "name": "Garlic Naan",
+   "hindi": "गार्लिक नान",
+   "category": "Breads",
+   "station": "Tandoor",
+   "gst": "5%",
+   "description": "Soft, with garlic and coriander",
+   "descriptionHindi": "नरम, लहसुन और हरे धनिये के साथ",
+   "food": "veg",
+   "price": 7500,
+   "otherPrices": {
+    "baner": 7000
+   },
+   "notAt": [],
+   "addOns": [
+    "butter"
+   ],
+   "popular": true,
+   "soldOn": [
+    "dine-in",
+    "takeaway",
+    "table-qr",
+    "website"
+   ],
+   "sizes": []
+  },
+  {
+   "code": 404,
+   "letters": "LP",
+   "name": "Lachha Paratha",
+   "hindi": "लच्छा पराठा",
+   "category": "Breads",
+   "station": "Tandoor",
+   "gst": "5%",
+   "description": "Flaky, in many layers, with butter",
+   "descriptionHindi": "कई परतों वाला, मक्खन के साथ",
+   "food": "veg",
+   "price": 7000,
+   "otherPrices": {
+    "baner": 6500
+   },
+   "notAt": [],
+   "addOns": [
+    "butter"
+   ],
+   "popular": true,
+   "soldOn": [
+    "dine-in",
+    "takeaway",
+    "table-qr",
+    "website"
+   ],
+   "sizes": []
+  },
+  {
+   "code": 405,
+   "letters": "AK",
+   "name": "Aloo Kulcha",
+   "hindi": "आलू कुल्चा",
+   "category": "Breads",
+   "station": "Tandoor",
+   "gst": "5%",
+   "description": "Filled with spiced potato",
+   "descriptionHindi": "मसालेदार आलू से भरा",
+   "food": "veg",
+   "price": 9000,
+   "otherPrices": {
+    "baner": 8500
+   },
+   "notAt": [],
+   "addOns": [
+    "butter"
+   ],
+   "popular": false,
+   "soldOn": [
+    "dine-in",
+    "takeaway",
+    "table-qr",
+    "website"
+   ],
+   "sizes": []
+  },
+  {
+   "code": 406,
+   "letters": "MR",
+   "name": "Missi Roti",
+   "hindi": "मिस्सी रोटी",
+   "category": "Breads",
+   "station": "Tandoor",
+   "gst": "5%",
+   "description": "Gram flour and wheat, lightly spiced",
+   "descriptionHindi": "बेसन और गेहूँ की, हल्के मसाले वाली",
+   "food": "veg",
+   "price": 5500,
+   "otherPrices": {
+    "baner": 5000
+   },
+   "notAt": [],
+   "addOns": [
+    "butter"
+   ],
+   "popular": false,
+   "soldOn": [
+    "dine-in",
+    "takeaway",
+    "table-qr",
+    "website"
+   ],
+   "sizes": []
+  },
+  {
+   "code": 501,
+   "letters": "VB",
+   "name": "Veg Biryani",
+   "hindi": "वेज बिरयानी",
+   "category": "Rice",
+   "station": "Rice",
+   "gst": "5%",
+   "description": "Basmati rice with vegetables and paneer",
+   "descriptionHindi": "सब्ज़ियों और पनीर के साथ बासमती चावल",
+   "food": "veg",
+   "price": 27000,
+   "otherPrices": {
+    "baner": 25500
+   },
+   "notAt": [],
+   "addOns": [
+    "raita"
+   ],
+   "popular": false,
+   "soldOn": [
+    "dine-in",
+    "takeaway",
+    "table-qr",
+    "website"
+   ],
+   "sizes": []
+  },
+  {
+   "code": 502,
+   "letters": "CB",
+   "name": "Chicken Biryani",
+   "hindi": "चिकन बिरयानी",
+   "category": "Rice",
+   "station": "Rice",
+   "gst": "5%",
+   "description": "Basmati rice and chicken, cooked together in a sealed pot",
+   "descriptionHindi": "बंद बर्तन में साथ पका बासमती चावल और चिकन",
+   "food": "non-veg",
+   "price": 34000,
+   "otherPrices": {
+    "baner": 32000
+   },
+   "notAt": [],
+   "addOns": [
+    "boneless",
+    "raita"
+   ],
+   "popular": true,
+   "soldOn": [
+    "dine-in",
+    "takeaway",
+    "table-qr",
+    "website"
+   ],
+   "sizes": []
+  },
+  {
+   "code": 503,
+   "letters": "JR",
+   "name": "Jeera Rice",
+   "hindi": "जीरा राइस",
+   "category": "Rice",
+   "station": "Rice",
+   "gst": "5%",
+   "description": "Basmati rice with cumin",
+   "descriptionHindi": "जीरे के तड़के वाला बासमती चावल",
+   "food": "veg",
+   "price": 17000,
+   "otherPrices": {
+    "baner": 16000
+   },
+   "notAt": [],
+   "addOns": [
+    "raita"
+   ],
+   "popular": true,
+   "soldOn": [
+    "dine-in",
+    "takeaway",
+    "table-qr",
+    "website"
+   ],
+   "sizes": []
+  },
+  {
+   "code": 504,
+   "letters": "SR",
+   "name": "Steamed Rice",
+   "hindi": "स्टीम्ड राइस",
+   "category": "Rice",
+   "station": "Rice",
+   "gst": "5%",
+   "description": "Plain basmati rice",
+   "descriptionHindi": "सादा बासमती चावल",
+   "food": "veg",
+   "price": 13000,
+   "otherPrices": {
+    "baner": 12000
+   },
+   "notAt": [],
+   "addOns": [],
+   "popular": false,
+   "soldOn": [
+    "dine-in",
+    "takeaway",
+    "table-qr",
+    "website"
+   ],
+   "sizes": []
+  },
+  {
+   "code": 505,
+   "letters": "MB",
+   "name": "Mutton Biryani",
+   "hindi": "मटन बिरयानी",
+   "category": "Rice",
+   "station": "Rice",
+   "gst": "5%",
+   "description": "Basmati rice and mutton, cooked together in a sealed pot",
+   "descriptionHindi": "बंद बर्तन में साथ पका बासमती चावल और मटन",
+   "food": "non-veg",
+   "price": 44000,
+   "otherPrices": {
+    "baner": 41500
+   },
+   "notAt": [],
+   "addOns": [
+    "raita"
+   ],
+   "popular": false,
+   "soldOn": [
+    "dine-in",
+    "takeaway",
+    "table-qr",
+    "website"
+   ],
+   "sizes": []
+  },
+  {
+   "code": 601,
+   "letters": "MC",
+   "name": "Masala Chai",
+   "hindi": "मसाला चाय",
+   "category": "Drinks",
+   "station": "Drinks & sweets",
+   "gst": "5%",
+   "description": "Tea with milk, ginger and cardamom",
+   "descriptionHindi": "दूध, अदरक और इलायची वाली चाय",
+   "food": "veg",
+   "price": 4000,
+   "otherPrices": {
+    "baner": 4000
+   },
+   "notAt": [],
+   "addOns": [],
+   "popular": true,
+   "soldOn": [
+    "dine-in",
+    "takeaway",
+    "table-qr",
+    "website"
+   ],
+   "sizes": []
+  },
+  {
+   "code": 602,
+   "letters": "SL",
+   "name": "Sweet Lassi",
+   "hindi": "मीठी लस्सी",
+   "category": "Drinks",
+   "station": "Drinks & sweets",
+   "gst": "5%",
+   "description": "Thick sweet yoghurt drink",
+   "descriptionHindi": "मीठे दही से बनी, गाढ़ी और ठंडी",
+   "food": "veg",
+   "price": 11000,
+   "otherPrices": {
+    "baner": 10500
+   },
+   "notAt": [],
+   "addOns": [],
+   "popular": true,
+   "soldOn": [
+    "dine-in",
+    "takeaway",
+    "table-qr",
+    "website"
+   ],
+   "sizes": []
+  },
+  {
+   "code": 603,
+   "letters": "MCH",
+   "name": "Masala Chaas",
+   "hindi": "मसाला छाछ",
+   "category": "Drinks",
+   "station": "Drinks & sweets",
+   "gst": "5%",
+   "description": "Light yoghurt drink with mint and cumin",
+   "descriptionHindi": "पुदीने और जीरे वाली हल्की छाछ",
+   "food": "veg",
+   "price": 7000,
+   "otherPrices": {
+    "baner": 6500
+   },
+   "notAt": [],
+   "addOns": [],
+   "popular": false,
+   "soldOn": [
+    "dine-in",
+    "takeaway",
+    "table-qr",
+    "website"
+   ],
+   "sizes": []
+  },
+  {
+   "code": 604,
+   "letters": "FLS",
+   "name": "Fresh Lime Soda",
+   "hindi": "फ्रेश लाइम सोडा",
+   "category": "Drinks",
+   "station": "Drinks & sweets",
+   "gst": "5%",
+   "description": "Fresh lime with soda, lightly sweet",
+   "descriptionHindi": "ताज़ा नींबू और सोडा, हल्का मीठा",
+   "food": "veg",
+   "price": 9000,
+   "otherPrices": {
+    "baner": 8500
+   },
+   "notAt": [],
+   "addOns": [],
+   "popular": true,
+   "soldOn": [
+    "dine-in",
+    "takeaway",
+    "table-qr",
+    "website"
+   ],
+   "sizes": []
+  },
+  {
+   "code": 605,
+   "letters": "JAL",
+   "name": "Jaljeera",
+   "hindi": "जलजीरा",
+   "category": "Drinks",
+   "station": "Drinks & sweets",
+   "gst": "5%",
+   "description": "Tangy cumin and mint water",
+   "descriptionHindi": "जीरे और पुदीने का चटपटा पानी",
+   "food": "veg",
+   "price": 7000,
+   "otherPrices": {
+    "baner": 6500
+   },
+   "notAt": [],
+   "addOns": [],
+   "popular": false,
+   "soldOn": [
+    "dine-in",
+    "takeaway",
+    "table-qr",
+    "website"
+   ],
+   "sizes": []
+  },
+  {
+   "code": 701,
+   "letters": "GJ",
+   "name": "Gulab Jamun",
+   "hindi": "गुलाब जामुन",
+   "category": "Desserts",
+   "station": "Drinks & sweets",
+   "gst": "5%",
+   "description": "Warm milk dumplings in cardamom syrup",
+   "descriptionHindi": "इलायची की चाशनी में गरम गुलाब जामुन",
+   "food": "veg",
+   "price": 11000,
+   "otherPrices": {
+    "baner": 10500
+   },
+   "notAt": [],
+   "addOns": [],
+   "popular": true,
+   "soldOn": [
+    "dine-in",
+    "takeaway",
+    "table-qr",
+    "website"
+   ],
+   "sizes": []
+  },
+  {
+   "code": 702,
+   "letters": "GH",
+   "name": "Gajar Halwa",
+   "hindi": "गाजर हलवा",
+   "category": "Desserts",
+   "station": "Drinks & sweets",
+   "gst": "5%",
+   "description": "Grated carrot, cooked slowly in milk",
+   "descriptionHindi": "दूध में धीरे-धीरे पकी गाजर",
+   "food": "veg",
+   "price": 14000,
+   "otherPrices": {
+    "baner": 13000
+   },
+   "notAt": [],
+   "addOns": [],
+   "popular": false,
+   "soldOn": [
+    "dine-in",
+    "takeaway",
+    "table-qr",
+    "website"
+   ],
+   "sizes": []
+  },
+  {
+   "code": 703,
+   "letters": "KF",
+   "name": "Kulfi Falooda",
+   "hindi": "कुल्फ़ी फ़ालूदा",
+   "category": "Desserts",
+   "station": "Drinks & sweets",
+   "gst": "5%",
+   "description": "Kulfi with vermicelli and rose syrup",
+   "descriptionHindi": "सेवई और गुलाब के शरबत के साथ कुल्फ़ी",
+   "food": "veg",
+   "price": 16000,
+   "otherPrices": {
+    "baner": 15000
+   },
+   "notAt": [],
+   "addOns": [],
+   "popular": false,
+   "soldOn": [
+    "dine-in",
+    "takeaway",
+    "table-qr",
+    "website"
+   ],
+   "sizes": []
+  }
+ ]
+}
