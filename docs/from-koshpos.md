@@ -67,9 +67,9 @@ Every rule, "must" requirement, quality target and answer of yours from `koshpos
 | FR-BIL-06, OA-02 | A printed bill that changes gets a new number | Use. **New**, your decision | Print, take the cash, then make the bill smaller | plan 4.5 |
 | FR-BIL-07 | Discount above a limit needs a manager | Use. Codes for coupons are Later | Discounts for friends | security 3 |
 | FR-BIL-08 | Free dishes and staff meals | Later: no screen | | plan 9 |
-| FR-BIL-09 | Cancelling a cooked dish needs a manager and "wasted?" | Use, if you agree. **New** | Food sold for cash after the dish was cancelled | plan 9 |
+| FR-BIL-09 | Cancelling a cooked dish needs a manager and "wasted?" | Use. **New** | Food sold for cash after the dish was cancelled | plan 9 |
 | FR-BIL-10 | A refund makes a credit note and goes back the same way | Use, had it | Refunds in cash for a card payment | plan 4.5 |
-| FR-BIL-11 | Cash drawer with opening cash, cash paid out and a count | Adapt: every difference needs a reason, as on the screen, not only above ₹100. Handing over between cashiers and counting by note are Later | A short drawer that nobody can explain | plan 4.6 |
+| FR-BIL-11 | Cash drawer with opening cash, cash paid out and a count | Adapt: every difference needs a reason, as on the screen, not only above ₹100. Counting by note is on the screen already. Handing over between cashiers is Later | A short drawer that nobody can explain | plan 4.6 |
 | FR-BIL-12 | Day close, business day, Z report | Adapt: the hour comes from the opening hours. The X report in the middle of the day is Later: no screen | Sales of one night split over two days | plan 4.6 |
 | FR-BIL-13 | Tips | Later: no screen | | plan 9 |
 | FR-BIL-14 | Pay later, up to a limit | Use, had it | Debts without end | function-map |
@@ -108,12 +108,12 @@ Every rule, "must" requirement, quality target and answer of yours from `koshpos
 
 | Source | Idea | Choice | Reason, and what changes | Where |
 |---|---|---|---|---|
-| FR-CUS-01, R58 | The guest confirms offers, not the cashier. Imported people count as "no" | **Open** | The screens use a tick | question 17 |
+| FR-CUS-01, R58 | The guest confirms offers, not the cashier. Imported people count as "no" | Dropped by you: the tick by the cashier or owner is enough | You want offers to go out right away in v1 | security 9 |
 | FR-CUS-02 | Visits, favourites, spending | Use. Has a screen | | function-map |
 | FR-CUS-03 | Points with an end date, reversed by a refund | Adapt: without a code to the guest's phone, because no screen asks for one | Points used after a refund | function-map |
 | FR-CUS-04 | Feedback from the bill | Later: no screen | | |
-| FR-CUS-05 | GSTIN of a business customer | Use, if you agree to the field | A company cannot claim its GST | question 12 |
-| FR-ONL-01 | QR orders wait for staff, with a limit and a message after 5 minutes | Use. The message is **new** | Fake orders. Guests who wait for nothing | security 7, question 15 |
+| FR-CUS-05 | GSTIN of a business customer | Use. **New**, with the company's name and address | A company cannot claim its GST | plan 6.1 |
+| FR-ONL-01 | QR orders wait for staff, with a limit and a message after 5 minutes | Use. The message is **new** | Fake orders. Guests who wait for nothing | security 7 |
 | FR-ONL-02 | Pickup site with payment | Adapt: one restaurant in v1. Prepared: the server can tell restaurants apart | | function-map |
 | FR-ONL-03 | FSSAI number and veg marks, no sold-out dishes | Use. Has a screen | | function-map |
 | FR-PAY-01, R31 | UPI confirms itself. After 2 minutes by hand, and marked | Adapt: by hand at any time, as on the screen, with the reference number | A fake payment screenshot | plan 9 |
@@ -154,7 +154,7 @@ Every rule, "must" requirement, quality target and answer of yours from `koshpos
 | FR-MKT-02, 03 | AI proposes offers and writes the words | Adapt: as on the screens, with Gemini. AI pictures and hashtags are Later | | plan 8, J8 |
 | FR-MKT-05 | Counting uses of an offer code | Later: no field for a code at the till | | plan 8 |
 | FR-MKT-06 | Download picture and words, also for WhatsApp Status | Use | | plan 8, J8 |
-| FR-MKT-07 | Offers only to people who agreed | Adapt: Meta's test number, daily limit, off until you switch it on | A blocked WhatsApp number | security 9 |
+| FR-MKT-07 | Offers only to people who agreed | Adapt: Meta's test number and a daily limit. On from v1, as you decided | A blocked WhatsApp number | security 9 |
 | FR-MKT-08 | Google Business posts | Later | | |
 
 ## 9. AI
@@ -256,7 +256,7 @@ There are 30 answers. The numbers 18, 19, 22 to 29 and 36 to 39 were never used.
 |---|---|---|---|
 | Spec 8, R33 | A paid order that nobody accepts is refunded after 5 minutes | Use. **New** | The guest paid, and the restaurant is offline (plan 4.9) |
 | Spec 9 | A manager sees only their own outlet | Use. **New** | The manager of one outlet reads the pay of another (plan 4.2) |
-| Spec 7, R36 | Product codes (HSN) for packaged goods | Use, if you agree to the field. **New** | A wrong GST file (question 12) |
+| Spec 7, R36 | Product codes (HSN) for packaged goods | Use. **New** | A wrong GST file (plan 6.1) |
 | Spec 9 | A new code before very risky steps, such as exporting everything | Later. Now: the owner's PIN for a void, and the sign-in ends after 7 days | |
 | architecture.md | Cancel all keys that were in Git in 2025 | Use | Someone else uses your Razorpay key (plan 6) |
 | architecture.md | Error reports (Sentry), status page | Later. Now: Render's logs, without personal data | |

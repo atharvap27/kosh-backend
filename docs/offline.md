@@ -1,6 +1,6 @@
 # Working offline
 
-What happens when an app cannot reach the Kosh server. Built in phase 7, prepared in phase 2. The plan is in [plan.md](plan.md). You agreed to "Told the kitchen". The other new buttons and texts wait for your yes (question 15 there).
+What happens when an app cannot reach the Kosh server. Built in phase 7, prepared in phase 2. The plan is in [plan.md](plan.md). You agreed to the new buttons and texts. How they look: [new-screens.md](new-screens.md), pictures 8 to 13.
 
 **"Offline" means that the server did not answer for 10 seconds.** On your laptop the server is in the same room, so a lost internet line stops only WhatsApp, Razorpay and Gemini. Online, the server is far away, so a lost internet line cuts off every app at once. The rest of this file is about that case.
 
@@ -13,7 +13,7 @@ What happens when an app cannot reach the Kosh server. Built in phase 7, prepare
 | **Captain** | Seeing tables, taking orders, asking for the bill, marking a payment | New orders reach nobody yet. Live table changes | "No internet. 1 order waiting. It goes to the kitchen when you are back online. Tell the kitchen if it is urgent." (as today) | Orders go out by themselves if the app is open. Old ones arrive marked "Sent late" (section 2) |
 | **Kitchen screen** | Seeing the tickets it has, marking dishes ready | New tickets | "Not connected to the counter since 8:42 pm. These tickets are safe, but new ones will not appear." (as today) | New tickets appear. Dishes marked ready are sent |
 | **Back office** | Looking at what is already open | Every change | "You are offline. These numbers are from 8:42 pm. You can look around, but changes need the internet." (as today) | Numbers reload |
-| **Guest** | Reading the menu that is already open | Ordering, calling a waiter, asking for the bill, paying | "You are offline. You can read the menu. Connect to order, or call Ravi over." (as today) | Ordering works again. A guest on mobile data can still order while the restaurant is offline, but no till sees it. After 5 minutes the guest reads that a waiter will come |
+| **Guest** | Reading the menu that is already open | Ordering, calling a waiter, asking for the bill, paying | "You are offline. You can read the menu. Connect to order, or call Ravi over." (as today) | Ordering works again. A guest on mobile data can still order while the restaurant is offline, but no till sees it. After 5 minutes the guest reads that nobody has answered yet, and to ask a waiter |
 
 ## 2. New orders to the kitchen: the weak point
 
@@ -67,7 +67,7 @@ A message that the server cannot read at all is put aside and kept. The rest of 
 Once a till is online and nothing waits, the server compares the bill numbers that the till used with the bills that arrived. Every number must be open, paid, unpaid, cancelled or given back. If one is missing, the owner hears about it within 5 minutes and chooses:
 
 - **Found:** it has arrived in the meantime.
-- **It was printed:** they enter the total and GST rate from the paper, so the GST file is right.
+- **It was printed:** they enter the total, date and GST rate from the paper, so the GST file is right.
 - **It was never printed:** the number is listed as cancelled.
 
 **What this cannot do:** if a till is destroyed while offline, the server never hears about bills made after its last sign of life. It can only tell the owner that this till had gone offline and never came back.

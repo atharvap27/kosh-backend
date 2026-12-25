@@ -33,7 +33,7 @@ Who can do what, what could go wrong, and how customer data is handled. The plan
 
 - An approval counts **once, for one action**: this discount on this bill, or this dish cancelled. If the discount is typed again, or another bill is meant, it does not count.
 - It ends after 2 minutes. It saves who asked, who agreed, the amount and the device.
-- A manager or the owner types a PIN on the same device. Approving from another phone comes later (OA-30).
+- The cashier chooses who agrees: a manager or the owner. That person types their PIN on the same device. Approving from another phone comes later (OA-30).
 - An approval that a till checked offline is saved and shown as "approved offline".
 
 ## 4. Removing a device
@@ -94,7 +94,9 @@ These limits are settings. We check them again after the first load test.
 India's privacy law (DPDP) makes the restaurant responsible and Kosh its helper. This is my reading. A lawyer should check it before the first real customer.
 
 - **Two separate purposes:** bills and loyalty, and offers. Yes to one is not yes to the other. Each yes is saved with who, when and how. Offers check it again at the moment of sending.
-- **People from an imported list** count as "not agreed", unless the owner says that they agreed. Question 17 in the plan asks if the owner's word is enough.
+- **Who gives the yes to offers:** the cashier or owner sets the tick, as you decided. The guest confirms nothing extra. So the restaurant must really ask, and must be able to show it later.
+- **Offers go out in v1** when the owner presses Send, with a daily limit. If a guest no longer wants offers, someone removes the tick, and the next offer leaves them out.
+- **People from an imported list** count as "not agreed", unless the owner says that they agreed. The owner's word is enough, and it is saved with name and time.
 - **Deleting a customer** removes the name, number, notes, points, birthday and messages. Bills stay, without the name, because tax law needs them. Someone who still owes money cannot be deleted, and the screen says why.
 - **Less is safer:** tills keep names only for 8 days. The kitchen never sees mobile numbers. Reports and logs have none.
 

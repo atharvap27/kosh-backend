@@ -83,7 +83,7 @@ The functions keep using the mobile number. The addresses use the customer's ID,
 | `setQuantity` | `PUT /bills/{id}/lines/{line}/quantity` | staff | bills |
 | `changeDish` | `PUT /bills/{id}/lines/{line}` | staff | bills |
 | `cancelSentDish` | `POST /bills/{id}/lines/{line}/cancel` with "wasted?" | staff, approval | bills, kitchen |
-| `attachCustomer` | `PUT /bills/{id}/customer` | staff | bills |
+| `attachCustomer` | `PUT /bills/{id}/customer`. For a company also GSTIN, name and address | staff | bills |
 | `setDiscount` | `PUT /bills/{id}/discount` | till, approval above the limit | bills |
 | `setServiceCharge` | `PUT /bills/{id}/service-charge` | staff | bills |
 | `setBillPlace` | `PUT /bills/{id}/place` | staff | bills, tables |
@@ -96,7 +96,7 @@ The functions keep using the mobile number. The addresses use the customer's ID,
 | `recordPayment` | `POST /bills/{id}/payments`. Links to a payment that Razorpay already confirmed instead of adding a second one. By hand it needs the UPI reference, or the card's last 4 digits and code | staff, approval for "later" above the limit | bills, day, customers |
 | `sendEbill` | `POST /bills/{id}/ebill` | staff | messages |
 | no function yet | `POST /bills/{id}/unpaid`: marks a printed bill unpaid at day close | till, approval | bills, day |
-| no function yet | `POST /bills/{id}/take-over`: from an offline or broken till (question 15, phase 7) | till, approval | bills |
+| no function yet | `POST /bills/{id}/take-over`: from an offline or broken till (phase 7) | till, approval | bills |
 
 Any change to a printed bill (dishes, discount, customer, service charge, split, merge) cancels its number on the server and gives a new one ([plan 4.5](plan.md#45-when-a-bill-changes-after-printing)). No endpoint needs an extra step for this.
 
@@ -175,7 +175,7 @@ The pickup website must know its restaurant. Online and on the laptop there is o
 | `getCashHint` | `GET /day/cash-hint`: a bill of today with that amount, or null | till with the right | day |
 | `approveOpenOrders` | `POST /day/approve-open-orders` | till, approval | day |
 | `closeDay`, `openNewDay` | `POST /day/close`, `/day/open`. Closing while another till is uncounted or has unsent work needs an approval | till with the right | day, office |
-| no function yet | `POST /day/cash-out`: cash paid out (question 12) | till | day |
+| no function yet | `POST /day/cash-out`: cash paid out, with amount, purpose and note | till | day |
 
 ## Back office: sign in and setup
 
@@ -202,7 +202,7 @@ The pickup website must know its restaurant. Online and on the laptop there is o
 | Function | Endpoint | Who | Topic |
 |---|---|---|---|
 | `getDashboard` | `GET /office/dashboard` | office: sales | bills, day |
-| no function yet | `GET /office/checks`, `POST /office/checks/{id}/answer`: the "Needs checking" list, shown under "Needs you" (question 15) | owner | office |
+| no function yet | `GET /office/checks`, `POST /office/checks/{id}/answer`: the "Needs checking" list, shown under "Needs you" | owner | office |
 | `getOutlets`, `chooseOutlet` | `GET /office/outlets`, `PUT /office/outlets/chosen` | office: any | outlets |
 | `addOutlet` | `POST /office/outlets` | owner | outlets |
 | `getOutletsOverview` | `GET /office/outlets/overview` | owner | bills |
@@ -216,7 +216,7 @@ The pickup website must know its restaurant. Online and on the laptop there is o
 | `exportSales`, `sendToAccountant` | `POST /office/sales/export`, `/send-to-accountant` | office: sales | none |
 | `refundFor`, `saleStatusName`, `todayRange` | Stays in the app. `refundFor` is a preview; the server decides the amount | | |
 
-`sendToAccountant` has no address to send to, because no screen asks for the accountant's number. Question 12 in the plan proposes a field. Until there is one, the server refuses and says why.
+`sendToAccountant` sends to the accountant's number, a new field in Settings, Payments. If it is empty, the server refuses and says why.
 
 ## Back office: menu
 
@@ -224,7 +224,7 @@ The pickup website must know its restaurant. Online and on the laptop there is o
 |---|---|---|---|
 | `getMenuData` | `GET /office/menu` | office: menu | menu |
 | `startDish` | `GET /office/menu/next-codes` | office: menu | none |
-| `saveDish`, `deleteDish` | `PUT` and `DELETE /office/dishes/{id}` | office: menu | menu |
+| `saveDish`, `deleteDish` | `PUT` and `DELETE /office/dishes/{id}`, now with the product code (HSN) | office: menu | menu |
 | `setDishInStock` | `PUT /office/dishes/{id}/stock` | office: menu | menu |
 | `saveCategory`, `moveCategory`, `deleteCategory` | `PUT /office/categories/{id}`, `/position`, `DELETE` | office: menu | menu |
 | `saveAddOn`, `deleteAddOn` | `PUT` and `DELETE /office/add-ons/{id}` | office: menu | menu |
@@ -281,7 +281,7 @@ All need the right *customers*. All writes send the topic `customers`.
 |---|---|
 | `getCustomers`, `getCustomer` | `GET /office/customers`, `/{id}` |
 | `saveCustomer`, `deleteCustomer`, `saveNote`, `setAgreed` | `PUT` and `DELETE /office/customers/{id}`, `PUT .../note`, `.../agreed`. Deleting is refused while money is owed |
-| `sendMessage` | `POST /office/customers/messages`: only to people who agreed, with a daily limit, off until you switch it on |
+| `sendMessage` | `POST /office/customers/messages`: only to people with the tick for offers, with a daily limit. On from v1 |
 | `getGroups`, `countGroup`, `addGroup`, `deleteGroup` | `GET /office/groups`, `POST .../count`, `POST`, `DELETE .../{id}` |
 | `getLoyalty`, `saveLoyalty` | `GET` and `PUT /office/loyalty` |
 | `readContacts`, `getContactImport`, `setContactColumn` | `POST /office/contact-import`, `GET`, `PUT .../columns/{index}` |
@@ -317,12 +317,12 @@ All are for the owner. All writes send the topic `settings` or `devices`.
 
 | Function | Endpoint |
 |---|---|
-| `getOutletSettings`, `saveOutletSettings` | `GET` and `PUT /office/settings/outlet` |
+| `getOutletSettings`, `saveOutletSettings` | `GET` and `PUT /office/settings/outlet`, now with "Business day ends at" |
 | `getBillSettings`, `saveBillSettings`, `printSampleBill` | `GET` and `PUT /office/settings/bill`, `POST .../sample` |
-| `getDevices`, `removeDevice` | `GET /office/devices`, `DELETE .../{id}`: signs it out at once; it may only still send what is waiting ([security.md](security.md), section 4) |
+| `getDevices`, `removeDevice` | `GET /office/devices`, `DELETE .../{id}`: signs it out at once; it may only still send what is waiting ([security.md](security.md), section 4). `getDevices` also gives the number of unsent items |
 | `setPairingApp` | `PUT /pairing-code/app` |
 | `addPrinter`, `testOfficePrinter`, `printerHasPaper` | `POST /printers`, `/{id}/test`, `/{id}/has-paper` |
-| `getPaymentSettings`, `savePaymentSettings` | `GET` and `PUT /office/settings/payments` |
+| `getPaymentSettings`, `savePaymentSettings` | `GET` and `PUT /office/settings/payments`, now with the owner's PIN (never sent back) and the accountant's number |
 | `getApps`, `setAppConnected` | `GET /office/apps`, `PUT .../{id}`. Nothing real to connect in v1, so the page says "not available yet" |
 | `getPlan`, `getPlanBill`, `changePlan` | `GET /office/plan`, `POST .../bills`, `PUT /office/plan`. No money is taken in v1 |
 | `deviceStatus`, `deviceApps`, `planChoices` | Stays in the app |

@@ -1,16 +1,17 @@
 # Kosh backend: the plan (phase 0)
 
-Written 25 December 2026, improved on 26 December with your ideas from `koshpos`. No code exists yet. Prices and limits were read on 25 December and may change.
+Written 25 December 2026, improved on 26 December with your ideas from `koshpos`. Your answers of 26 December are worked in. No code exists yet. Prices and limits were read on 25 December and may change.
 
 | File | What is in it |
 |---|---|
 | This one | What we build, in which order, what it costs, and my questions |
+| [new-screens.md](new-screens.md) | **A picture of everything I add to your screens** |
 | [offline.md](offline.md) | What each app does without a connection |
 | [security.md](security.md) | Who can do what, dangers, customer data |
 | [from-koshpos.md](from-koshpos.md) | Every idea from `koshpos`: used, changed, later or dropped |
 | [data-model.md](data-model.md), [function-map.md](function-map.md) | Every table, and every function with its endpoint. For the builder |
 
-**Short of time?** Read section 4, section 8 and the decisions in section 9.
+**Short of time?** Look at [new-screens.md](new-screens.md), then read the decisions in section 9.
 
 ## 1. What I understood
 
@@ -97,13 +98,13 @@ A setting, `KOSH_PUBLIC_URL`, holds the address for QR codes. If it is empty, th
 
 ### 4.2 Managers in the Back office
 
-- **Giving access:** on a person's page under Staff, the owner sees a switch, "Can open the Back office". It needs a mobile number that nobody else signs in with.
+- **Giving access:** on a person's page under Staff, the owner sees a switch, "Can open the Back office" ([picture 19](new-screens.md#19-can-open-the-back-office)). It needs a mobile number that nobody else signs in with.
 - **Signing in:** the same screen and code as the owner.
 - **Taking it back:** ends that person's sign-in at once, on every device.
-- **Seeing who did what:** a list of changes, for owners only.
+- **Seeing who did what:** a list of changes, for owners only, as a new tab under Staff ([picture 20](new-screens.md#20-who-did-what)).
 - Built in live and sample mode, with tests in both.
 
-**Roles and rights are two things.** Manager, Cashier, Captain and Chef are roles, and a restaurant may add its own. Each line of the roles table is a right that you tick for a role. The three new lines are rights, because today no line decides who may open Stock, Roster or Customers. How the database keeps them: [data-model.md](data-model.md), section 5.
+**Roles and rights are two things.** Manager, Cashier, Captain and Chef are roles, and a restaurant may add its own. Each line of the roles table is a right that you tick for a role. The three new lines are rights, because today no line decides who may open Stock, Roster or Customers. They still wait for your yes (question 13, [picture 18](new-screens.md#18-three-new-lines-in-the-roles-table-still-open)). How the database keeps them: [data-model.md](data-model.md), section 5.
 
 | Right in the roles table | Opens |
 |---|---|
@@ -161,9 +162,9 @@ A captain can add dishes to a printed bill. The new bill is then printed at the 
 | Date on the bill | The date in India when the number becomes final (OA-01). A bill at 1:30 am on 2 May says 2 May |
 | GST month | Goes by that date |
 | Sales of a day | Go by the business day. It decides one thing: does a sale at 1 am count for last night or for the new day? |
-| When the business day ends | Set per outlet, because restaurants close at different times. Kosh fills it in from the opening hours: 5 am, or 2 hours after closing if you close later than 3 am. You can change it (question 7) |
+| When the business day ends | Set per outlet, because restaurants close at different times. Kosh fills it in from the opening hours: 5 am, or 2 hours after closing if you close later than 3 am. If the opening hours change, it follows, unless you chose a time yourself. You can always change it ([picture 6](new-screens.md#6-business-day-ends-at)) |
 | 1 April | Numbers start again at 1 at midnight, even though the business day is still 31 March. A bill that is not printed yet gets a number of the new year |
-| Closing the day | Every printed, unpaid bill is paid, put on account or marked "unpaid". GST counts for all of them (OA-03). Tables that are still eating move to the next day with a manager's PIN, as today |
+| Closing the day | Every printed, unpaid bill is paid, put on account or marked "unpaid". "Unpaid" needs a reason and a manager's PIN. GST counts for all of them (OA-03). Tables that are still eating move to the next day with a manager's PIN, as today |
 | Cash | Each till counts its own drawer. The last till to finish closes the day. A difference needs a reason, as today |
 | A till that is offline or not counted | The last till can still close the day with a manager's PIN. The report names what is missing |
 | Bills that arrive after closing | They keep their day and are added under the day report as "came later". A closed day never opens again, and its printed numbers never change |
@@ -171,7 +172,7 @@ A captain can add dishes to a printed bill. The new bill is then printed at the 
 
 ### 4.7 What a bill shows, and its sums
 
-- **On every bill:** legal name and trade name, address, GSTIN, FSSAI number, "Tax invoice", number, date and time, place of supply, dishes with quantity and price, the service code (996331) or the code of the packaged goods (HSN, question 12), GST per rate split into CGST and SGST, round off, total, and how it was paid. For a business customer also their name and GSTIN.
+- **On every bill:** legal name and trade name, address, GSTIN, FSSAI number, "Tax invoice", number, date and time, place of supply, dishes with quantity and price, the service code (996331) or the code of the packaged goods (HSN), GST per rate split into CGST and SGST, round off, total, and how it was paid. For a business customer also their name, address and GSTIN.
 - **Composition scheme:** "Bill of supply" with no GST, and the sentence that the law asks for.
 - **GST per dish.** You confirm the rate. Packaged drinks are separate dishes with their own rate (OA-07).
 - **Order of the sums:** discount first, then GST per rate, then round off to the rupee on its own line.
@@ -191,7 +192,7 @@ A captain can add dishes to a printed bill. The new bill is then printed at the 
 - **"Mark as paid" first, Razorpay later:** the payment changes from "by hand" to "confirmed by Razorpay". It is still one payment.
 - **Money after the bill is already paid or cancelled:** saved as an extra payment, shown under "Needs you" on the dashboard, and refunded once you agree.
 - **A pickup guest pays and closes the page:** the server prepared the order before asking for money, so it places the order itself.
-- **Nobody accepts a paid pickup order,** for example because the restaurant is offline: after 5 minutes the money goes back by itself, and the guest sees the refund page that exists today (question 15).
+- **Nobody accepts a paid pickup order,** for example because the restaurant is offline: after 5 minutes the money goes back by itself, and the guest sees the refund page that exists today, with a new reason.
 
 ## 5. Hosting and monthly cost
 
@@ -224,6 +225,8 @@ Sources: [Render prices](https://render.com/pricing), [Render free limits](https
 
 ### 6.1 Missing on the screens
 
+You said yes to all five fields. How they look: [new-screens.md](new-screens.md), pictures 1 to 5.
+
 1. Cash paid out of the drawer is in the cash sum, but nobody can enter it.
 2. Voiding a bill asks for the owner's PIN, but no screen sets one.
 3. Reports list business bills with a GSTIN, but the Counter cannot enter a customer's GSTIN.
@@ -234,7 +237,7 @@ Sources: [Render prices](https://render.com/pricing), [Render free limits](https
 
 6. Two texts promise that the kitchen gets orders without internet. It does not ([offline.md](offline.md), section 2).
 7. The web Counter cannot be opened again without internet today. Phase 7 adds this.
-8. The approval window always asks for the first manager in the list. If that person is off, nobody can approve.
+8. The approval window always asks for the first manager in the list. If that person is off, nobody can approve. Now you choose who agrees.
 9. The day close says "no more bills can be added to today". Bills from an offline till can.
 
 ### 6.3 Outside services
@@ -245,6 +248,7 @@ Sources: [Render prices](https://render.com/pricing), [Render free limits](https
 13. **WhatsApp goes through Meta's official service**, as you decided. OpenWA is out.
     - **Free now:** when we set it up, Meta gives us a test number by itself ([Meta](https://developers.facebook.com/documentation/business-messaging/whatsapp/business-phone-numbers/phone-numbers)). You need no SIM. It can write to about 5 phones that you add and confirm ([guide](https://richautomate.in/blog/whatsapp-cloud-api-test-number-sandbox-india-2026)).
     - **Not certain:** Meta's pages do not say if a test number may send our own texts, such as a sign-in code. I test that first. If not, codes appear in the server log, as in your brief, and only while there is sample data.
+    - **Offers go out in v1** as soon as the owner presses Send, as you decided. Meta must approve the text of an offer first. So v1 reaches only the phones that you added, and only if the test number may send our own texts. If it may not, the screen says that the message was only saved.
     - **Later:** a real number must be able to get a call or SMS and must not be in use on WhatsApp. So a landline of the restaurant may do.
     - **Price:** resellers name about ₹0.12 per code or bill and ₹0.86 per offer, plus GST ([list](https://productgrowth.in/tools/engagement/whatsapp-business-platform/)). Meta changes its prices for India on 1 January 2027 ([Meta](https://developers.facebook.com/documentation/business-messaging/whatsapp/pricing)).
 14. **If WhatsApp is down, owners cannot sign in.** That is acceptable for v1. Real customers need a second way, such as email.
@@ -349,14 +353,15 @@ Left out, because no screen exists: free staff meals (J6), and counting how ofte
 | WhatsApp | Meta's official service, no OpenWA |
 | Database | Designed for the whole product from the start, in modules ([data-model.md](data-model.md)) |
 | Data and backups | Whatever is free: Singapore, and a copy to your laptop |
+| Business day | A field "Business day ends at". Kosh fills it in from the opening hours, the owner can change it (4.6) |
+| Missing fields | Five new ones: cash paid out, owner's PIN, company bill, accountant's number, product code (6.1) |
+| Small screen parts | All six: choice of manager, taking over a table, the missing-bill question, late bills in the day report, the unsent count when removing a device, and what a guest sees if nobody answers |
+| Offers on WhatsApp | The tick by the cashier or owner is enough. The guest confirms nothing extra. Offers go out right away in v1, only to customers with the tick, with a daily limit |
 
 **Still open**
 
 | # | Question | I recommend |
 |---|---|---|
-| 7 | Restaurants close at different times. May I add a field "Business day ends at" below the opening hours, filled in by itself from them (4.6)? | Yes |
-| 12 | May I add five missing fields to existing screens (6.1)? | Yes |
-| 13 | May the roles table get three more lines: stock, roster, customers (4.2)? They are rights, not roles | Yes |
-| 15 | May I add six small parts to existing screens: choice of manager, taking over a table, the missing-bill question, late bills in the day report, the unsent count when removing a device, and what a guest sees if nobody answers? | Yes, I show you each one first |
-| 17 | Who says yes to offers on WhatsApp: a tick by the cashier, or the guest? | Tick in v1, only for test numbers. The guest confirms before real offers |
+| 13 | May the roles table get three more lines: stock, roster, customers (4.2)? They are things a role may do, not new roles | Yes |
+| 20 | Do the pictures in [new-screens.md](new-screens.md) look right to you? I name six choices at the top that I made while drawing | |
 | 19 | May I start phase 1? | |

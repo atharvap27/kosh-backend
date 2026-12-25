@@ -42,7 +42,7 @@ A request sets the restaurant for its transaction only. Lookups that happen befo
 | **kitchen** | `stations`, `kots`, `kot_lines` | `kitchen_screens` |
 | **billing** | `number_series`, `bill_numbers`, `bills`, `bill_lines`, `bill_taxes`, `bill_adjustments`, `bill_parts`, `bill_replacements`, `credit_notes`, `credit_note_lines`, `gstin_corrections` | `coupons`, `advances`, `e_invoices` |
 | **payments** | `payment_requests`, `payments`, `refunds` | `payouts`, `payout_lines` (compare with the bank) |
-| **cash** | `business_days`, `cash_counts`, `cash_movements`, `day_reports`, `day_additions` | `shifts`, `cash_count_notes` (how many ₹500 notes) |
+| **cash** | `business_days`, `cash_counts`, `cash_count_notes` (how many ₹500 notes), `cash_movements`, `day_reports`, `day_additions` | `shifts` |
 | **customers** | `customers`, `consents`, `loyalty_programs`, `points_entries`, `due_entries`, `customer_groups`, `contact_imports` | `feedback`, `addresses` |
 | **stock** | `stock_items`, `stock_entries`, `stock_counts`, `stock_count_lines`, `recipes`, `recipe_lines`, `suppliers`, `supplier_entries`, `purchase_orders`, `purchase_order_lines`, `deliveries`, `delivery_lines` | `transfers`, `transfer_lines`, `supplier_bill_scans`, `batches` (expiry, central kitchen) |
 | **staff** | `employments`, `attendance`, `roster_weeks`, `shifts_planned`, `pay_months`, `payslips`, `payslip_lines`, `advances_to_staff` | `punches`, `leave_types`, `leave_entries`, `leave_requests` |
@@ -117,7 +117,7 @@ bill:    printed -> paid, or on account     (final)
 - After a print, the first change to the order gives it a new number. Whether a manager is needed is checked when the new bill is printed or paid, against the total of the old one.
 - By-hand payments keep the UPI reference, or the card's last 4 digits and code. A payment ID of Razorpay can exist only once.
 - A cancelled dish says who, why, who approved it and if the food was wasted.
-- A bill points to the customer and does not copy the name, so deleting a customer works. A business customer's name and GSTIN are copied, because the tax record needs them.
+- A bill points to the customer and does not copy the name, so deleting a customer works. A business customer's name, address and GSTIN are copied, because the tax record needs them.
 
 ## 7. Where the numbers come from
 
