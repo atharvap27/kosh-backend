@@ -1,0 +1,71 @@
+# Kosh on the laptop. Every port is open to this laptop only.
+name: kosh
+
+x-kosh: &kosh
+  build: .
+  image: kosh-backend
+  env_file:
+    - local.env
+    - { path: .env, required: false }
+
+services:
+  db:
+    image: postgres:17-alpine
+    command: postgres -c shared_buffers=64MB -c max_connections=60 -c max_wal_size=512MB
+    environment:
+      POSTGRES_DB: kosh
+      POSTGRES_PASSWORD: laptop-only-admin
+    volumes:
+      - database:/var/lib/postgresql/data
+    ports:
+      - "127.0.0.1:5433:5432"
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres", "-d", "kosh"]
+      interval: 2s
+      retries: 30
+    mem_limit: 512m
+
+  redis:
+    image: redis:8-alpine
+    # Refuses new things when it is full, instead of throwing jobs away.
+    command: redis-server --maxmemory 64mb --maxmemory-policy noeviction --save ""
+    ports:
+      - "127.0.0.1:6380:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 2s
+      retries: 30
+    mem_limit: 96m
+
+  prepare:
+    <<: *kosh
+    command: python -m kosh make-roles migrate load-demo
+    depends_on:
+      db: { condition: service_healthy }
+
+  api:
+    <<: *kosh
+    command: uvicorn kosh.main:app --host 0.0.0.0 --port 8000 --no-access-log
+    ports:
+      - "127.0.0.1:5180:8000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8000/api/health', timeout=2)"]
+      interval: 3s
+      retries: 30
+    restart: unless-stopped
+    mem_limit: 300m
+    depends_on:
+      prepare: { condition: service_completed_successfully }
+      redis: { condition: service_healthy }
+
+  worker:
+    <<: *kosh
+    command: celery -A kosh.worker worker -B -s /tmp/clock --pool threads --concurrency 4 -Q urgent,normal --without-gossip --without-mingle --loglevel WARNING
+    restart: unless-stopped
+    mem_limit: 300m
+    depends_on:
+      prepare: { condition: service_completed_successfully }
+      redis: { condition: service_healthy }
+
+volumes:
+  database:
