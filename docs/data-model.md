@@ -131,13 +131,15 @@ A Z report is saved as closed and never worked out again. Bills that come later 
 
 | Phase | Creates |
 |---|---|
-| 1 | core, identity, restaurants, menu, floor, messaging, `kitchen.stations` |
-| 2 | orders, kitchen, billing with its number series, payments, cash, printing, and customers with dues and points |
+| 1 (built) | core (`commands`, `jobs`, `audit_log`), identity, restaurants, menu, floor, `kitchen.stations` |
+| 2 | orders, kitchen, billing with its number series, payments, cash, printing, and customers with dues and points. Also `events`, `webhook_inbox`, `checks`, `approvals`, `payment_accounts`, `message_templates` and `messages` |
 | 3 | `order_requests`, `table_visits` |
-| 4 | The rest of customers, `menu_imports` |
+| 4 | The rest of customers, `menu_imports`, `files` |
 | 5 | stock, staff, promote |
 | 6 | ai |
 | 7 | Nothing new: `commands`, `checks` and the series of each till are already there |
+
+Each table comes with the phase that first uses it. An empty table that nothing writes to cannot be tested, and would only have to change later.
 
 **Tests that run on every change:** every table with `restaurant_id` has its wall; each module writes only to its own schema; every migration runs on an empty database and on one with data; the sums in section 7 agree with each other.
 

@@ -69,6 +69,7 @@ It covers: cancelled dishes, discounts above the limit, printed bills that were 
 | Guessing sign-in codes | 3 tries, 10 minutes, then a new code. Asking for codes never locks out the real owner |
 | Someone makes us send many codes | 3 codes in 15 minutes and 10 a day per number, 20 an hour per internet address, Indian numbers only |
 | Guessing pairing or table codes | Pairing code: once, 10 minutes, 10 tries an hour. Table codes are long and random |
+| Someone pretends to come from many addresses, to get around these limits | The server believes only the address that Vercel names, and Vercel proves itself with a secret |
 | Fake orders from a photo of a QR code | Staff must accept each one. 10 orders in 10 minutes per visit |
 | A fake "paid" message | The signature is checked, each message counts once, and the server asks Razorpay itself |
 | Stolen owner sign-in | Ends after 7 days without use and after 30 days in any case. Signing out ends it on the server. The list shows new devices |

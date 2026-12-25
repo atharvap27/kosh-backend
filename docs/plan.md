@@ -210,14 +210,14 @@ You decided: **everything free for now**, also if it is slow.
 
 **What free means for you**
 
-- **The first person in the morning waits about a minute.** While a till is open, its live connection keeps the server awake. The apps say "Kosh is starting", not "No internet".
+- **The first person in the morning waits about a minute.** While a till is open, it says "still here" every 5 minutes, which keeps the server awake. The apps say "Kosh is starting", not "No internet".
 - **While the server sleeps, nothing happens by itself.** When it wakes, it first does what is overdue, such as a late message or ending yesterday.
-- **512 MB for the API, worker and beat together is tight.** I measure this first in phase 1. If it does not fit, the API does the jobs itself. The code stays the same, so moving to paid is only a setting.
+- **The API, worker and clock fit into 512 MB.** I measured it on the laptop, in a container with the limits of Render's free server (512 MB, a tenth of a processor): 115 to 225 MB in use. It answers 26 to 28 seconds after it wakes up, and Render adds its own time to that. If the worker is still starting, the API sends a sign-in code itself.
 - **750 free hours a month** are enough for one server that is always on, not for two.
 - **No backups.** So I add a command that saves a full copy to your laptop, and a test that restores it. Please run it daily once anything real is in there.
 - **A pilot with a real restaurant** still has two limits that are rules, not speed. Google may read what goes to free Gemini, so AI must stay off or be paid. And Vercel's free plan is not for commercial use.
 
-Everything runs in Singapore: it is Render's nearest place, and the database should be next to the API. `render.yaml` describes it all. **I create nothing that costs money.**
+Everything runs in Singapore: it is Render's nearest place, and the database should be next to the API. From your laptop, one way there and back takes about 50 ms (measured on 26 December 2026). `render.yaml` describes it all. **I create nothing that costs money.**
 
 Sources: [Render prices](https://render.com/pricing), [Render free limits](https://render.com/docs/free), [Supabase prices](https://supabase.com/pricing), [Supabase connections](https://supabase.com/docs/guides/database/connecting-to-postgres/pooling-and-limits), [Vercel prices](https://vercel.com/pricing).
 
@@ -273,7 +273,7 @@ You said yes to all five fields. How they look: [new-screens.md](new-screens.md)
 - `main` is not protected on GitHub. I will not push to it, but a protection rule would be safer.
 - The Supabase tool here can change anything in your account. That is fine with test data and must be limited before real customers.
 - Law and tax points here are my reading, not advice. A CA checks once before paid launch, as you decided. My list for them: a series per till, numbers that are not strictly in the order of dates when a table sits past midnight, GST on the service charge, "No GST" dishes on a normal bill, and refunds after 30 November for the year before.
-- I ran the 93 `shared` tests: all pass. I have **not** run the 458 browser tests yet. That is the first step of phase 1.
+- In phase 1 I ran all tests of the front end before I changed anything: 93 `shared` and 458 browser tests passed.
 - Docker still holds two older data stores, `kosh_pgdata` and `kosh_seaweed-data`. I left them alone. I kept four downloaded images that phase 1 needs, about 3 GB.
 
 ## 7. Quality targets

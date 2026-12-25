@@ -43,7 +43,7 @@ In the `/bills` addresses, `{id}` is the order, which has one current bill ([dat
 | `getLockedUntil` | `GET /people/{id}/lock` | device | session |
 | `signIn` | `POST /till/session` | device | session |
 | `lockTill` | `POST /till/session/lock` | till | session |
-| `approveWithManagerPin` | `POST /approvals` with the action, bill and amount: once, 2 minutes | till | none |
+| `approveWithManagerPin` | Phase 2: `POST /approvals` with the action, bill and amount: once, 2 minutes | till | none |
 | `unlockWithManagerPin` | `POST /people/{id}/unlock` | device + manager's PIN | session |
 | `getKitchenStaff` | `GET /kitchen/people` | device | staff |
 | `getKitchenSession` | `GET /kitchen/session` | device | session |
@@ -58,7 +58,7 @@ In the `/bills` addresses, `{id}` is the order, which has one current bill ([dat
 | Function | Endpoint | Who | Topic |
 |---|---|---|---|
 | `getMenu` | `GET /menu` | staff | menu |
-| `getStations` | `GET /stations` | staff | menu |
+| `getStations` | None: `GET /menu` already names the station of each dish | staff | menu |
 | `setInStock` | `PUT /dishes/{code}/stock` | staff with the right | menu |
 | `getSuggestion` | `GET /bills/{id}/suggestion` | staff | bills |
 | `sortPopular`, `findDishes` | Stays in the app | | |
@@ -188,11 +188,11 @@ The pickup website must know its restaurant. Online and on the laptop there is o
 | `signOutOwner` | `DELETE /office/session` | signed in | session |
 | `getSetup` | `GET /setup` | owner | setup |
 | `finishStep`, `saveDetails`, `saveAreas` | `POST /setup/steps/{step}`, `PUT /setup/details`, `/setup/areas` | owner | setup, settings, tables |
-| `findGstinOwner` | `GET /gstin/{gstin}`: format and check digit only, so always null in v1 | owner | none |
+| `findGstinOwner` | None in v1: the app checks the format and check digit itself, and nobody looks up the name | owner | none |
 | `readMenu` | `POST /menu-imports` with the files, then follows its progress | owner | setup |
 | `saveUnsureDishes`, `addSetupDish`, `removeSetupDish` | `POST /setup/dishes/checked`, `POST` and `DELETE /setup/dishes` | owner | setup, menu |
 | `addDishes`, `unsureReasons`, `getSampleSheet` | Stays in the app: helpers and an example file | | |
-| `getTableQrCodes` | `POST /tables/qr-codes` | owner | tables |
+| `getTableQrCodes` | `POST /tables/qr-codes` gives the codes, the app makes the PDF from them | owner | tables |
 | `getPairingCode`, `newPairingCode` | `GET` and `POST /pairing-code` | owner | devices |
 | `testPrint`, `searchPrinter` | `POST /printers/{id}/test`, `/search` | owner | devices |
 | `savePerson`, `removePerson` | `PUT` and `DELETE /people/{id}` | owner | setup, staff |

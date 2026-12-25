@@ -67,5 +67,12 @@ services:
       prepare: { condition: service_completed_successfully }
       redis: { condition: service_healthy }
 
+  # Only for commands of kosh.cmd, never started with the rest.
+  backup:
+    build: tools
+    image: kosh-backup
+    profiles: [tools]
+    env_file: [local.env, { path: .env, required: false }]
+
 volumes:
   database:
