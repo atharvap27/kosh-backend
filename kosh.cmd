@@ -20,7 +20,7 @@ exit /b
 
 :known
 if "%command%"=="prepare-online" goto prepare-online
-docker info >nul 2>&1 || (echo Docker Desktop is not running. Start it, wait until it is ready, then try again.& exit /b 1)
+docker ps >nul 2>&1 || (echo Docker Desktop is not running. Start it, wait until it is ready, then try again.& exit /b 1)
 if not "%command%"=="check-settings" docker compose build --quiet backup || exit /b 1
 for %%c in (try-backup restore restore-online) do if "%command%"=="%%c" if not exist "backups\%~nx2" goto no-file
 for %%c in (try-backup restore restore-online) do if "%command%"=="%%c" if "%~2"=="" goto no-file
