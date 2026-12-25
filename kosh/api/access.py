@@ -42,7 +42,8 @@ def address_of(request: Request) -> str:
     secret = get_settings().proxy_secret
     sent = request.headers.get("X-Kosh-Proxy", "")
     if secret and is_same(sent.encode(), secret.get_secret_value().encode()):
-        return request.headers.get("X-Kosh-Visitor") or request.headers.get("X-Forwarded-For", "").split(",")[0].strip()
+        # Vercel replaces whatever the visitor put here.
+        return request.headers.get("X-Forwarded-For", "").split(",")[0].strip()
     if get_settings().place == "online":
         # Render puts the address that it saw at the end.
         return request.headers.get("X-Forwarded-For", "").split(",")[-1].strip()

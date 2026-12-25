@@ -184,7 +184,7 @@ class ChosenWorkplace(Shape):
 
 
 class CounterSettings(Shape):
-    ways: list[Literal["upi", "cash", "card", "online", "later"]]
+    ways: list[Literal["upi", "cash", "card"]]
     later_limit: int | None
     discount_limit: int
     service_charge: int

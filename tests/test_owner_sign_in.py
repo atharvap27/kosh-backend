@@ -1,5 +1,6 @@
 import asyncio
 
+from kosh.core import jobs
 from tests.conftest import Restaurant
 
 
@@ -109,3 +110,22 @@ async def _forget_times(restaurant):
         f"update identity.sign_in_codes set asked_at = asked_at - interval '1 minute' where mobile = '{restaurant.mobile}'",
         DATABASE,
     )
+
+
+async def test_a_code_is_sent_once_even_while_the_worker_is_down(browser, phones, database, monkeypatch):
+    waiting = []
+
+    async def nobody_there(job, queue):
+        waiting.append(job)
+
+    monkeypatch.setattr(jobs, "hand_over", nobody_there)
+    new = Restaurant(browser, phones)
+    office = new.office
+    await office.do(
+        "POST", "/office/registrations", {"owner": "A", "restaurant": "A", "city": "A", "mobile": new.mobile}
+    )
+    code = phones.codes.pop(new.mobile)
+    # The worker is back and finds the job too.
+    await jobs.do(database, waiting[0])
+    assert phones.codes == {}
+    assert await new.type_code(code) == {"status": "ok"}

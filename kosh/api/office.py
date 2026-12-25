@@ -80,8 +80,8 @@ async def send_code(request: Request, response: Response, body: MobileNumber) ->
         if found is None or found[1] is None:
             return False
         browser = new_key()
-        code = await codes.ask(context, body.mobile, browser)
-    await _sent(request, response, browser, code)
+        asked = await codes.ask(context, body.mobile, browser)
+    await _sent(request, response, browser, asked)
     return True
 
 
@@ -95,8 +95,8 @@ async def register(request: Request, response: Response, body: Registration) -> 
             return False
         browser = new_key()
         new = NewOwner(owner=body.owner, restaurant=body.restaurant, city=body.city)
-        code = await codes.ask(context, body.mobile, browser, new)
-    await _sent(request, response, browser, code)
+        asked = await codes.ask(context, body.mobile, browser, new)
+    await _sent(request, response, browser, asked)
     return True
 
 
@@ -116,13 +116,13 @@ async def send_code_again(request: Request, response: Response) -> None:
     await codes.may_ask(address_of(request))
     browser = request.cookies.get(CODE_COOKIE, "")
     async with entered(request, anyone) as context:
-        code = await codes.ask_again(context, browser)
-    if code:
-        await _sent(request, response, browser, code)
+        asked = await codes.ask_again(context, browser)
+    if asked:
+        await _sent(request, response, browser, asked)
 
 
-async def _sent(request: Request, response: Response, browser: str, code: UUID) -> None:
-    await codes.wait_until_sent(database_of(request), code)
+async def _sent(request: Request, response: Response, browser: str, asked: codes.Asked) -> None:
+    await codes.wait_until_sent(database_of(request), asked)
     set_cookie(response, request, CODE_COOKIE, browser, codes.WORKS_FOR_MINUTES * 60)
 
 

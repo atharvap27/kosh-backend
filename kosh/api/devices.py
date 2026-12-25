@@ -121,7 +121,7 @@ async def lock_till(request: Request) -> None:
 async def get_till_settings(context: Context) -> CounterSettings:
     row = await restaurants.counter_settings(context, _outlet(context))
     return CounterSettings(
-        ways=[way for way in ("upi", "cash", "card", "online", "later") if way in row.ways_to_pay],
+        ways=[way for way in ("upi", "cash", "card") if way in row.ways_to_pay],
         later_limit=row.later_limit if "later" in row.ways_to_pay else None,
         discount_limit=row.discount_limit,
         service_charge=SERVICE_CHARGE if row.service_charge else 0,

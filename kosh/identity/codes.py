@@ -7,6 +7,7 @@ from datetime import datetime, timedelta
 from typing import Literal
 from uuid import UUID, uuid7
 
+from kosh.core import jobs
 from kosh.core.context import Context
 from kosh.core.database import Database
 from kosh.core.jobs import job
@@ -19,6 +20,7 @@ from kosh.messaging import MessageNotSent, send_code
 MOST_TRIES = 3
 RESEND_AFTER = timedelta(seconds=30)
 WORKS_FOR_MINUTES = 10
+WORKER_TAKES = 2.0  # seconds, at most, when it runs
 
 
 @dataclass
@@ -26,6 +28,12 @@ class NewOwner:
     owner: str
     restaurant: str
     city: str
+
+
+@dataclass
+class Asked:
+    code: UUID
+    job: UUID
 
 
 @dataclass
@@ -44,7 +52,7 @@ async def may_ask(address: str) -> None:
     await limit("codes:all", 300, 3600, "Too many codes were asked for. Try again in an hour.")
 
 
-async def ask(context: Context, mobile: str, browser: str, registration: NewOwner | None = None) -> UUID:
+async def ask(context: Context, mobile: str, browser: str, registration: NewOwner | None = None) -> Asked:
     """Saves the wish for a code. The worker makes the code and sends it."""
     recent = await context.tx.one(
         "select count(*) filter (where asked_at > now() - interval '15 minutes') as quarter, count(*) as day,"
@@ -66,15 +74,18 @@ async def ask(context: Context, mobile: str, browser: str, registration: NewOwne
         id=code, mobile=mobile, browser=digest(browser),
         registration=json.dumps(vars(registration)) if registration else None,
     )  # fmt: skip
-    await context.later("identity.send_code", urgent=True, code=str(code))
-    return code
+    job = await context.later("identity.send_code", urgent=True, code=str(code))
+    return Asked(code, job)
 
 
-async def wait_until_sent(database: Database, code: UUID, seconds: float = 12) -> None:
+async def wait_until_sent(database: Database, asked: Asked, seconds: float = 12) -> None:
     """The screen must not say "sent" when WhatsApp refused the message."""
-    for _ in range(int(seconds / 0.25)):
+    for waited in range(int(seconds / 0.25)):
+        if waited * 0.25 == WORKER_TAKES:
+            # The worker may still be starting. If it has the job after all, this does nothing.
+            await jobs.do(database, asked.job)
         async with database.transaction() as tx:
-            state = await tx.value("select state from identity.sign_in_codes where id = :id", id=code)
+            state = await tx.value("select state from identity.sign_in_codes where id = :id", id=asked.code)
         if state == "sent":
             return
         if state == "failed":
@@ -93,7 +104,7 @@ async def on_its_way(context: Context, browser: str) -> tuple[str, datetime] | N
     return (row.mobile, row.asked_at + RESEND_AFTER) if row else None
 
 
-async def ask_again(context: Context, browser: str) -> UUID | None:
+async def ask_again(context: Context, browser: str) -> Asked | None:
     row = await context.tx.one(
         "select mobile, registration from identity.sign_in_codes where browser = :browser and used_at is null"
         " order by asked_at desc limit 1",
