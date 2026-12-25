@@ -80,6 +80,12 @@ def load_demo() -> None:
     print(asyncio.run(load(get_settings())))
 
 
+def prepare_online() -> None:
+    from kosh.online import prepare
+
+    print(asyncio.run(prepare(Path.cwd())))
+
+
 def openapi() -> None:
     from kosh.main import app
 
@@ -91,6 +97,7 @@ COMMANDS = {
     "make-roles": make_roles,
     "migrate": migrate,
     "load-demo": load_demo,
+    "prepare-online": prepare_online,
     "openapi": openapi,
 }
 

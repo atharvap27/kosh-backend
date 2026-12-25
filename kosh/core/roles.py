@@ -13,8 +13,9 @@ async def make_roles(admin: str, app: str, migrate: str) -> None:
             role, password = _role_and_password(make_url(address))
             known = (await connection.exec_driver_sql("select 1 from pg_roles where rolname = $1", (role,))).scalar()
             quoted = "'" + password.replace("'", "''") + "'"
+            # A new role has no other rights. Only a superuser may even mention some of them, and Supabase gives us none.
             await connection.exec_driver_sql(
-                f"{'alter' if known else 'create'} role {role} login nosuperuser nocreatedb nocreaterole {rights} password {quoted}"
+                f"{'alter' if known else 'create'} role {role} login {rights} password {quoted}"
             )
         owner = _role_and_password(make_url(migrate))[0]
         database = make_url(admin).database

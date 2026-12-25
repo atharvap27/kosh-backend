@@ -11,9 +11,10 @@ FROM python:3.14-slim
 RUN useradd --create-home kosh
 WORKDIR /app
 COPY --from=build /app/.venv .venv
-COPY alembic.ini ./
+COPY alembic.ini start-online.sh ./
 COPY migrations migrations
 COPY kosh kosh
+RUN .venv/bin/python -m compileall -q kosh migrations
 ENV PATH=/app/.venv/bin:$PATH PYTHONPATH=/app PYTHONUNBUFFERED=1
 USER kosh
 CMD ["uvicorn", "kosh.main:app", "--host", "0.0.0.0", "--port", "8000", "--no-access-log"]
