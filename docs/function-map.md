@@ -19,7 +19,7 @@ Every function that the screens may call, and what it becomes in live mode. For 
 | office: *right* | The owner, or a manager with that right |
 | anyone | No sign-in |
 
-The rights `stock`, `roster` and `customers` are the three new rows that plan section 4.2 proposes. `sales`, `menu`, `pay` and `void` are the existing ones.
+The rights `stock`, `roster` and `customers` are the three new rows that [plan 4.2](plan.md#42-managers-in-the-back-office) proposes. `sales`, `menu`, `pay` and `void` are the existing ones.
 
 ## Live channel and connection
 
@@ -27,7 +27,9 @@ The rights `stock`, `roster` and `customers` are the three new rows that plan se
 |---|---|---|
 | `onChange` | Live event. `POST /live/ticket` gives a single-use ticket for 30 seconds, then a WebSocket to `/live` | all |
 | `isOnline`, `onConnectionChange` | Stays in the app: did the server answer lately (`GET /health`, or the live channel) | all |
-| `getConnection`, `syncNow` | Stays in the app: the list of unsent commands. Sending uses each command's own endpoint; phase 7 adds `POST /sync` for many at once | till, kitchen |
+| `getConnection`, `syncNow` | Stays in the app: the list of unsent commands. Sending uses each command's own endpoint; phase 7 adds `POST /sync` for many at once, handled by the same code | till, kitchen |
+| no function yet | `POST /till/heartbeat`: every minute the till's last numbers, unsent count and clock, answered with the server's (phase 7) | device |
+| no function yet | `GET /till/copy`: what the till needs to work offline (phase 7) | device |
 
 ## Sign in, devices and settings at the till
 
@@ -41,7 +43,7 @@ The rights `stock`, `roster` and `customers` are the three new rows that plan se
 | `getLockedUntil` | `GET /people/{id}/lock` | device | session |
 | `signIn` | `POST /till/session` | device | session |
 | `lockTill` | `POST /till/session/lock` | till | session |
-| `approveWithManagerPin` | `POST /approvals` | till | none |
+| `approveWithManagerPin` | `POST /approvals` with the action, bill and amount: once, 2 minutes | till | none |
 | `unlockWithManagerPin` | `POST /people/{id}/unlock` | device + manager's PIN | session |
 | `getKitchenStaff` | `GET /kitchen/people` | device | staff |
 | `getKitchenSession` | `GET /kitchen/session` | device | session |
@@ -60,11 +62,13 @@ The rights `stock`, `roster` and `customers` are the three new rows that plan se
 | `setInStock` | `PUT /dishes/{code}/stock` | staff with the right | menu |
 | `getSuggestion` | `GET /bills/{id}/suggestion` | staff | bills |
 | `sortPopular`, `findDishes` | Stays in the app | | |
-| `findCustomer` | `GET /till/customers/{mobile}` | staff | customers |
+| `findCustomer` | `POST /till/customers/find` | staff | customers |
 | `addCustomer` | `POST /till/customers` | staff | customers |
-| `getDues` | `GET /till/customers/{mobile}/dues` | staff | customers |
-| `payDues` | `POST /till/customers/{mobile}/dues/payments` | till | customers, day |
+| `getDues` | `GET /till/customers/{id}/dues` | staff | customers |
+| `payDues` | `POST /till/customers/{id}/dues/payments` | till | customers, day |
 | `dueTotal` | Stays in the app | | |
+
+The functions keep using the mobile number. The addresses use the customer's ID, because addresses end up in logs.
 
 ## Bills
 
@@ -73,24 +77,28 @@ The rights `stock`, `roster` and `customers` are the three new rows that plan se
 | `getOpenBills`, `getHeldBills`, `getCompletedBills` | `GET /bills?state=open`, `held`, `completed` | staff | bills |
 | `getBill` | `GET /bills/{id}` | staff | bills |
 | `getTabs`, `openInTab` | `GET /till/tabs`, `PUT /till/tabs/{billId}` | till | bills |
-| `getNextBillNumber` | `GET /bills/next-number` (a preview; `startBill` decides) | staff | bills |
-| `startBill` | `POST /bills` | staff | bills |
+| `getNextBillNumber` | `GET /bills/next-number`, from this till's own series (a preview; `startBill` decides) | staff | bills |
+| `startBill` | `POST /bills`. From phase 7 the till gives the number itself | staff | bills |
 | `addDish` | `POST /bills/{id}/lines` | staff | bills |
 | `setQuantity` | `PUT /bills/{id}/lines/{line}/quantity` | staff | bills |
 | `changeDish` | `PUT /bills/{id}/lines/{line}` | staff | bills |
-| `cancelSentDish` | `POST /bills/{id}/lines/{line}/cancel` | staff | bills, kitchen |
+| `cancelSentDish` | `POST /bills/{id}/lines/{line}/cancel` with "wasted?" | staff, approval | bills, kitchen |
 | `attachCustomer` | `PUT /bills/{id}/customer` | staff | bills |
 | `setDiscount` | `PUT /bills/{id}/discount` | till, approval above the limit | bills |
 | `setServiceCharge` | `PUT /bills/{id}/service-charge` | staff | bills |
 | `setBillPlace` | `PUT /bills/{id}/place` | staff | bills, tables |
 | `holdBill`, `resumeBill` | `POST /bills/{id}/hold`, `/resume` | till | bills |
-| `deleteHeldBill` | `POST /bills/{id}/cancel` | till | bills |
+| `deleteHeldBill` | `POST /bills/{id}/cancel`. A printed bill needs an approval | till | bills |
 | `removeEmptyBill` | `DELETE /bills/{id}` (only without dishes) | staff | bills, tables |
 | `sendToKitchen` | `POST /bills/{id}/kots` | staff | bills, kitchen |
 | `splitBill` | `POST /bills/{id}/split` | staff | bills |
 | `setPaymentParts` | `PUT /bills/{id}/parts` | staff | bills |
-| `recordPayment` | `POST /bills/{id}/payments`. Links to a payment that Razorpay already confirmed instead of adding a second one | staff, approval for "later" above the limit | bills, day, customers |
+| `recordPayment` | `POST /bills/{id}/payments`. Links to a payment that Razorpay already confirmed instead of adding a second one. By hand it needs the UPI reference, or the card's last 4 digits and code | staff, approval for "later" above the limit | bills, day, customers |
 | `sendEbill` | `POST /bills/{id}/ebill` | staff | messages |
+| no function yet | `POST /bills/{id}/unpaid`: marks a printed bill unpaid at day close (question 8) | till, approval | bills, day |
+| no function yet | `POST /bills/{id}/take-over`: from an offline or broken till (question 15, phase 7) | till, approval | bills |
+
+Any change to a printed bill (dishes, discount, customer, service charge, split, merge) cancels its number on the server and gives a new one ([plan 4.5](plan.md#45-when-a-bill-changes-after-printing)). No endpoint needs an extra step for this.
 
 ## Payments and printing
 
@@ -98,7 +106,7 @@ The rights `stock`, `roster` and `customers` are the three new rows that plan se
 |---|---|---|---|
 | `requestPayment` | `POST /payment-requests`. The server takes the amount from its own bill or order | staff, guest | payments |
 | `getPaymentStatus` | `GET /payment-requests/{id}`. Also asks Razorpay | staff, guest | payments |
-| `print` | `POST /prints` | staff | bills |
+| `print` | `POST /prints`. If a captain or guest asked for the bill, only the first till gets the print | staff | bills |
 | no function yet | `POST /webhooks/razorpay`: signature checked, each event counted once | Razorpay | payments, bills |
 | no function yet | `GET /pay/{token}`: our small test payment page | anyone with the link | |
 
@@ -150,6 +158,7 @@ The pickup website must know its restaurant. Online and on the laptop there is o
 | `seeCancelled` | `POST /kitchen/tickets/{kot}/seen` | kitchen | kitchen |
 | `sendOrder` | `POST /bills/{id}/kots` with `when`. Waits in the app without a connection | kitchen | bills, kitchen |
 | `getKot` | `GET /kots/{number}` | staff | kitchen |
+| no function yet | `POST /kots/{id}/told`: "Told the kitchen" (question 14, phase 7) | till | kitchen |
 | `getOrderHint` | `GET /bills/{id}/hint`, or null | kitchen | none |
 | `serveDishes`, `unserveDishes` | `POST /kitchen/lines/served`, `/not-served` | kitchen | kitchen, bills |
 | `requestBill`, `cancelBillRequest` | `POST` and `DELETE /bills/{id}/bill-request` | staff | bills |
@@ -164,8 +173,8 @@ The pickup website must know its restaurant. Online and on the laptop there is o
 | `saveCashCount`, `saveCashReason` | `PUT /day/cash-count`, `/cash-reason` | till with the right | day |
 | `getCashHint` | `GET /day/cash-hint`: a bill of today with that amount, or null | till with the right | day |
 | `approveOpenOrders` | `POST /day/approve-open-orders` | till, approval | day |
-| `closeDay`, `openNewDay` | `POST /day/close`, `/day/open` | till with the right | day, office |
-| no function yet | `POST /day/cash-out`: cash paid out (question 7) | till | day |
+| `closeDay`, `openNewDay` | `POST /day/close`, `/day/open`. Closing while another till is uncounted or has unsent work needs an approval | till with the right | day, office |
+| no function yet | `POST /day/cash-out`: cash paid out (question 12) | till | day |
 
 ## Back office: sign in and setup
 
@@ -192,6 +201,7 @@ The pickup website must know its restaurant. Online and on the laptop there is o
 | Function | Endpoint | Who | Topic |
 |---|---|---|---|
 | `getDashboard` | `GET /office/dashboard` | office: sales | bills, day |
+| no function yet | `GET /office/checks`, `POST /office/checks/{id}/answer`: the "Needs checking" list, shown under "Needs you" (question 15) | owner | office |
 | `getOutlets`, `chooseOutlet` | `GET /office/outlets`, `PUT /office/outlets/chosen` | office: any | outlets |
 | `addOutlet` | `POST /office/outlets` | owner | outlets |
 | `getOutletsOverview` | `GET /office/outlets/overview` | owner | bills |
@@ -205,7 +215,7 @@ The pickup website must know its restaurant. Online and on the laptop there is o
 | `exportSales`, `sendToAccountant` | `POST /office/sales/export`, `/send-to-accountant` | office: sales | none |
 | `refundFor`, `saleStatusName`, `todayRange` | Stays in the app. `refundFor` is a preview; the server decides the amount | | |
 
-`sendToAccountant` has no address to send to, because no screen asks for the accountant's number. Question 7 in the plan proposes a field. Until there is one, the server refuses and says why.
+`sendToAccountant` has no address to send to, because no screen asks for the accountant's number. Question 12 in the plan proposes a field. Until there is one, the server refuses and says why.
 
 ## Back office: menu
 
@@ -268,8 +278,8 @@ All need the right *customers*. All writes send the topic `customers`.
 
 | Function | Endpoint |
 |---|---|
-| `getCustomers`, `getCustomer` | `GET /office/customers`, `/{mobile}` |
-| `saveCustomer`, `deleteCustomer`, `saveNote`, `setAgreed` | `PUT` and `DELETE /office/customers/{mobile}`, `PUT .../note`, `.../agreed` |
+| `getCustomers`, `getCustomer` | `GET /office/customers`, `/{id}` |
+| `saveCustomer`, `deleteCustomer`, `saveNote`, `setAgreed` | `PUT` and `DELETE /office/customers/{id}`, `PUT .../note`, `.../agreed`. Deleting is refused while money is owed |
 | `sendMessage` | `POST /office/customers/messages`: only to people who agreed, with a daily limit, off until you switch it on |
 | `getGroups`, `countGroup`, `addGroup`, `deleteGroup` | `GET /office/groups`, `POST .../count`, `POST`, `DELETE .../{id}` |
 | `getLoyalty`, `saveLoyalty` | `GET` and `PUT /office/loyalty` |
@@ -297,7 +307,7 @@ All need the right *customers*. All writes send the topic `promote`.
 | `getReport`, `exportReport` | `GET /office/reports/{name}`, `POST .../export` | office: sales | bills, day |
 | `getDayReport` | `GET /office/day-reports/{day}` | office: sales | day |
 | `getGstr1` | `GET /office/gstr1` | office: sales | bills |
-| `getWrongGstins`, `fixGstin` | `GET /office/wrong-gstins`, `PUT /office/sales/{id}/gstin` | office: sales | bills |
+| `getWrongGstins`, `fixGstin` | `GET /office/wrong-gstins`, `PUT /office/sales/{id}/gstin`: saved as a correction, the bill itself stays | office: sales | bills |
 | `reportNames`, `canCompare`, `usualRange`, `rangeBefore`, `isGstin` | Stays in the app. `isGstin` also learns the check digit | | |
 
 ## Back office: settings
@@ -308,7 +318,7 @@ All are for the owner. All writes send the topic `settings` or `devices`.
 |---|---|
 | `getOutletSettings`, `saveOutletSettings` | `GET` and `PUT /office/settings/outlet` |
 | `getBillSettings`, `saveBillSettings`, `printSampleBill` | `GET` and `PUT /office/settings/bill`, `POST .../sample` |
-| `getDevices`, `removeDevice` | `GET /office/devices`, `DELETE .../{id}`: signs it out at once |
+| `getDevices`, `removeDevice` | `GET /office/devices`, `DELETE .../{id}`: signs it out at once; it may only still send what is waiting ([security.md](security.md), section 4) |
 | `setPairingApp` | `PUT /pairing-code/app` |
 | `addPrinter`, `testOfficePrinter`, `printerHasPaper` | `POST /printers`, `/{id}/test`, `/{id}/has-paper` |
 | `getPaymentSettings`, `savePaymentSettings` | `GET` and `PUT /office/settings/payments` |

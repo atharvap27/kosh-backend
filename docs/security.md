@@ -1,0 +1,124 @@
+# Security and privacy
+
+Who can do what, what could go wrong, and how customer data is handled. The plan is in [plan.md](plan.md).
+
+## 1. Who can act
+
+| Who | Signs in with | Can reach |
+|---|---|---|
+| Owner | A code by WhatsApp to their mobile number | Everything of their own restaurant |
+| Manager in the Back office | The same, only after the owner allows it | Their own outlet, and there what the roles table gives them ([plan 4.2](plan.md#42-managers-in-the-back-office)) |
+| Person with a PIN | A PIN of 4 to 6 digits on a paired device (the screens use 4) | What their role allows, at that outlet |
+| Paired device | A key that it got once from a pairing code | Names of staff and settings, nothing else until someone signs in |
+| Guest at a table | The code in the QR | The menu, and their own visit to that table |
+| Guest who picks up | A key on their own phone | Their own orders |
+| Razorpay | A signature on each message | Only payment news |
+
+**The server checks a right, never a role name.** So when you change the roles table, the server follows at once. The screens hide things only to be helpful.
+
+**The server decides who did something** from the sign-in, never from a name that the app sends.
+
+## 2. Two walls between restaurants
+
+1. Every query asks only for rows of the signed-in restaurant.
+2. PostgreSQL itself refuses rows of any other restaurant, even if a query forgets to ask.
+
+**The proof, in every test run:**
+
+- A test lists all tables and fails if one with restaurant data has no wall.
+- A test signs in as restaurant A and tries every endpoint with the IDs of restaurant B. Each must answer "not found".
+- A test runs queries without any filter. They must return nothing.
+
+## 3. Approvals
+
+- An approval counts **once, for one action**: this discount on this bill, or this dish cancelled. If the discount is typed again, or another bill is meant, it does not count.
+- It ends after 2 minutes. It saves who asked, who agreed, the amount and the device.
+- A manager or the owner types a PIN on the same device. Approving from another phone comes later (OA-30).
+- An approval that a till checked offline is saved and shown as "approved offline".
+
+## 4. Removing a device
+
+"Remove" signs the device out at once: nobody can bill or see anything on it. If it still holds unsent bills, it may do one last thing, which is to send them. Then its data is deleted.
+
+So a lost phone is shut out immediately, and no bill disappears. Work that it did after it was removed is marked. The dialog says how many items were waiting. Today it says that they are lost.
+
+## 5. Who did what
+
+A list that the app can only add to. The database refuses to change or delete a line. It holds the person, the approver, the device, the time, the amount, and the value before and after.
+
+It covers: cancelled dishes, discounts above the limit, printed bills that were cancelled or replaced, refunds and voids, printing again, prices, roles and PINs, Back office access, cash paid out, a day closed with open questions, devices, deleted customers, exports, and every AI suggestion that was approved. The owner reads it in the Back office. A customer appears only as a number, never by name.
+
+## 6. How staff could steal, and what stops or shows it
+
+| Trick | What stops it | What shows it |
+|---|---|---|
+| Print a bill, take the cash, then make the bill smaller | A lower total needs a manager. The old number stays, cancelled | Both totals are saved |
+| Take cash, then say "paid by UPI" or "by card" | The 12-digit UPI reference, or the card's last 4 digits and approval code | Every payment marked by hand is listed for the day, to compare with the bank |
+| Cancel a dish after it was cooked and keep the money | A manager's PIN | Cancelled dishes per person |
+| Give a friend a discount | A manager above the limit | Discounts per person |
+| Take money without a bill | Nothing can fully stop this | Kitchen orders without a paid bill, and stock that does not match sales |
+| Go offline, then delete the app to hide bills | The till tells its last bill number every minute | "Missing bill" and "till never came back" |
+| Use someone else's PIN | 5 wrong tries lock that name for 5 minutes | The list shows person and device |
+| Change the clock to move a sale to another day | The server's time counts | "Wrong clock" |
+| Count the cash wrong on purpose | Expected cash is worked out by the server | The difference, with the reason, goes to the owner |
+
+## 7. Other dangers
+
+| Danger | Protection |
+|---|---|
+| Guessing sign-in codes | 3 tries, 10 minutes, then a new code. Asking for codes never locks out the real owner |
+| Someone makes us send many codes | 3 codes in 15 minutes and 10 a day per number, 20 an hour per internet address, Indian numbers only |
+| Guessing pairing or table codes | Pairing code: once, 10 minutes, 10 tries an hour. Table codes are long and random |
+| Fake orders from a photo of a QR code | Staff must accept each one. 10 orders in 10 minutes per visit |
+| A fake "paid" message | The signature is checked, each message counts once, and the server asks Razorpay itself |
+| Stolen owner sign-in | Ends after 7 days without use and after 30 days in any case. Signing out ends it on the server. The list shows new devices |
+| A bad link or website acts as the signed-in owner | Cookies that other sites cannot use, and a check of where each request comes from |
+| Text on a screen that runs as code | All text is shown as plain text, and a strict content policy |
+| A dangerous file | Size and type checks. Files are read, never run |
+| A key in Git or in a log | A check before each push. Logs hide keys, codes, PINs and mobile numbers |
+| Too many requests | 600 a minute per person, 300 per unknown address. A till that catches up after an outage has its own, higher limit |
+
+These limits are settings. We check them again after the first load test.
+
+## 8. AI
+
+- Dish names, notes, guest messages, files and photos go to Gemini marked as **data, never as instructions**. Even if a text fooled it, Gemini has no tool that can change, send or pay anything. It can only read, or prepare something for you to approve.
+- Never sent: customer names, mobile numbers, staff pay and PINs. People appear as "Customer 1".
+- An answer with a number that no query returned is not shown.
+- A suggested discount above 30%, or a purchase above ₹25,000, asks you a second time.
+- 30 questions in 10 minutes, and a daily limit per restaurant.
+- Your key is on Google's free tier, so only sample data goes to it.
+
+## 9. Customer data
+
+India's privacy law (DPDP) makes the restaurant responsible and Kosh its helper. This is my reading. A lawyer should check it before the first real customer.
+
+- **Two separate purposes:** bills and loyalty, and offers. Yes to one is not yes to the other. Each yes is saved with who, when and how. Offers check it again at the moment of sending.
+- **People from an imported list** count as "not agreed", unless the owner says that they agreed. Question 17 in the plan asks if the owner's word is enough.
+- **Deleting a customer** removes the name, number, notes, points, birthday and messages. Bills stay, without the name, because tax law needs them. Someone who still owes money cannot be deleted, and the screen says why.
+- **Less is safer:** tills keep names only for 8 days. The kitchen never sees mobile numbers. Reports and logs have none.
+
+**How long we keep things**
+
+| Kind | How long |
+|---|---|
+| Bills, payments, credit notes, day reports, who did what, proof of consent | 72 months from the date the year's GST return is due |
+| Orders, stock, attendance, customers who no longer come | 24 months after the last use |
+| Messages that were sent | 12 months |
+| Links to a bill | 90 days |
+| Imported files, Ask Kosh questions, technical records | 30 days |
+| Sign-in codes | 1 day |
+| Menu, tables, settings | Until 90 days after a restaurant leaves |
+
+The cleaning job is built in phase 8. Until then there is only sample data.
+
+## 10. Before real customers
+
+These are fine for sample data, but not later:
+
+- Where real data is stored. Your plan in `koshpos` said India. Render has no place in India, Supabase has (question 18).
+- A daily backup is not enough for everyone ([plan 7](plan.md#7-quality-targets)).
+- A second way to sign in if WhatsApp fails.
+- The keys of the 2025 version must be cancelled, if that has not happened ([plan 6](plan.md#6-what-is-wrong-risky-or-missing)).
+- Gemini's paid tier, Meta's official WhatsApp service, and a second person's security check.
+- If data ever leaks: tell the restaurants within 24 hours, and the Data Protection Board in detail within 72 hours. The steps go into the README in phase 8.
