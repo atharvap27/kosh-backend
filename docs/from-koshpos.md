@@ -6,24 +6,26 @@ Every rule, "must" requirement, quality target and answer of yours from `koshpos
 - For everything we use, the last text column names the problem it prevents in a restaurant.
 - "Has a screen" means that `kosh-frontend` already shows it, so the backend must do it.
 
+"Later" does not mean forgotten: [data-model.md](data-model.md) has a place for every later feature.
+
 ## 1. Architecture rules (AD-1 to AD-25)
 
 "Had it" means that my first plan already followed the rule.
 
 | Rule | Idea | Choice | Reason, and what changes | Where |
 |---|---|---|---|---|
-| AD-1 | Each part of the program owns its data | Use, had it | A change to loyalty must not break billing | plan 3 |
+| AD-1 | Each part of the program owns its data | Use. **New:** each module also has its own part of the database | A change to loyalty must not break billing | plan 3 |
 | AD-2 | PostgreSQL itself keeps restaurants apart | Use, had it. **New:** a test that proves it for every table and endpoint | One mistake would show another restaurant's sales | security 2 |
 | AD-3 | One action, one transaction | Use, had it | Money taken, but the bill still open | plan 3 |
 | AD-4 | Messages and jobs are saved with the change | Use, had it | A bill is paid and its WhatsApp message lost | plan 3 |
 | AD-5 | IDs from the app, money in paise | Use, had it | Rounding errors, and the same bill twice | data-model |
-| AD-6 | Three dates: bill date, business day, financial year | Adapt: 5 am, not 4 am. The next day is not created in advance, it starts by itself at 5 am | A bill at 1 am in the wrong GST month | plan 4.6 |
+| AD-6 | Three dates: bill date, business day, financial year | Adapt: the hour comes from the opening hours, 5 am if nothing else fits. The next day is not created in advance, it starts by itself | A bill at 1 am in the wrong GST month | plan 4.6 |
 | AD-7 | The till saves commands in order and sends them | Adapt: simpler. No separate message for each number, because the sign of life every minute carries the last one | Bills lost or counted twice after an outage | offline 3 |
 | AD-8 | Only the Counter keeps working alone | Adapt: also in the browser. Captain orders wait and go out by themselves | The queue at the till stops when the internet does | offline 1 |
 | AD-9 | A series per till, bills that are final | Use. **New:** my first plan had one series per outlet | Two tills give the same number | plan 4.4, 4.5 |
 | AD-10 | Who acts: person, device, guest. Approvals are bound to one action | Adapt: no pair of signing keys in each device, a stored key is enough. **New:** the amount is part of the approval | One approval used for a second, bigger discount | security 1, 3 |
 | AD-11 | Code checks rights, never role names | Use, had it | You change a role, and nothing happens | security 1 |
-| AD-12 | What each plan of Kosh includes | Later. v1 takes no money. Prepared: the plan is saved per restaurant | | question 10 |
+| AD-12 | What each plan of Kosh includes | Later. v1 takes no money. Prepared: the plan is saved per restaurant | | plan 9 |
 | AD-13 | One door to AI, which only prepares | Adapt: Gemini. No LiteLLM, no credits | AI changes a price by itself | security 8 |
 | AD-14 | "Who did what" is saved with the change and cannot be edited | Use. **New:** the database itself refuses changes | A thief cleans up behind themselves | security 5 |
 | AD-15 | Outside services sit behind one interface, and their messages are stored first | Use, had it | Razorpay reports twice, or while we restart | plan 4.9 |
@@ -31,7 +33,7 @@ Every rule, "must" requirement, quality target and answer of yours from `koshpos
 | AD-17 | One contract between apps and server, checked by a test | Use, had it | A screen fails after an update | function-map |
 | AD-18 | One repository with fixed borders | Drop the single repository: we have two. The borders between modules stay | | plan 3 |
 | AD-19 | Paired devices do the printing | Later, with real printers. Prepared: each print is saved as a job for one printer | | plan 4.3 |
-| AD-20 | Where data is stored, and who processes it | Adapt: Singapore with test data. A list of all services that see data goes into the README | Real customer data in the wrong place | question 18 |
+| AD-20 | Where data is stored, and who processes it | Adapt: Singapore with test data. A list of all services that see data goes into the README | Real customer data in the wrong place | plan 5 |
 | AD-21 | One device may change an order at a time | Adapt: online everyone may add dishes, because the server takes one step at a time. Only an offline till holds its bill | Two people overwrite each other's order | offline 7 |
 | AD-22 | Record first, then mark for checking | Use. **New.** 8 marks instead of 21 | A paid bill is refused, and the sale is gone | offline 4 |
 | AD-23 | What may be done offline | Adapt: one plain list instead of classes | Points used twice in two places | offline 6 |
@@ -64,15 +66,15 @@ Every rule, "must" requirement, quality target and answer of yours from `koshpos
 | FR-BIL-05 | Hold, split, join, move | Use: equally and by dish, as on the screens. Splitting by seat is Later | The parts must add up to the paisa | plan 4.5 |
 | FR-BIL-06, OA-02 | A printed bill that changes gets a new number | Use. **New**, your decision | Print, take the cash, then make the bill smaller | plan 4.5 |
 | FR-BIL-07 | Discount above a limit needs a manager | Use. Codes for coupons are Later | Discounts for friends | security 3 |
-| FR-BIL-08 | Free dishes and staff meals | Later: no screen | | question 9 |
-| FR-BIL-09 | Cancelling a cooked dish needs a manager and "wasted?" | Use, if you agree. **New** | Food sold for cash after the dish was cancelled | question 6 |
+| FR-BIL-08 | Free dishes and staff meals | Later: no screen | | plan 9 |
+| FR-BIL-09 | Cancelling a cooked dish needs a manager and "wasted?" | Use, if you agree. **New** | Food sold for cash after the dish was cancelled | plan 9 |
 | FR-BIL-10 | A refund makes a credit note and goes back the same way | Use, had it | Refunds in cash for a card payment | plan 4.5 |
 | FR-BIL-11 | Cash drawer with opening cash, cash paid out and a count | Adapt: every difference needs a reason, as on the screen, not only above ₹100. Handing over between cashiers and counting by note are Later | A short drawer that nobody can explain | plan 4.6 |
-| FR-BIL-12 | Day close, business day, Z report | Adapt: 5 am. The X report in the middle of the day is Later: no screen | Sales of one night split over two days | plan 4.6 |
-| FR-BIL-13 | Tips | Later: no screen | | question 9 |
+| FR-BIL-12 | Day close, business day, Z report | Adapt: the hour comes from the opening hours. The X report in the middle of the day is Later: no screen | Sales of one night split over two days | plan 4.6 |
+| FR-BIL-13 | Tips | Later: no screen | | plan 9 |
 | FR-BIL-14 | Pay later, up to a limit | Use, had it | Debts without end | function-map |
 | FR-BIL-15, 16, 17 | Advances, customer display, sale by weight | Later: no screens | | |
-| FR-BIL-18 | Typing in Swiggy and Zomato orders | Later: no screen | | question 9 |
+| FR-BIL-18 | Typing in Swiggy and Zomato orders | Later: no screen | | plan 9 |
 | R31 | Both totals are saved when a bill gets smaller | Use. **New** | The owner cannot see what was taken away | security 6 |
 | R34 | Lock before checking a sum | Use. **New** | Two refunds at once, together more than the bill | data-model |
 
@@ -114,7 +116,7 @@ Every rule, "must" requirement, quality target and answer of yours from `koshpos
 | FR-ONL-01 | QR orders wait for staff, with a limit and a message after 5 minutes | Use. The message is **new** | Fake orders. Guests who wait for nothing | security 7, question 15 |
 | FR-ONL-02 | Pickup site with payment | Adapt: one restaurant in v1. Prepared: the server can tell restaurants apart | | function-map |
 | FR-ONL-03 | FSSAI number and veg marks, no sold-out dishes | Use. Has a screen | | function-map |
-| FR-PAY-01, R31 | UPI confirms itself. After 2 minutes by hand, and marked | Adapt: by hand at any time, as on the screen, with the reference number | A fake payment screenshot | question 5 |
+| FR-PAY-01, R31 | UPI confirms itself. After 2 minutes by hand, and marked | Adapt: by hand at any time, as on the screen, with the reference number | A fake payment screenshot | plan 9 |
 | FR-PAY-02 | Cash, card and UPI by hand, mixed | Use. Works offline | | offline 6 |
 | FR-PAY-03 | Paying online for QR and pickup | Use, in test mode | | plan 4.9 |
 | FR-PAY-04 | Comparing Razorpay's payouts with bills | Later: no screen, and test mode has no payouts. Prepared: each payment keeps Razorpay's ID | | |
@@ -143,7 +145,7 @@ Every rule, "must" requirement, quality target and answer of yours from `koshpos
 | FR-PLT-01 | Sign-up by code, guided setup | Use. Has a screen | | plan 8, J1 |
 | FR-PLT-02 | Import from the old till | Adapt: menu, contacts and stock have screens. Points and suppliers are Later | | function-map |
 | FR-PLT-03 | Pairing, a series per device, signing out from afar | Use. The series is **new** | A stolen till keeps selling | security 4 |
-| FR-PLT-04, 05 | Plans, limits, trial, what happens if someone does not pay | Later: v1 takes no money. Remember: billing never stops during service | | question 10 |
+| FR-PLT-04, 05 | Plans, limits, trial, what happens if someone does not pay | Later: v1 takes no money. Remember: billing never stops during service | | plan 9 |
 | FR-PLT-06 | List of who did what | Use, had it | Cancelled dishes that nobody notices | security 5 |
 | FR-PLT-07 | Export of all data | Later: only single exports have screens | | |
 | FR-PLT-08 | Approval by PIN, or from another phone | Adapt: PIN now, phone Later | A queue while the manager is away | security 3 |
@@ -152,7 +154,7 @@ Every rule, "must" requirement, quality target and answer of yours from `koshpos
 | FR-MKT-02, 03 | AI proposes offers and writes the words | Adapt: as on the screens, with Gemini. AI pictures and hashtags are Later | | plan 8, J8 |
 | FR-MKT-05 | Counting uses of an offer code | Later: no field for a code at the till | | plan 8 |
 | FR-MKT-06 | Download picture and words, also for WhatsApp Status | Use | | plan 8, J8 |
-| FR-MKT-07 | Offers only to people who agreed | Adapt: OpenWA with test numbers, daily limit, off until you switch it on | A blocked WhatsApp number | security 9 |
+| FR-MKT-07 | Offers only to people who agreed | Adapt: Meta's test number, daily limit, off until you switch it on | A blocked WhatsApp number | security 9 |
 | FR-MKT-08 | Google Business posts | Later | | |
 
 ## 9. AI
@@ -183,7 +185,7 @@ Every rule, "must" requirement, quality target and answer of yours from `koshpos
 | CMP-04 | Round off on its own line. Prices with GST inside | Adapt: round off yes, prices with GST inside Later: no setting on the screens | | plan 4.7 |
 | CMP-05 | Bill numbers | Use. **New** | See AD-9 | plan 4.4 |
 | CMP-06 | A paid bill never changes | Use, had it | See FR-BIL-10 | plan 4.5 |
-| CMP-07 | Liquor | Later: no screen | | question 9 |
+| CMP-07 | Liquor | Later: no screen | | plan 9 |
 | CMP-08 | Service charge only when the guest asks | Use. **New** | It is not allowed to be added by itself | plan 4.7 |
 | CMP-09 | GST returns | Adapt, see FR-REP-03 | | |
 | CMP-10 | E-invoices above ₹5 crore | Later. Before such a restaurant joins, it must be told | | |

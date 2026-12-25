@@ -14,7 +14,7 @@ Who can do what, what could go wrong, and how customer data is handled. The plan
 | Guest who picks up | A key on their own phone | Their own orders |
 | Razorpay | A signature on each message | Only payment news |
 
-**The server checks a right, never a role name.** So when you change the roles table, the server follows at once. The screens hide things only to be helpful.
+**The server checks a right, never a role name** ([data-model.md](data-model.md), section 5). So when you change the roles table, the server follows at once. The screens hide things only to be helpful.
 
 **The server decides who did something** from the sign-in, never from a name that the app sends.
 
@@ -116,9 +116,9 @@ The cleaning job is built in phase 8. Until then there is only sample data.
 
 These are fine for sample data, but not later:
 
-- Where real data is stored. Your plan in `koshpos` said India. Render has no place in India, Supabase has (question 18).
+- Where real data is stored. Your plan in `koshpos` said India. For now it is Singapore, because that is free and near. Ask the lawyer before real customers.
 - A daily backup is not enough for everyone ([plan 7](plan.md#7-quality-targets)).
 - A second way to sign in if WhatsApp fails.
 - The keys of the 2025 version must be cancelled, if that has not happened ([plan 6](plan.md#6-what-is-wrong-risky-or-missing)).
-- Gemini's paid tier, Meta's official WhatsApp service, and a second person's security check.
+- Gemini's paid tier, a real WhatsApp number with Meta, and a second person's security check.
 - If data ever leaks: tell the restaurants within 24 hours, and the Data Protection Board in detail within 72 hours. The steps go into the README in phase 8.

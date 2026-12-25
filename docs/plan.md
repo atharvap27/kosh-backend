@@ -10,7 +10,7 @@ Written 25 December 2026, improved on 26 December with your ideas from `koshpos`
 | [from-koshpos.md](from-koshpos.md) | Every idea from `koshpos`: used, changed, later or dropped |
 | [data-model.md](data-model.md), [function-map.md](function-map.md) | Every table, and every function with its endpoint. For the builder |
 
-**Short of time?** Read section 4, section 8 and the questions in section 9.
+**Short of time?** Read section 4, section 8 and the decisions in section 9.
 
 ## 1. What I understood
 
@@ -41,9 +41,9 @@ See [function-map.md](function-map.md). In short:
 |---|---|---|
 | `importMenu(files)`, `readPageAgain(name)` | names of files | the files themselves |
 | `approveWithManagerPin(manager, pin)` | says who agrees | also what they agree to: the action, the bill and the amount |
-| `getNextBillNumber()` and `bill.number` | the number 2412 | the text "A2412" (section 4.4, question 4) |
-| `recordPayment` | no UPI reference | the reference, or the card's last 4 digits and approval code (question 5) |
-| `cancelSentDish` | only a reason | also the approval, and whether the food was wasted (question 6) |
+| `getNextBillNumber()` and `bill.number` | the number 2412 | the text "A2412" (section 4.4) |
+| `recordPayment` | no UPI reference | the reference, or the card's last 4 digits and approval code |
+| `cancelSentDish` | only a reason | also the approval, and whether the food was wasted |
 
 All others keep their shape. The traps in some of them are solved on the server (section 6).
 
@@ -71,7 +71,7 @@ The tables are in [data-model.md](data-model.md).
 
 | Topic | Choice | Why |
 |---|---|---|
-| Shape | One program with 16 modules. A module uses another only through its public functions; a test enforces this | Easy to run and change |
+| Shape | One program with 18 modules, each with its own part of the database. A module uses another only through its public functions; a test enforces this | Easy to run and change |
 | Rules | Bill sums, GST, day close and stock sums are plain functions without database code | They can be tested alone |
 | Bill sums | One file of cases, checked by both the TypeScript and the Python version | They stay equal to the paisa |
 | Writes | Each write is a command with its own ID, made by the app. The server remembers the ID and its answer. From phase 2 on, a till also counts its commands | A double tap or retry gets the first answer again. Offline work in phase 7 sends the same commands later, so nothing is built twice |
@@ -87,7 +87,7 @@ The tables are in [data-model.md](data-model.md).
 | Offline (phase 7) | The Counter saves first and sends afterwards, on the web and in Windows ([offline.md](offline.md)). The bill rules it needs are already in the front end | One solution for both |
 | Changes to the database | Only through Alembic. A new column comes first, the old one goes later | A till with last month's version keeps working |
 
-**Measured on your laptop.** I ran PostgreSQL 17, Redis, OpenWA (baileys, no number linked), a worker, beat and the API in throwaway containers. At rest they used about **700 MB** of the 1.9 GB that Docker has. No change is needed. The other OpenWA engine, `whatsapp-web.js`, needs 300 MB to 3 GB alone and would not fit safely. I will measure again under load in phases 1 and 2.
+**Measured on your laptop.** I ran PostgreSQL 17, Redis, OpenWA (baileys, no number linked), a worker, beat and the API in throwaway containers. At rest they used about **700 MB** of the 1.9 GB that Docker has. No change is needed, and without OpenWA it is less. I will measure again under load in phases 1 and 2.
 
 ## 4. My proposals for the open points
 
@@ -103,7 +103,7 @@ A setting, `KOSH_PUBLIC_URL`, holds the address for QR codes. If it is empty, th
 - **Seeing who did what:** a list of changes, for owners only.
 - Built in live and sample mode, with tests in both.
 
-What opens what (your rules first, my proposals below the line):
+**Roles and rights are two things.** Manager, Cashier, Captain and Chef are roles, and a restaurant may add its own. Each line of the roles table is a right that you tick for a role. The three new lines are rights, because today no line decides who may open Stock, Roster or Customers. How the database keeps them: [data-model.md](data-model.md), section 5.
 
 | Right in the roles table | Opens |
 |---|---|
@@ -122,7 +122,7 @@ Three more proposals:
 - Adding people and setting PINs stays with the owner. Otherwise a manager could give themselves more rights.
 - A suggestion needs the right for what it changes. A price idea needs "Change menu and prices".
 
-I prefer new rows to hidden rules, because you can see and change them.
+I prefer new lines to hidden rules, because you can see and change them.
 
 ### 4.3 The look of the bill and the printers
 
@@ -144,7 +144,7 @@ My first plan had one series per outlet and a spare one for offline work. That w
 
 ### 4.5 When a bill changes after printing
 
-This is your decision (OA-02). It replaces my old question 5.
+This is your decision (OA-02). 
 
 - **Paid:** it never changes. A refund or a void makes a credit note. If you correct a wrong GSTIN in the reports, the correction is saved next to the bill for the GST file.
 - **Printed, not paid:** the first change cancels the old number and gives a new one. The new print says "Replaces bill A2412".
@@ -160,13 +160,14 @@ A captain can add dishes to a printed bill. The new bill is then printed at the 
 |---|---|
 | Date on the bill | The date in India when the number becomes final (OA-01). A bill at 1:30 am on 2 May says 2 May |
 | GST month | Goes by that date |
-| Sales of a day | Go by the business day, which ends at 5 am, stored per outlet (question 7) |
+| Sales of a day | Go by the business day. It decides one thing: does a sale at 1 am count for last night or for the new day? |
+| When the business day ends | Set per outlet, because restaurants close at different times. Kosh fills it in from the opening hours: 5 am, or 2 hours after closing if you close later than 3 am. You can change it (question 7) |
 | 1 April | Numbers start again at 1 at midnight, even though the business day is still 31 March. A bill that is not printed yet gets a number of the new year |
-| Closing the day | Every printed, unpaid bill is paid, put on account or marked "unpaid" (question 8). GST counts for all of them (OA-03). Tables that are still eating move to the next day with a manager's PIN, as today |
+| Closing the day | Every printed, unpaid bill is paid, put on account or marked "unpaid". GST counts for all of them (OA-03). Tables that are still eating move to the next day with a manager's PIN, as today |
 | Cash | Each till counts its own drawer. The last till to finish closes the day. A difference needs a reason, as today |
 | A till that is offline or not counted | The last till can still close the day with a manager's PIN. The report names what is missing |
 | Bills that arrive after closing | They keep their day and are added under the day report as "came later". A closed day never opens again, and its printed numbers never change |
-| Nobody closed the day | At 5 am a new day starts by itself. The old one waits to be counted |
+| Nobody closed the day | At that hour a new day starts by itself. The old one waits to be counted |
 
 ### 4.7 What a bill shows, and its sums
 
@@ -194,31 +195,34 @@ A captain can add dishes to a printed bill. The new bill is then printed at the 
 
 ## 5. Hosting and monthly cost
 
-US dollars, before tax.
+You decided: **everything free for now**, also if it is slow.
 
-| Part | Cheapest that works (test data) | For real customers |
+| Part | Now: $0 | For paying customers, US dollars a month |
 |---|---|---|
-| API on Render | $7 (512 MB, never sleeps) | $25 (2 GB, 1 CPU) |
-| Worker | $7 (beat runs inside it) | $7 |
-| Beat | in the worker | $7 |
-| Redis | $0 (25 MB, forgets at a restart, which does no harm here) | $10 (256 MB, saved to disk) |
-| OpenWA with a 1 GB disk | not needed at first; $7.25 once you link a number | $7.25, or Meta's official service instead |
-| Supabase | $0 (500 MB, pauses after a quiet week, no backups) | $25 (8 GB, daily backups kept 7 days) |
-| Vercel | $0 | $20 for one person |
-| **Total** | **$14, or $21.25 with WhatsApp** | **about $101** |
-| Extra | | Gemini paid tier, traffic above 5 GB a month at $0.15 per GB, and a backup of every few minutes (about $100 a month, question 18) |
+| API on Render | Free. Sleeps after 15 quiet minutes, wakes in about a minute | $25 (2 GB, 1 CPU) |
+| Worker and beat | **Inside the API**, because Render has no free workers | $14 |
+| Redis | Free (25 MB, forgets at a restart, which does no harm here) | $10 (256 MB, saved to disk) |
+| WhatsApp | Meta's test number ([6.3](#63-outside-services)) | About ₹0.12 per code or bill, about ₹0.86 per offer |
+| Supabase | Free (500 MB, pauses after a quiet week, no backups) | $25 (8 GB, daily backups kept 7 days) |
+| Vercel | Free | $20 for one person |
+| **Total** | **$0** | **about $94, and WhatsApp messages** |
 
-- **Why not $0?** Render has no free workers, and its free API sleeps after 15 minutes. The till would look offline for a minute.
-- Render bills by the second, so you can stop at any time.
-- Render and Supabase both go to Singapore. The region cannot be changed later.
-- Supabase lets this database have 15 connections at a time in the mode we use. The API gets 5, the worker 2 and beat 1. That leaves room during a deploy, when two APIs run for a moment.
-- `render.yaml` describes everything. **I create nothing that costs money before your yes.**
+**What free means for you**
+
+- **The first person in the morning waits about a minute.** While a till is open, its live connection keeps the server awake. The apps say "Kosh is starting", not "No internet".
+- **While the server sleeps, nothing happens by itself.** When it wakes, it first does what is overdue, such as a late message or ending yesterday.
+- **512 MB for the API, worker and beat together is tight.** I measure this first in phase 1. If it does not fit, the API does the jobs itself. The code stays the same, so moving to paid is only a setting.
+- **750 free hours a month** are enough for one server that is always on, not for two.
+- **No backups.** So I add a command that saves a full copy to your laptop, and a test that restores it. Please run it daily once anything real is in there.
+- **A pilot with a real restaurant** still has two limits that are rules, not speed. Google may read what goes to free Gemini, so AI must stay off or be paid. And Vercel's free plan is not for commercial use.
+
+Everything runs in Singapore: it is Render's nearest place, and the database should be next to the API. `render.yaml` describes it all. **I create nothing that costs money.**
 
 Sources: [Render prices](https://render.com/pricing), [Render free limits](https://render.com/docs/free), [Supabase prices](https://supabase.com/pricing), [Supabase connections](https://supabase.com/docs/guides/database/connecting-to-postgres/pooling-and-limits), [Vercel prices](https://vercel.com/pricing).
 
 ## 6. What is wrong, risky or missing
 
-### Missing on the screens (question 12)
+### 6.1 Missing on the screens
 
 1. Cash paid out of the drawer is in the cash sum, but nobody can enter it.
 2. Voiding a bill asks for the owner's PIN, but no screen sets one.
@@ -226,25 +230,29 @@ Sources: [Render prices](https://render.com/pricing), [Render free limits](https
 4. "Export for your accountant" says it was sent on WhatsApp, but no screen asks for the accountant's number.
 5. Packaged drinks need their own product code (HSN) on the bill and in the GST file. The dish page has no field for it, and the file calls everything "restaurant service".
 
-### Wrong on the screens (questions 14 and 15)
+### 6.2 Wrong on the screens
 
 6. Two texts promise that the kitchen gets orders without internet. It does not ([offline.md](offline.md), section 2).
 7. The web Counter cannot be opened again without internet today. Phase 7 adds this.
 8. The approval window always asks for the first manager in the list. If that person is off, nobody can approve.
 9. The day close says "no more bills can be added to today". Bills from an offline till can.
 
-### Outside services
+### 6.3 Outside services
 
 10. **Razorpay test IDs may not show.** Razorpay ended typing in a UPI ID on 28 February 2026, with exceptions. Its test page still describes `success@razorpay`, but I could not confirm that Checkout still offers it. If not, we use Razorpay's test cards in the same window. I will find out first thing in phase 2.
 11. **In test mode, cancelling a Razorpay payment counts as success.** So a cancelled payment can only be tested with our stand-in.
 12. **Razorpay orders cannot be cancelled**, as far as I found. That is why late payments need the rule in 4.9.
-13. **OpenWA works for v1, but not for real customers.** It is free (MIT licence), active and has a ready image, and I started v0.42.0 here. But it is unofficial and mostly one person's work. It had ten releases in twelve days, some of them to close security holes, and only the newest version gets fixes. WAHA and Evolution API are the other free options and carry the same risk of a blocked number, so changing brings nothing. For real customers I suggest Meta's official service, about ₹0.12 per code according to [resellers](https://www.interakt.shop/whatsapp-business-api/whatsapp-business-api-pricing/).
+13. **WhatsApp goes through Meta's official service**, as you decided. OpenWA is out.
+    - **Free now:** when we set it up, Meta gives us a test number by itself ([Meta](https://developers.facebook.com/documentation/business-messaging/whatsapp/business-phone-numbers/phone-numbers)). You need no SIM. It can write to about 5 phones that you add and confirm ([guide](https://richautomate.in/blog/whatsapp-cloud-api-test-number-sandbox-india-2026)).
+    - **Not certain:** Meta's pages do not say if a test number may send our own texts, such as a sign-in code. I test that first. If not, codes appear in the server log, as in your brief, and only while there is sample data.
+    - **Later:** a real number must be able to get a call or SMS and must not be in use on WhatsApp. So a landline of the restaurant may do.
+    - **Price:** resellers name about ₹0.12 per code or bill and ₹0.86 per offer, plus GST ([list](https://productgrowth.in/tools/engagement/whatsapp-business-platform/)). Meta changes its prices for India on 1 January 2027 ([Meta](https://developers.facebook.com/documentation/business-messaging/whatsapp/pricing)).
 14. **If WhatsApp is down, owners cannot sign in.** That is acceptable for v1. Real customers need a second way, such as email.
 15. **Google may read what we send to free Gemini**, and people may review it ([terms](https://aistudio.google.com/docs/terms)). Free limits are not published, so the app must cope with "too many requests". The current model is `gemini-3.8-flash`. Its paid price doubles on 1 January 2027, to $1.50 in and $7.50 out per million tokens.
 16. **Vercel's free plan is for non-commercial use only** ([terms](https://vercel.com/legal/terms)). You need the $20 plan before you sell Kosh.
-17. **Vercel's preview addresses may ask for a Vercel login**, so a guest's phone could not open them. We need a separate test address (question 3).
+17. **Vercel's preview addresses may ask for a Vercel login**, so a guest's phone could not open them. So we use a separate test address, as you agreed.
 
-### In the front end, solved while connecting
+### 6.4 In the front end, solved while connecting
 
 18. **Totals and approvals trust the browser.** The server takes the amount from its own bill and checks each approval itself ([security.md](security.md), section 3).
 19. **"Undo accept" puts back all bills**, not only that order. With several devices this would wipe other people's work. The server undoes only that order, and only before the kitchen starts.
@@ -255,7 +263,7 @@ Sources: [Render prices](https://render.com/pricing), [Render free limits](https
 24. **Joining two bills** drops the discount and points of one. The server refuses to join bills that have payments, and says why.
 25. **Two tills would both print** a bill that a captain or guest asks for. The server gives the print to one of them.
 
-### Good to know
+### 6.5 Good to know
 
 - **Old keys:** your architecture document says that keys of the 2025 version once got into Git (database, OpenAI, SendGrid, Razorpay). If you have not cancelled them, please do. Never use them for Kosh again.
 - `main` is not protected on GitHub. I will not push to it, but a protection rule would be safer.
@@ -275,15 +283,15 @@ From your PRD, adjusted to our hosting. A phase is not finished until its target
 | Bill saved as PDF | 2 s | Phase 2 | Yes. Paper gets its own test when you have a printer |
 | Order shows in the kitchen | 2 s | Two browsers, phase 2 | Yes |
 | Three dishes ordered and sent | 10 s | Timed script, phase 2 | Yes |
-| Counter opens | 5 s | Phase 2, and offline in phase 7 | Yes |
-| Guest menu opens on 4G | 3 s | Slowed-down browser, phase 3 | Yes, with small photos |
+| Counter opens | 5 s | Phase 2, and offline in phase 7 | Yes on the laptop. Online up to a minute if the server was asleep |
+| Guest menu opens on 4G | 3 s | Slowed-down browser, phase 3 | Yes, with small photos, while the server is awake |
 | Billing without internet | 16 hours, 1,500 bills | Phase 7. A small trial already in phase 2 | Yes |
 | 500 waiting changes sent | 60 s | Phase 7. Also a full day, about 10,000 changes, while billing goes on | I expect so for the 500. A full day may take 20 minutes, and nobody has to wait for it |
 | Bills lost in outages | 0 | Every test of phase 7 | Yes, except a till that is destroyed while offline |
 | From sign-up to the first bill | 15 minutes | Phase 4 by typing, phase 6 by photo | Yes |
 | Ask Kosh answers right | 95 of 100 questions | Phase 6, 30 of them in Hinglish | I measure it. The free Gemini limit may stretch the test over several days |
-| Server reachable | 99.5% a month | A check from outside, from phase 8 | **Cannot be promised.** There is one server, and the free Supabase sleeps after a quiet week. Tills bill anyway |
-| Data lost if the database breaks | 5 minutes at most | Restore test, phase 8 | **No.** Free: no backup at all. $25 plan: up to a day. Bills come back from the tills, but stock, staff and menu changes do not (question 18) |
+| Server reachable | 99.5% a month | A check from outside, from phase 8 | **Cannot be promised.** The free server sleeps after 15 quiet minutes, and the free database after a quiet week. From phase 7, tills bill anyway |
+| Data lost if the database breaks | 5 minutes at most | Restore test in phase 1, again in phase 8 | **No.** Free has no backup, so everything since your last copy to the laptop is lost. From phase 7 the tills bring back the bills of 8 days. Paid: a day for $25, a few minutes for about $100 more |
 | Back after a broken database | 4 hours | The same test | Yes, once there are backups |
 | 1,000 outlets | 5 bills a minute each | Phase 8 tests 20 outlets | **Not proven.** The design allows it. This hosting plan does not |
 
@@ -295,7 +303,7 @@ The order stays. The size changes in two places: phase 2 grows a little, and pha
 
 | Phase | What | New since the first plan | Journeys at the end | Size |
 |---|---|---|---|---|
-| 1 | Foundation, sign-in, first online version | Isolation test, list of who did what, removing devices, travel time to Singapore | none yet | Large |
+| 1 | Foundation, sign-in, first online version | Isolation test, rights as data, list of who did what, removing devices, copy to the laptop and restore test, travel time to Singapore, Meta's test number, does it all fit into 512 MB | none yet | Large |
 | 2 | Counter, kitchen, floor, payments, day close | A series per till, cancel and replace, approvals per action, "Needs checking" list, commands counted per till. Trial: can a browser keep 1,500 bills? | J2, J4 | Largest |
 | 3 | Guest | Limits on orders, message after 5 minutes | J7 | Medium |
 | 4 | Back office for the daily work | The list of who did what as a page, late bills in the day report. One more test: a refund after a complaint | J1 by typing, J6 by hand | Large |
@@ -321,46 +329,34 @@ The order stays. The size changes in two places: phase 2 grows a little, and pha
 
 Left out, because no screen exists: free staff meals (J6), and counting how often an offer code was used (J8).
 
-## 9. My questions
+## 9. Decisions and open questions
 
-"Yes to all" is enough, except for questions 10 and 18. Both can wait until before paid launch.
+**Decided by you on 26 December 2026**
 
-**Accounts and money, needed for phase 1**
+| Topic | Decision |
+|---|---|
+| Supabase | A free project `kosh` in Singapore |
+| Render | Free, slow is fine |
+| Vercel | A second free project as the live test address |
+| Bill numbers | One series per till, "Bill A2412" (4.4) |
+| Paid by hand | UPI needs the 12-digit reference. Card needs the last 4 digits and the approval code |
+| Cancelling a cooked dish | A manager's PIN and "Was the food wasted?" |
+| Day close | Each printed, unpaid bill is paid, put on account or marked "unpaid" |
+| After v1 | Free dishes and staff meals, tips, Swiggy and Zomato, liquor. The database has a place for them ([data-model.md](data-model.md), section 4) |
+| Plan prices | Later |
+| Language | English is always on the bill. The switch only adds Hindi, and is off by default |
+| Kitchen without internet | "Told the kitchen", two texts corrected, printer after v1 |
+| WhatsApp | Meta's official service, no OpenWA |
+| Database | Designed for the whole product from the start, in modules ([data-model.md](data-model.md)) |
+| Data and backups | Whatever is free: Singapore, and a copy to your laptop |
 
-| # | Question | I recommend |
-|---|---|---|
-| 1 | Your Supabase account has an organisation "kosh" but no project. May I create a free one called `kosh` in Singapore? | Yes |
-| 2 | May I set up the $14 a month Render services at the end of phase 1? | Yes, but not now. You add the card and the keys yourself |
-| 3 | May I add a second, free Vercel project as the live test address? The public address stays on sample data | Yes |
-
-**Billing, needed for phase 2.** Numbers 5 to 10 are the open differences 2 to 7 in `OWNER-DECISIONS.md`. Difference 1 is decided.
-
-| # | Question | I recommend |
-|---|---|---|
-| 4 | One series per till, so screens and paper say "Bill A2412" (4.4)? | Yes. A CA checks it later |
-| 5 | Marked as paid by hand: UPI needs its 12-digit reference, and card its last 4 digits and approval code? | Yes. It stops cash from being hidden as UPI. It costs the cashier a few seconds per payment |
-| 6 | Cancelling a dish that the kitchen already has needs a manager's PIN and "Was the food wasted?" | Yes |
-| 7 | The business day ends at 5 am, stored per outlet? You once chose 4 am | Yes, 5 am. A field to change it can come later |
-| 8 | At day close each printed, unpaid bill is paid, put on account or marked "unpaid"? | Yes. Tables that are still eating move to the next day, as now |
-| 9 | Free dishes and staff meals, tips, typed-in Swiggy and Zomato orders, and liquor bills come after v1? | Yes. None of them has a screen |
-| 10 | Which prices are right: ₹999, ₹2,499 and ₹4,499 (`pricing.md`), or ₹2,999, ₹2,499 and ₹2,199 (the screens)? | You decide before paid launch. v1 takes no money, so I leave the screen as it is |
-| 11 | You decided that bills are in English only, but the settings have a switch for Hindi dish names. Keep it? | Keep it, off by default. English is always printed too |
-
-**Small changes to screens**
+**Still open**
 
 | # | Question | I recommend |
 |---|---|---|
-| 12 | May I add five missing things in the existing design: "Cash paid out" in the day close, "Owner PIN" and the accountant's number in settings, a GSTIN field for a business customer, and a product code for packaged goods on the dish page? | Yes, in phases 2 and 4 |
-| 13 | May I add three new rows to the roles table (4.2)? | Yes |
-| 14 | Orders to the kitchen without internet: may I build "Told the kitchen", correct the two wrong texts, and leave a kitchen printer for after v1 ([offline.md](offline.md), section 2)? | Yes. And tell every restaurant to keep a phone hotspot ready |
-| 15 | May I add these small things? A choice of manager in the approval window. "Take over" for a table on an offline till. The question about a missing bill. Late bills under the day report. The number of unsent items when you remove a device. A message to the guest if nobody accepts an order for 5 minutes, and the money back if a pickup order was already paid | Yes. I show you each one before I build it |
-
-**Outside services and real customers**
-
-| # | Question | I recommend |
-|---|---|---|
-| 16 | OpenWA for v1, and Meta's official service before real customers? | Yes. You need a spare SIM only when we link it, so not yet |
-| 17 | You once decided that guests confirm offers themselves, not by a tick from the cashier. The screens use a tick, also for a whole imported list. Which one? | Keep the tick in v1 and save who set it and when. Offers go only to test numbers. Before real offers, the guest confirms through a link |
-| 18 | Before real customers: is Singapore fine for their data, or must it stay in India? And do you want backups every few minutes for about $100 a month? | Start in Singapore with test data. Ask the lawyer about India: Supabase has Mumbai, but Render has no place in India. Daily backups are enough for a first pilot |
-
-**Then I start phase 1, only after your yes.**
+| 7 | Restaurants close at different times. May I add a field "Business day ends at" below the opening hours, filled in by itself from them (4.6)? | Yes |
+| 12 | May I add five missing fields to existing screens (6.1)? | Yes |
+| 13 | May the roles table get three more lines: stock, roster, customers (4.2)? They are rights, not roles | Yes |
+| 15 | May I add six small parts to existing screens: choice of manager, taking over a table, the missing-bill question, late bills in the day report, the unsent count when removing a device, and what a guest sees if nobody answers? | Yes, I show you each one first |
+| 17 | Who says yes to offers on WhatsApp: a tick by the cashier, or the guest? | Tick in v1, only for test numbers. The guest confirms before real offers |
+| 19 | May I start phase 1? | |

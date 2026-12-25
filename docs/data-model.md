@@ -1,71 +1,146 @@
 # Data model
 
-For whoever builds or reviews the backend. The reasons are in [plan.md](plan.md), [offline.md](offline.md) and [security.md](security.md).
+The database for the whole product: what we build now, and everything we already know will come. For whoever builds or reviews the backend. The reasons are in [plan.md](plan.md), [offline.md](offline.md) and [security.md](security.md).
 
-## Rules for every table
+## 1. How it stays modular
 
-- All tables are in the schema `kosh`, which Supabase's Data API does not expose. The Data API is also turned off.
-- Every table with restaurant data has `restaurant_id`, forced row-level security, and foreign keys that include `restaurant_id`, so a row cannot point into another restaurant.
+1. **One module, one PostgreSQL schema.** Only that module's code writes to it. Other modules use its public functions. So a module can change inside, or move out one day, without breaking the rest.
+2. **Foreign keys cross modules only to a few fixed points:** restaurant, outlet, person, device, customer, dish, order, bill. Never to another module's inner tables.
+3. **The whole product is designed now, but a table is created together with its feature.** An empty table that nothing uses is never tested, and is usually wrong when its day comes. What must exist from day one are the *places where later features attach*. Section 4 lists them.
+4. **A new kind of something is a new row or a new value, not a new design.** So kinds are text with a check, never a fixed PostgreSQL enum.
+5. **Facts are added, never overwritten:** money, stock, points, dues and "who did what" are lists of entries. A balance is their sum.
+6. **Every change goes through Alembic,** and first adds, then moves, then removes. An older app version never breaks.
+
+## 2. Rules for every table
+
+- Every table with restaurant data has `restaurant_id`, forced row-level security, and foreign keys that include `restaurant_id`, so a row cannot point into another restaurant. Tables of one outlet also have `outlet_id`.
 - IDs are UUIDv7 and made by the app that creates the record.
-- Money is `bigint` paise. Quantities of stock are whole grams, millilitres or pieces. No floats.
-- Times are `timestamptz` in UTC. The API sends milliseconds. `outlets.day_ends_at` says when the business day ends (5 am). A bill also stores its India date and its business day, so nobody works them out twice.
-- Two database roles: `kosh_migrate` owns the tables and runs Alembic. `kosh_app` reads and writes rows, owns nothing and cannot bypass row-level security.
-- `kosh_app` may only add rows to `audit_log`, `credit_notes` and `day_reports`. A trigger refuses changes there, to a bill that is final, and to the amount of a payment.
-- A sum that must not be exceeded (a refund, dues, points) is checked while its bill or customer row is locked.
-- A request sets the restaurant for its transaction only. Lookups that happen before the restaurant is known (mobile number, pairing code, table code, webhook) go through a few narrow database functions that return only the ID needed.
+- Money is `bigint` paise. GST rates are whole hundredths of a percent. Quantities are whole numbers in thousandths of a unit, so 250 g and half a plate both fit. No floats.
+- Times are `timestamptz` in UTC. The API sends milliseconds. Orders, bills, payments and stock entries also store their business day, and bills their date in the outlet's time zone, so nobody works them out twice.
+- Rows that people edit have a `version`. An edit based on an old version is refused with a clear message.
+- Things that were used are archived, not deleted, so old bills and reports still find them.
+- `jsonb` only for data that we never search or add up, such as the raw answer of Razorpay.
+- Large tables have an index on restaurant, outlet and business day. Their keys allow splitting them by month later.
+- Supabase's Data API is off and does not expose these schemas.
 
-## Tables by module
+**Database roles.** `kosh_migrate` owns the tables and runs Alembic. `kosh_app` reads and writes rows, owns nothing and cannot bypass row-level security. It may only add rows to `audit_log`, `credit_notes`, `day_reports` and all entry lists. A trigger refuses changes there, to an issued bill's content, and to the amount of a payment.
 
-| Module | Tables | Worth knowing |
+A request sets the restaurant for its transaction only. Lookups that happen before the restaurant is known (mobile number, pairing code, table code, webhook) go through a few narrow database functions that return only the ID needed. A sum that must not be exceeded (a refund, dues, points) is checked while its bill or customer row is locked.
+
+## 3. Modules and their tables
+
+"Now" is v1. "Later" is designed to fit, and created with its feature.
+
+| Module | Now | Later |
 |---|---|---|
-| identity | `people`, `sign_in_codes`, `office_sessions`, `devices`, `pairing_codes`, `device_sessions`, `pin_tries`, `approvals`, `audit_log`, `commands` | A mobile number is unique among owners and people with Back office access. Codes, PINs and session keys are stored only as hashes. `commands` holds each write's ID and answer, and for tills the running number, the person, the approver, the till's time and the app version. `devices` holds the till's letter, its last command and bill number, its unsent count and when it was last seen. `approvals` holds the action, bill and amount, and when it was used |
-| restaurants | `restaurants`, `outlets`, `outlet_settings`, `bill_settings`, `payment_settings`, `roles`, `role_rights`, `setup_steps`, `plan_changes` | GSTIN, state, GST scheme and the end of the day are per outlet |
-| menu | `categories`, `stations`, `dishes`, `dish_sizes`, `add_ons`, `dish_add_ons`, `outlet_dishes`, `menu_imports`, `menu_import_pages` | Name, number and letters are each unique per restaurant. `outlet_dishes` holds the outlet's price, "not sold here" and "out until" |
-| tables | `areas`, `tables`, `waiter_calls` | The table code is unique across all restaurants |
-| orders and bills | `bill_series`, `bill_numbers`, `bills`, `bill_lines`, `bill_parts`, `bill_replacements`, `checks`, `gstin_corrections`, `orders`, `order_lines`, `guest_sessions`, `open_tabs` | See "A bill" below. `bill_series` has one row per till (or the server), kind and financial year. `bill_numbers` lists every number that was given, with its bill or the reason it was cancelled, both totals and the approver. `bill_replacements` links an old bill to its new ones. `checks` is the "Needs checking" list |
-| kitchen | `kots`, `kot_lines` | States: held back, cooking, ready, served, cancelled. A line that was cancelled says if the food was wasted. A KOT may say "told by voice" or "sent late" |
-| payments | `payment_requests`, `payments`, `refunds`, `credit_notes`, `gateway_events` | A gateway payment ID can exist once. `payments.source` is `cash`, `by-hand`, `gateway` or `simulated`. By-hand payments keep the UPI reference, or the card's last 4 digits and code |
-| day close | `business_days`, `cash_counts`, `cash_movements`, `day_reports`, `day_additions` | A cash count belongs to a till. The Z report is saved as closed and never worked out again. Bills that come later go to `day_additions` |
-| customers | `customers`, `consents`, `points_entries`, `dues`, `due_payments`, `customer_groups`, `contact_imports` | A consent has a purpose, a yes or no, who, when and how. Points are a list of entries, not one number. Bills point to the customer and do not copy the name, so deleting works. A business customer's name and GSTIN are copied, because the tax record needs them |
-| stock | `stock_items`, `stock_movements`, `stock_counts`, `stock_count_lines`, `recipes`, `recipe_lines`, `suppliers`, `supplier_payments`, `purchase_orders`, `purchase_order_lines` | Stock is the sum of its movements. Wastage is a kind of movement |
-| staff | `attendance`, `roster_weeks`, `shifts`, `pay_months`, `payslips`, `advances` | An approved month is locked |
-| promote | `offers`, `posts` | |
-| AI | `ideas`, `conversations`, `turns`, `actions`, `ai_usage` | An action holds what to do, who approved it and how to undo it |
-| messaging | `messages` | State: waiting, sent, failed, expired, or "stand-in" |
-| printing | `printers`, `print_jobs` | |
-| shared | `jobs`, `files` | `jobs` is written in the same transaction as the change |
-| reports | none | Reads the other modules through their public functions |
+| **core** | `commands`, `jobs`, `events`, `webhook_inbox`, `audit_log`, `checks`, `files` | `usage_entries` (what a plan counts), `support_access` |
+| **identity** | `users`, `memberships`, `people`, `person_roles`, `rights`, `roles`, `role_rights`, `sign_in_codes`, `sessions`, `devices`, `pairing_codes`, `pin_tries`, `approvals` | `push_devices`, `notification_choices` |
+| **restaurants** | `restaurants`, `outlets`, `gst_registrations`, `opening_hours`, `outlet_settings`, `bill_settings`, `payment_accounts`, `setup_steps`, `plans`, `subscriptions` | `subscription_invoices`, `top_ups`, `storefronts` (own web address and look), `holidays` |
+| **menu** | `categories`, `dishes`, `dish_sizes`, `dish_prices`, `dish_outlets`, `add_on_groups`, `add_ons`, `dish_add_on_groups`, `tax_profiles`, `tax_rates`, `menu_imports`, `menu_import_pages` | `availability_times`, `price_rules` (happy hour, combos), `dish_texts` (languages, diet tags) |
+| **floor** | `areas`, `tables`, `table_visits`, `waiter_calls` | `reservations`, `waiting_list`, positions for a drawn floor plan |
+| **orders** | `orders`, `order_lines`, `order_line_add_ons`, `order_requests`, `open_tabs` | `delivery_app_orders` (Swiggy, Zomato), `delivery_app_items` |
+| **kitchen** | `stations`, `kots`, `kot_lines` | `kitchen_screens` |
+| **billing** | `number_series`, `bill_numbers`, `bills`, `bill_lines`, `bill_taxes`, `bill_adjustments`, `bill_parts`, `bill_replacements`, `credit_notes`, `credit_note_lines`, `gstin_corrections` | `coupons`, `advances`, `e_invoices` |
+| **payments** | `payment_requests`, `payments`, `refunds` | `payouts`, `payout_lines` (compare with the bank) |
+| **cash** | `business_days`, `cash_counts`, `cash_movements`, `day_reports`, `day_additions` | `shifts`, `cash_count_notes` (how many ₹500 notes) |
+| **customers** | `customers`, `consents`, `loyalty_programs`, `points_entries`, `due_entries`, `customer_groups`, `contact_imports` | `feedback`, `addresses` |
+| **stock** | `stock_items`, `stock_entries`, `stock_counts`, `stock_count_lines`, `recipes`, `recipe_lines`, `suppliers`, `supplier_entries`, `purchase_orders`, `purchase_order_lines`, `deliveries`, `delivery_lines` | `transfers`, `transfer_lines`, `supplier_bill_scans`, `batches` (expiry, central kitchen) |
+| **staff** | `employments`, `attendance`, `roster_weeks`, `shifts_planned`, `pay_months`, `payslips`, `payslip_lines`, `advances_to_staff` | `punches`, `leave_types`, `leave_entries`, `leave_requests` |
+| **promote** | `offers`, `posts` | `social_accounts`, `post_results`, `campaigns` |
+| **ai** | `ideas`, `conversations`, `turns`, `actions`, `ai_calls` | `forecasts`, `briefs`, `festivals` |
+| **messaging** | `message_templates`, `messages` | `sender_accounts` (each restaurant's own number) |
+| **printing** | `printers`, `station_printers`, `print_jobs` | nothing new: a real printer uses the same jobs |
+| **reports** | none: reads the others through their public functions | `sales_daily`, `dish_sales_daily`, `stock_use_daily` (when reports get slow), `exports`, `ledger_names` (Tally) |
 
-## A bill
+"Hotel rooms" and "party bookings" are parked in your PRD. They would be modules of their own that create bills through `billing`.
+
+## 4. Where later features attach
+
+These parts exist from the first migration, so nothing has to be rebuilt.
+
+| Later feature | What is there from day one |
+|---|---|
+| Swiggy, Zomato, any new way to order | `orders.channel` and `order_requests`: every order from outside waits there until someone accepts it |
+| Prices per channel, happy hour | `dish_prices` has dish, size, outlet and channel. An empty outlet or channel means "everywhere" |
+| Liquor and other taxes | `tax_rates` has kind (CGST, SGST, IGST, VAT, cess) and dates from and to. `bill_taxes` has one row per kind and rate |
+| Liquor bills, transfers, advances with their own numbers | `number_series.kind` |
+| Coupons, free dishes, tips, packing, service charge | `bill_adjustments` has a kind, a reason, a person and an approver |
+| Card machines, new ways to pay | `payments.method` and `payments.provider` |
+| E-invoices | `bills` keeps the customer's GSTIN, place of supply and product codes |
+| Staff at several outlets with different roles | `person_roles` has person, outlet and role |
+| New rights | A new row in `rights` (section 5) |
+| Approval from another phone | `approvals` has "asked", "decided", "used" and how it was decided |
+| Plans with limits | `subscriptions` per outlet, `plans.contents` |
+| Kitchen printer | `print_jobs` and `station_printers`, with a spare printer |
+| Android, or a hub in the restaurant | They send the same `commands` as a till does now |
+| Other languages | Names have a main text now. `dish_texts` adds languages without touching dishes |
+| Other time zones | `outlets.time_zone` |
+
+## 5. Who may do what
+
+"Stock" and "roster" are not roles. They are **rights** that a role can have.
+
+| Table | Example |
+|---|---|
+| `rights`: the list of things that Kosh protects, one row each, grouped by module | `stock.manage`, `roster.manage`, `customers.manage`, `menu.edit`, `sales.see`, `bill.void`, `bill.discount` |
+| `roles`: as many as the restaurant wants | Manager, Cashier, Captain, Chef, "Store keeper" |
+| `role_rights`: which role has which right, with a limit if there is one | Cashier has `bill.discount` up to 10% |
+| `person_roles`: who has which role, at which outlet | Imran is Manager in Koregaon Park and Cashier in Baner |
+
+A new feature brings its rights as rows. No table and no old check changes. Each line of the roles screen is one right. The two discount lines there are one right with a limit.
+
+`users` are people who sign in with a mobile number. `people` work in one restaurant. `memberships` connects them, so one owner can have two restaurants, and a manager can get or lose access without being deleted.
+
+## 6. Orders and bills
+
+An **order** is what the table wants. It changes all evening. A **bill** is the legal paper. It never changes. The screens show both as one "bill", so `{id}` in the addresses under `/bills` is the order.
 
 ```
-open    -> on hold -> open
-open    -> printed           (the number and date are final)
-open    -> number given back (never sent, printed or paid, and still the newest)
-open    -> cancelled         (the number stays used, with a reason)
-printed -> cancelled         (changed: new bills replace it; or no new bill: approval)
-printed or open -> completed (fully paid or on account; frozen for good)
-printed -> unpaid            (at day close; frozen, GST counts)
-completed -> refund or void  (a new record with a credit note)
+order:   open -> on hold -> open -> closed
+         open -> cancelled, or joined into another order
+
+number:  given at the start -> used by a bill
+                            -> given back (nothing sent, and still the newest)
+                            -> cancelled, with a reason
+
+bill:    printed -> paid, or on account     (final)
+         printed -> replaced                (the order changed: a new bill, a new number)
+         printed -> cancelled               (no new bill: needs approval)
+         printed -> unpaid                  (at day close: GST counts)
+         paid    -> refund or void          (a credit note; the bill stays)
 ```
 
-- The first change after a print cancels the old number and gives a new one. Further changes before the next print keep the new one. The manager's approval is checked when the new bill is printed or paid, against the total of the old one.
+- A bill is made from the order when it is printed or paid, with its own copy of names, prices, GST and totals. A later price change does not touch it.
+- `number_series` belongs to an issuer (a till, or the server), a GST registration, a kind and a financial year. **The prefix is unique per GSTIN,** because two outlets in one state may share a GSTIN.
+- `bill_numbers` lists every number that was given, with its state, both totals and the approver. That is also the list of cancelled numbers for the GST file.
+- `bill_replacements` links old and new bills. A split can turn one bill into three.
+- After a print, the first change to the order gives it a new number. Whether a manager is needed is checked when the new bill is printed or paid, against the total of the old one.
+- By-hand payments keep the UPI reference, or the card's last 4 digits and code. A payment ID of Razorpay can exist only once.
+- A cancelled dish says who, why, who approved it and if the food was wasted.
+- A bill points to the customer and does not copy the name, so deleting a customer works. A business customer's name and GSTIN are copied, because the tax record needs them.
 
-- The bill keeps the rules it started with: rounding, service charge and whether GST applies.
-- Each line keeps its name, price, GST rate and station from the moment it was added. A later price change does not touch it.
-- `completed` also saves the totals per GST rate and product code, so reports never recalculate old bills.
-- A corrected GSTIN goes to `gstin_corrections`. The bill stays as it was.
+## 7. Where the numbers come from
 
-## Where the numbers come from
-
-Every sales figure uses one function, "sales of a period": completed and unpaid bills minus refunds and voids. Unpaid ones are also shown on their own line. GST reports use the same bills by India date, and add the cancelled numbers. Every cash figure uses `payments`, `due_payments`, `refunds` and `cash_movements` of a business day. The Counter, Z report, dashboard, reports and Ask Kosh all call these two. That is how they agree.
+Every sales figure uses one function, "sales of a period": paid and unpaid bills minus refunds and voids. Unpaid ones are also shown on their own line. GST reports use the same bills by date, and add the cancelled numbers. Every cash figure uses `payments`, `due_entries`, `refunds` and `cash_movements` of a business day. The Counter, Z report, dashboard, reports and Ask Kosh all call these. That is how they agree.
 
 A sale belongs to the business day when its bill became final ([plan 4.6](plan.md#46-dates-days-and-closing)). Money belongs to the day it was received. So a bill on account counts as a sale today, and its cash counts tomorrow.
 
-## Order of building
+A Z report is saved as closed and never worked out again. Bills that come later go to `day_additions`.
 
-Phase 1 creates identity, restaurants, menu, tables, `commands`, `jobs` and `files`. Phase 2 creates `bill_series`, `bill_numbers`, `bill_replacements` and `checks`, so phase 7 needs almost no new tables. Each other phase adds only what it uses.
+## 8. Order of building
 
-## On the till (phase 7)
+| Phase | Creates |
+|---|---|
+| 1 | core, identity, restaurants, menu, floor, messaging, `kitchen.stations` |
+| 2 | orders, kitchen, billing with its number series, payments, cash, printing, and customers with dues and points |
+| 3 | `order_requests`, `table_visits` |
+| 4 | The rest of customers, `menu_imports` |
+| 5 | stock, staff, promote |
+| 6 | ai |
+| 7 | Nothing new: `commands`, `checks` and the series of each till are already there |
 
-The Counter keeps in the browser's own database: the menu, tables, settings and PIN checks, open bills, the bills of the last 8 days, unsent commands with their prints, its bill series for this year and, from 1 March, the next one.
+**Tests that run on every change:** every table with `restaurant_id` has its wall; each module writes only to its own schema; every migration runs on an empty database and on one with data; the sums in section 7 agree with each other.
+
+## 9. On the till (phase 7)
+
+The Counter keeps in the browser's own database: the menu, tables, settings and PIN checks, open orders, the bills of the last 8 days, unsent commands with their prints, its number series for this year and, from 1 March, the next one. Names and money formats are the same as on the server.

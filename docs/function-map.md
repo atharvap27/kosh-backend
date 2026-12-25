@@ -19,7 +19,7 @@ Every function that the screens may call, and what it becomes in live mode. For 
 | office: *right* | The owner, or a manager with that right |
 | anyone | No sign-in |
 
-The rights `stock`, `roster` and `customers` are the three new rows that [plan 4.2](plan.md#42-managers-in-the-back-office) proposes. `sales`, `menu`, `pay` and `void` are the existing ones.
+In the `/bills` addresses, `{id}` is the order, which has one current bill ([data-model.md](data-model.md), section 6). The rights `stock`, `roster` and `customers` are the three new rows that [plan 4.2](plan.md#42-managers-in-the-back-office) proposes. `sales`, `menu`, `pay` and `void` are the existing ones.
 
 ## Live channel and connection
 
@@ -95,7 +95,7 @@ The functions keep using the mobile number. The addresses use the customer's ID,
 | `setPaymentParts` | `PUT /bills/{id}/parts` | staff | bills |
 | `recordPayment` | `POST /bills/{id}/payments`. Links to a payment that Razorpay already confirmed instead of adding a second one. By hand it needs the UPI reference, or the card's last 4 digits and code | staff, approval for "later" above the limit | bills, day, customers |
 | `sendEbill` | `POST /bills/{id}/ebill` | staff | messages |
-| no function yet | `POST /bills/{id}/unpaid`: marks a printed bill unpaid at day close (question 8) | till, approval | bills, day |
+| no function yet | `POST /bills/{id}/unpaid`: marks a printed bill unpaid at day close | till, approval | bills, day |
 | no function yet | `POST /bills/{id}/take-over`: from an offline or broken till (question 15, phase 7) | till, approval | bills |
 
 Any change to a printed bill (dishes, discount, customer, service charge, split, merge) cancels its number on the server and gives a new one ([plan 4.5](plan.md#45-when-a-bill-changes-after-printing)). No endpoint needs an extra step for this.
@@ -108,6 +108,7 @@ Any change to a printed bill (dishes, discount, customer, service charge, split,
 | `getPaymentStatus` | `GET /payment-requests/{id}`. Also asks Razorpay | staff, guest | payments |
 | `print` | `POST /prints`. If a captain or guest asked for the bill, only the first till gets the print | staff | bills |
 | no function yet | `POST /webhooks/razorpay`: signature checked, each event counted once | Razorpay | payments, bills |
+| no function yet | `POST /webhooks/whatsapp`: Meta says if a message arrived. Signature checked | Meta | messages |
 | no function yet | `GET /pay/{token}`: our small test payment page | anyone with the link | |
 
 ## Tables, orders and waiter calls
@@ -158,7 +159,7 @@ The pickup website must know its restaurant. Online and on the laptop there is o
 | `seeCancelled` | `POST /kitchen/tickets/{kot}/seen` | kitchen | kitchen |
 | `sendOrder` | `POST /bills/{id}/kots` with `when`. Waits in the app without a connection | kitchen | bills, kitchen |
 | `getKot` | `GET /kots/{number}` | staff | kitchen |
-| no function yet | `POST /kots/{id}/told`: "Told the kitchen" (question 14, phase 7) | till | kitchen |
+| no function yet | `POST /kots/{id}/told`: "Told the kitchen" (phase 7) | till | kitchen |
 | `getOrderHint` | `GET /bills/{id}/hint`, or null | kitchen | none |
 | `serveDishes`, `unserveDishes` | `POST /kitchen/lines/served`, `/not-served` | kitchen | kitchen, bills |
 | `requestBill`, `cancelBillRequest` | `POST` and `DELETE /bills/{id}/bill-request` | staff | bills |

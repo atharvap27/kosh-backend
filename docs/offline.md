@@ -1,6 +1,6 @@
 # Working offline
 
-What happens when an app cannot reach the Kosh server. Built in phase 7, prepared in phase 2. The plan is in [plan.md](plan.md). New buttons and texts on this page need your yes first (questions 14 and 15 there).
+What happens when an app cannot reach the Kosh server. Built in phase 7, prepared in phase 2. The plan is in [plan.md](plan.md). You agreed to "Told the kitchen". The other new buttons and texts wait for your yes (question 15 there).
 
 **"Offline" means that the server did not answer for 10 seconds.** On your laptop the server is in the same room, so a lost internet line stops only WhatsApp, Razorpay and Gemini. Online, the server is far away, so a lost internet line cuts off every app at once. The rest of this file is about that case.
 
