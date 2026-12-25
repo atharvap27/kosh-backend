@@ -11,13 +11,13 @@ Everything that I add to your finished screens, one picture each. The plan is in
 | 1 to 5 | Five missing fields (question 12) | Yes |
 | 6 | When the business day ends (question 7) | Yes |
 | 7 to 12 | Six small parts (question 15) | Yes |
-| 13 to 17 | They follow from your answers 5, 6, 8 and 14 | Yes to the rule. The look is new to you |
-| 18 | Three new lines in the roles table (question 13) | **Still open** |
-| 19 and 20 | Managers in the Back office, as your brief asks | The look and the place are new to you |
+| 13 to 17 | They follow from your answers 5, 6, 8 and 14 | Yes |
+| 18 | Three new lines in the roles table (question 13) | Yes |
+| 19 and 20 | Managers in the Back office, as your brief asks | Yes |
 
 **Offers on WhatsApp need no new part.** The tick for "agreed to offers" and the Send button exist already.
 
-**Please look at these six choices.** I made them while drawing:
+**Six choices that I made while drawing.** You said yes to all of them:
 
 1. **Company address (picture 4).** I added a field for it, because GST law asks for it on a bill to a registered company ([Rule 46](https://taxinformation.cbic.gov.in/content/html/tax_repository/gst/rules/cgst_rules/active/chapter6/rule46_v1.00.html)).
 2. **The owner's PIN also works at the till (pictures 2 and 7).** So the owner can agree when no manager is there.
@@ -146,11 +146,11 @@ The text on the kitchen screen is corrected too. Today it asks for paper KOTs, w
 
 ## Managers in the Back office
 
-### 18. Three new lines in the roles table: still open
+### 18. Three new lines in the roles table
 
 **Where:** Back office, Staff, Roles. The roles stay Manager, Cashier, Captain and Chef. The new lines are things a role **may do**, like "See pay" above them.
 
-**Example:** you let Kavita, your manager, into the Back office. May a manager order vegetables, plan who works on Sunday, or see the mobile numbers of your guests? Today no line answers this. With the three lines you decide with a tick. I suggest yes, yes and no.
+**Example:** you let Kavita, your manager, into the Back office. May a manager order vegetables, plan who works on Sunday, or see the mobile numbers of your guests? Today no line answers this. With the three lines you decide with a tick. For the manager they start as yes, yes and no.
 
 ![Three new lines at the end of the roles table](screens/18-three-new-lines.png)
 

@@ -1,6 +1,6 @@
 # Kosh backend: the plan (phase 0)
 
-Written 25 December 2026, improved on 26 December with your ideas from `koshpos`. Your answers of 26 December are worked in. No code exists yet. Prices and limits were read on 25 December and may change.
+Written 25 December 2026, improved on 26 December with your ideas from `koshpos`. Your answers of 26 December are worked in, and you said yes to phase 1. Prices and limits were read on 25 December and may change.
 
 | File | What is in it |
 |---|---|
@@ -104,7 +104,7 @@ A setting, `KOSH_PUBLIC_URL`, holds the address for QR codes. If it is empty, th
 - **Seeing who did what:** a list of changes, for owners only, as a new tab under Staff ([picture 20](new-screens.md#20-who-did-what)).
 - Built in live and sample mode, with tests in both.
 
-**Roles and rights are two things.** Manager, Cashier, Captain and Chef are roles, and a restaurant may add its own. Each line of the roles table is a right that you tick for a role. The three new lines are rights, because today no line decides who may open Stock, Roster or Customers. They still wait for your yes (question 13, [picture 18](new-screens.md#18-three-new-lines-in-the-roles-table-still-open)). How the database keeps them: [data-model.md](data-model.md), section 5.
+**Roles and rights are two things.** Manager, Cashier, Captain and Chef are roles, and a restaurant may add its own. Each line of the roles table is a right that you tick for a role. The three new lines are rights, because today no line decides who may open Stock, Roster or Customers. You said yes to them ([picture 18](new-screens.md#18-three-new-lines-in-the-roles-table)). How the database keeps them: [data-model.md](data-model.md), section 5.
 
 | Right in the roles table | Opens |
 |---|---|
@@ -333,7 +333,7 @@ The order stays. The size changes in two places: phase 2 grows a little, and pha
 
 Left out, because no screen exists: free staff meals (J6), and counting how often an offer code was used (J8).
 
-## 9. Decisions and open questions
+## 9. Decisions
 
 **Decided by you on 26 December 2026**
 
@@ -358,10 +358,10 @@ Left out, because no screen exists: free staff meals (J6), and counting how ofte
 | Small screen parts | All six: choice of manager, taking over a table, the missing-bill question, late bills in the day report, the unsent count when removing a device, and what a guest sees if nobody answers |
 | Offers on WhatsApp | The tick by the cashier or owner is enough. The guest confirms nothing extra. Offers go out right away in v1, only to customers with the tick, with a daily limit |
 
-**Still open**
+**The last three questions, all answered on 26 December 2026**
 
-| # | Question | I recommend |
-|---|---|---|
-| 13 | May the roles table get three more lines: stock, roster, customers (4.2)? They are things a role may do, not new roles | Yes |
-| 20 | Do the pictures in [new-screens.md](new-screens.md) look right to you? I name six choices at the top that I made while drawing | |
-| 19 | May I start phase 1? | |
+| # | Question | I recommend | Final decision |
+|---|---|---|---|
+| 13 | May the roles table get three more lines: stock, roster, customers (4.2)? They are things a role may do, not new roles | Yes | Yes |
+| 20 | Do the pictures in [new-screens.md](new-screens.md) look right to you? I name six choices at the top that I made while drawing | | Yes |
+| 19 | May I start phase 1? | | Yes |

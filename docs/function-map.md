@@ -19,7 +19,7 @@ Every function that the screens may call, and what it becomes in live mode. For 
 | office: *right* | The owner, or a manager with that right |
 | anyone | No sign-in |
 
-In the `/bills` addresses, `{id}` is the order, which has one current bill ([data-model.md](data-model.md), section 6). The rights `stock`, `roster` and `customers` are the three new rows that [plan 4.2](plan.md#42-managers-in-the-back-office) proposes. `sales`, `menu`, `pay` and `void` are the existing ones.
+In the `/bills` addresses, `{id}` is the order, which has one current bill ([data-model.md](data-model.md), section 6). The rights `stock`, `roster` and `customers` are the three new rows of [plan 4.2](plan.md#42-managers-in-the-back-office). `sales`, `menu`, `pay` and `void` are the existing ones.
 
 ## Live channel and connection
 
