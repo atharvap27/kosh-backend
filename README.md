@@ -75,7 +75,7 @@ Not tried yet: Meta does not say whether a test number may send its own template
 2. On the laptop, put `KOSH_RAZORPAY_KEY_ID` and `KOSH_RAZORPAY_KEY_SECRET` into `.env`, and start Kosh again.
 3. Online, add both on Render, service `kosh-api`, under Environment. Also add `KOSH_RAZORPAY_WEBHOOK_SECRET`, a long random text of your own. In Razorpay, under Webhooks, use the same text and the address of the live apps with `/api/webhooks/razorpay`.
 
-**To pay as the guest:** open the link in the QR code. A phone can only open it online, not from the laptop's own address. Press "Pay with Razorpay (test)", type any 10-digit number, choose Netbanking and a bank, then "Success" or "Failure". Do not use a real card or your UPI app.
+**To pay as the guest:** online, scan the QR code with a phone. On the laptop, press Windows + Shift + S, select the QR code, and open `open-payment.cmd`. It opens the payment page. Press "Pay with Razorpay (test)", type any 10-digit number, choose Netbanking and a bank, then "Success" or "Failure". Do not use a real card or your UPI app.
 
 On the laptop this works with real test keys. The webhook, which is only for online, is not tried yet. A restaurant that you register yourself takes only cash until the page for payment settings is connected in phase 4.
 
