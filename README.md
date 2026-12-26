@@ -102,6 +102,7 @@ While `KOSH_MESSAGES` is `console`, sign-in codes are in the log on Render. Anyo
     pnpm --filter @kosh/shared test:live     # in kosh-frontend: the real apps against a server of their own
     pnpm --filter @kosh/shared api           # in kosh-frontend: new types after the API changed, needs the running server
 
+- `/api/connection` says how the server sees you: through Vercel (`proxy`), with a wrong secret, or directly, and whether Redis answers.
 - The API lists itself at http://127.0.0.1:5180/api/docs, only on the laptop.
 - Change the database only with a new migration in `migrations`.
 - Plans and rules: [plan](docs/plan.md), [data](docs/data-model.md), [security](docs/security.md), [which function calls what](docs/function-map.md), [offline](docs/offline.md).

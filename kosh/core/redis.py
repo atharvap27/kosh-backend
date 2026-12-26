@@ -33,6 +33,13 @@ async def close_redis() -> None:
         _client = None
 
 
+async def redis_answers() -> bool:
+    try:
+        return bool(await redis().ping())
+    except RedisProblem:
+        return False
+
+
 async def limit(name: str, most: int, seconds: int, detail: str) -> None:
     """Refuses more than `most` calls with this name in each stretch of `seconds`."""
     stretch = int(time.time()) // seconds
