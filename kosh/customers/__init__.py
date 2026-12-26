@@ -11,7 +11,11 @@ from kosh.core.context import Context
 from kosh.core.problems import not_found, refused
 
 SHOWN = (
-    "select c.id, c.mobile, c.name, c.likes, c.visits, c.last_visit_at,"
+    "select c.id, c.mobile, c.name, c.note, c.visits, c.last_visit_at,"
+    # The dish of most of their bills, if they had it more than once.
+    " (select l.name from billing.bills b join billing.bill_lines l on l.bill_id = b.id where b.customer_id = c.id"
+    " and b.state in ('paid', 'on-account') group by l.name having count(distinct b.id) > 1"
+    " order by count(distinct b.id) desc, l.name limit 1) as favourite,"
     " (select coalesce(sum(p.points), 0) from customers.points_entries p where p.customer_id = c.id) as points"
     " from customers.customers c where c.archived_at is null"
 )
@@ -78,6 +82,23 @@ async def visited(context: Context, customer: UUID, order: UUID, points_earned: 
     )  # fmt: skip
 
 
+async def not_a_visit(context: Context, customer: UUID) -> None:
+    """The bill of a visit was voided."""
+    await context.tx.run("update customers.customers set visits = greatest(visits - 1, 0) where id = :id", id=customer)
+
+
+async def correct_points(context: Context, customer: UUID, order: UUID, left: int, total: int) -> None:
+    """After money went back: points were earned only for what is left of the bill. Points that paid for it come back with the whole bill."""
+    await context.tx.run(
+        "insert into customers.points_entries (id, restaurant_id, customer_id, points, kind, order_id)"
+        " select :id, :restaurant, :customer, wanted - now, 'correction', :order from ("
+        "   select coalesce(sum(points) filter (where kind = 'earned'), 0) * :left / :total"
+        "     + case when :left > 0 then coalesce(sum(points) filter (where kind = 'used'), 0) else 0 end as wanted,"
+        "     coalesce(sum(points), 0) as now from customers.points_entries where order_id = :order) p where wanted <> now",
+        id=uuid7(), restaurant=context.restaurant_id, customer=customer, order=order, left=left, total=total,
+    )  # fmt: skip
+
+
 async def loyalty(context: Context) -> Loyalty:
     row = await context.tx.one(
         "select is_on, paise_for_point, points_for_rupee, least_points from customers.loyalty_programs"
@@ -100,7 +121,16 @@ async def dues(context: Context, customer: UUID) -> list[Due]:
     return [Due(row.order_id, row.at, row.amount) for row in rows]
 
 
+async def owed_for(context: Context, order: UUID) -> int:
+    """What is not paid yet of one bill."""
+    amount: int = await context.tx.value(
+        "select coalesce(sum(amount), 0)::bigint from customers.due_entries where order_id = :order", order=order
+    )
+    return amount
+
+
 async def owe(context: Context, customer: UUID, order: UUID, payment: UUID, amount: int, day: date) -> None:
+    """Less than nothing takes something off again."""
     await _add_entries(context, customer, payment, day, [(order, amount)])
 
 

@@ -26,7 +26,12 @@ Text = Annotated[str, StringConstraints(strip_whitespace=True, max_length=300)]
 Pin = Annotated[str, Field(pattern=r"^\d{4,6}$")]
 Paise = Annotated[int, Field(ge=0, le=100_000_000_00)]
 
+OptionalGstin = Annotated[str, Field(pattern=r"^([0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z])?$")]
+type GstOnFood = Literal["5%, no input credit", "18%, with input credit", "Composition scheme"]
+
 type Title = Literal["Cashier", "Manager", "Head chef", "Tandoor chef", "Captain", "Helper"]
+# An owner is no one's staff, but may agree to something at the till.
+type StaffTitle = Title | Literal["Owner"]
 type Food = Literal["veg", "non-veg", "egg"]
 type SetupStep = Literal["restaurant", "menu", "tables", "devices", "staff"]
 type PairingApp = Literal["Counter", "Kitchen", "Captain"]
@@ -40,6 +45,9 @@ class Owner(Shape):
     restaurant: str
     outlet: str
     steps_left: list[SetupStep]
+    role: Literal["Owner", "Manager"]
+    # Such as "sales.see". The owner has all of them.
+    rights: list[str]
 
 
 class MobileNumber(Shape):
@@ -140,7 +148,7 @@ class Till(Shape):
 class StaffMember(Shape):
     id: UUID
     name: str
-    role: Title
+    role: StaffTitle
 
 
 class PinTry(Shape):
@@ -244,11 +252,11 @@ class Table(Shape):
 class RestaurantDetails(Shape):
     name: Name
     outlet: Line
-    gstin: Annotated[str, Field(pattern=r"^([0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z])?$")]
+    gstin: OptionalGstin
     no_gstin: bool
     fssai: Line
     address: Text
-    gst_on_food: Literal["5%, no input credit", "18%, with input credit", "Composition scheme"]
+    gst_on_food: GstOnFood
     phone: Line
 
 
@@ -325,7 +333,10 @@ class Outlet(Shape):
 class Outlets(Shape):
     current: Outlet
     all: list[Outlet]
+    # Whether this outlet never had a bill.
     is_new: bool
+    # When a business day ends, such as "05:00".
+    day_ends_at: str
 
 
 class ChosenOutlet(Shape):

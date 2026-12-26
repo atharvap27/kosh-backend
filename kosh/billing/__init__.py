@@ -15,9 +15,11 @@ from kosh.core.context import Context
 # I and O look like numbers, and S is the server's.
 LETTERS = "ABCDEFGHJKLMNPQRTUVWXYZ"
 SERVER_LETTER = "S"
+CREDIT_NOTES = "CN"
 RESTAURANT_SERVICE = "996331"
 MOST_PREFIX = 9
 type FinalState = Literal["paid", "on-account", "unpaid"]
+type Paper = Literal["bill", "credit-note"]
 
 
 @dataclass(frozen=True)
@@ -49,24 +51,30 @@ def prefix_in(prefix: str, year: str) -> str:
 
 # ---------- numbers
 async def give_number(context: Context, series: Series, order_id: UUID) -> Number:
-    row = await _locked_series(context, series)
-    number, short = row.last_number + 1, f"{row.letter}{row.last_number + 1}"
-    await context.tx.run(
-        "update billing.number_series set last_number = :number where id = :id", number=number, id=row.id
-    )
-    given = Number(uuid7(), short)
+    taken = await take_number(context, series, "bill")
+    given = Number(uuid7(), taken["short"])
     await context.tx.run(
         "insert into billing.bill_numbers (id, restaurant_id, outlet_id, series_id, order_id, number, text, short)"
         " values (:id, :restaurant, :outlet, :series, :order, :number, :text, :short)",
-        id=given.id, restaurant=context.restaurant_id, outlet=series.outlet, series=row.id, order=order_id, number=number,
-        text=prefix_in(series.prefix, series.year) + short, short=short,
+        id=given.id, restaurant=context.restaurant_id, outlet=series.outlet, order=order_id, **taken,
     )  # fmt: skip
     return given
 
 
-async def _locked_series(context: Context, series: Series) -> Row[Any]:
-    where = "outlet_id = :outlet and kind = 'bill' and financial_year = :year and device_id is not distinct from :till"
-    same = {"outlet": series.outlet, "year": series.year, "till": series.till}
+async def take_number(context: Context, series: Series, kind: Paper) -> dict[str, Any]:
+    """The next number of a series: `series`, `number`, `text` for the paper and `short` for the screens."""
+    row = await _locked_series(context, series, kind)
+    number, short = row.last_number + 1, f"{row.letter}{row.last_number + 1}"
+    await context.tx.run(
+        "update billing.number_series set last_number = :number where id = :id", number=number, id=row.id
+    )
+    text = prefix_in(series.prefix, series.year) + short
+    return {"series": row.id, "number": number, "text": text, "short": short}
+
+
+async def _locked_series(context: Context, series: Series, kind: Paper) -> Row[Any]:
+    where = "outlet_id = :outlet and kind = :kind and financial_year = :year and device_id is not distinct from :till"
+    same = {"outlet": series.outlet, "year": series.year, "till": series.till, "kind": kind}
     find = f"select id, letter, last_number from billing.number_series where {where} for update"  # noqa: S608
     row = await context.tx.one(find, **same)
     if row is None:
@@ -74,8 +82,9 @@ async def _locked_series(context: Context, series: Series) -> Row[Any]:
         await context.tx.run("select pg_advisory_xact_lock(hashtextextended(:id, 5))", id=str(series.outlet))
         await context.tx.run(
             "insert into billing.number_series (id, restaurant_id, outlet_id, device_id, letter, kind, financial_year)"
-            " values (:id, :restaurant, :outlet, :till, :letter, 'bill', :year) on conflict do nothing",
-            id=uuid7(), restaurant=context.restaurant_id, letter=await _letter(context, series), **same,
+            " values (:id, :restaurant, :outlet, :till, :letter, :kind, :year) on conflict do nothing",
+            id=uuid7(), restaurant=context.restaurant_id, **same,
+            letter=CREDIT_NOTES if kind == "credit-note" else await _letter(context, series),
         )  # fmt: skip
         row = await context.tx.one(find, **same)
     if row is None:
@@ -93,7 +102,7 @@ async def _letter(context: Context, series: Series) -> str:
     own = next((row.letter for row in rows if row.device_id == series.till), None)
     if own:
         return str(own)
-    taken = {row.letter for row in rows}
+    taken = {row.letter for row in rows} | {CREDIT_NOTES}
     free = [*LETTERS, *(first + second for first in LETTERS for second in LETTERS)]
     return next(letter for letter in free if letter not in taken)
 
@@ -158,6 +167,13 @@ async def current_bills(context: Context, orders: Sequence[UUID]) -> dict[UUID, 
 
 async def current_bill(context: Context, order_id: UUID) -> Row[Any] | None:
     return (await current_bills(context, [order_id])).get(order_id)
+
+
+async def last_finished(context: Context, outlet: UUID) -> Row[Any] | None:
+    return await context.tx.one(
+        f"{CURRENT} and b.outlet_id = :outlet and b.finished_at is not null order by b.finished_at desc limit 1",
+        outlet=outlet,
+    )
 
 
 @dataclass(frozen=True)
@@ -421,31 +437,7 @@ async def paper(context: Context, bill: UUID) -> tuple[Row[Any], Sequence[Row[An
     return row, lines, taxes, reason or ""
 
 
-# ---------- figures. Every sales figure in Kosh comes from here.
-async def sales(context: Context, outlet: UUID, first: date, last: date) -> Row[Any]:
-    """The sales of a period: paid, on account and unpaid bills."""
-    row = await context.tx.one(
-        "select count(*) as bills, coalesce(sum(taxable), 0)::bigint as before_tax, coalesce(sum(cgst), 0)::bigint as cgst,"
-        " coalesce(sum(sgst), 0)::bigint as sgst, coalesce(sum(round_off), 0)::bigint as round_off,"
-        " coalesce(sum(total), 0)::bigint as total, coalesce(sum(discount + points), 0)::bigint as discounts"
-        " from billing.bills where outlet_id = :outlet and state in ('paid', 'on-account', 'unpaid')"
-        " and business_day between :first and :last",
-        outlet=outlet, first=first, last=last,
-    )  # fmt: skip
-    if row is None:
-        raise RuntimeError("A sum always has a row")
-    return row
-
-
-async def sales_of_captain(context: Context, person: UUID, day: date) -> int:
-    amount: int = await context.tx.value(
-        "select coalesce(sum(b.total), 0)::bigint from billing.bills b join orders.orders o on o.id = b.order_id"
-        " where o.captain_id = :person and b.business_day = :day and b.state in ('paid', 'on-account', 'unpaid')",
-        person=person, day=day,
-    )  # fmt: skip
-    return amount
-
-
+# ---------- what was sold
 async def finished_on(context: Context, outlet: UUID, day: date) -> list[UUID]:
     """The orders whose sale counts for this day, newest first."""
     rows = await context.tx.all(
@@ -483,20 +475,3 @@ async def goes_together(context: Context, outlet: UUID) -> dict[UUID, list[UUID]
     for row in rows:
         together.setdefault(row.dish_id, []).append(row.with_id)
     return together
-
-
-async def cancelled_on(context: Context, outlet: UUID, day: date) -> tuple[int, int]:
-    """Printed bills that were cancelled without a new one."""
-    row = await context.tx.one(
-        "select count(*) as bills, coalesce(sum(total), 0)::bigint as total from billing.bills"
-        " where outlet_id = :outlet and business_day = :day and state = 'cancelled'",
-        outlet=outlet, day=day,
-    )  # fmt: skip
-    return (row.bills, row.total) if row else (0, 0)
-
-
-async def unpaid_on(context: Context, outlet: UUID, day: date) -> list[Row[Any]]:
-    return list(await context.tx.all(
-        "select order_id, total from billing.bills where outlet_id = :outlet and business_day = :day and state = 'unpaid'",
-        outlet=outlet, day=day,
-    ))  # fmt: skip

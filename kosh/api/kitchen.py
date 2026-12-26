@@ -2,11 +2,12 @@
 
 from fastapi import APIRouter, Request
 
-from kosh import billing, kitchen, orders
+from kosh import kitchen, orders
 from kosh.api import bill_shapes as shape
 from kosh.api import views
 from kosh.api.access import cook, staff
 from kosh.api.routing import changes, entered, reads
+from kosh.billing import figures
 from kosh.core.context import Context
 from kosh.core.times import milliseconds, now
 from kosh.counter import cooking, here
@@ -80,7 +81,7 @@ async def get_shift(request: Request) -> shape.Shift:
         started = await pins.signed_in_at(context, request.state.session)
         return shape.Shift(
             started_at=milliseconds(started), tables=tables, dishes=dishes, buzz=await people.wants_buzz(context, context.person_id),
-            sales=await billing.sales_of_captain(context, context.person_id, day),
+            sales=await figures.of_captain(context, context.person_id, day),
         )  # fmt: skip
 
 

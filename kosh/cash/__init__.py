@@ -98,6 +98,16 @@ async def count_of(context: Context, day_id: UUID, till: UUID, opening: int) -> 
     return row
 
 
+async def change_opening(context: Context, outlet: UUID, opening: int) -> None:
+    """For the day that is open, where nobody has counted a note yet."""
+    await context.tx.run(
+        "update cash.cash_counts c set opening = :opening from cash.business_days d where d.id = c.business_day_id"
+        " and d.outlet_id = :outlet and d.closed_at is null"
+        " and not exists (select from cash.cash_count_notes n where n.count_id = c.id and n.pieces > 0)",
+        outlet=outlet, opening=opening,
+    )  # fmt: skip
+
+
 async def allow(context: Context, count: UUID, person: UUID, approval: UUID | None) -> None:
     """A manager lets this person close the day at this till."""
     await context.tx.run(
@@ -203,3 +213,23 @@ async def report_by_id(context: Context, report: UUID) -> Row[Any]:
     if row is None:
         raise not_found("This report")
     return row
+
+
+async def reports_between(context: Context, outlet: UUID, first: date, last: date) -> dict[date, Row[Any]]:
+    """The Z reports of these days, with who closed each day."""
+    rows = await context.tx.all(
+        "select r.id, r.day, r.number, r.closed_at, r.report, p.name as by from cash.day_reports r join identity.people p on p.id = r.closed_by"
+        " where r.outlet_id = :outlet and r.day between :first and :last",
+        outlet=outlet, first=first, last=last,
+    )  # fmt: skip
+    return {row.day: row for row in rows}
+
+
+def why_different(report: Row[Any]) -> str:
+    """What each till wrote about missing or extra cash."""
+    said = [
+        ": ".join(filter(None, (till["reason"], till["note"])))
+        for till in report.report["details"]["tills"]
+        if till["counted"] != till["expected"]
+    ]
+    return ". ".join(filter(None, said))

@@ -211,7 +211,7 @@
   {
    "name": "Neha Deshmukh",
    "mobile": "9822000147",
-   "likes": "Dal Makhani, less spicy",
+   "note": "Dal Makhani, less spicy",
    "visits": 14,
    "daysAgo": 12,
    "points": 320
@@ -219,7 +219,7 @@
   {
    "name": "Vikram Salvi",
    "mobile": "9822000151",
-   "likes": "",
+   "note": "",
    "visits": 6,
    "daysAgo": 21,
    "points": 140
@@ -227,7 +227,7 @@
   {
    "name": "Anjali Bhatt",
    "mobile": "9822000158",
-   "likes": "Paneer Tikka",
+   "note": "Paneer Tikka",
    "visits": 11,
    "daysAgo": 9,
    "points": 208
@@ -235,7 +235,7 @@
   {
    "name": "Sameer Joshi",
    "mobile": "9822000171",
-   "likes": "",
+   "note": "",
    "visits": 3,
    "daysAgo": 30,
    "points": 40
@@ -243,7 +243,7 @@
   {
    "name": "Rohan Mehta",
    "mobile": "9823000182",
-   "likes": "",
+   "note": "",
    "visits": 4,
    "daysAgo": 16,
    "points": 60
@@ -251,7 +251,7 @@
   {
    "name": "Farah Khan",
    "mobile": "9819000164",
-   "likes": "",
+   "note": "",
    "visits": 2,
    "daysAgo": 40,
    "points": 24

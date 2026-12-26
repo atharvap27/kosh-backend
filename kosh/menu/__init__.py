@@ -66,6 +66,14 @@ async def dishes(context: Context) -> Sequence[Row[Any]]:
     )
 
 
+async def hindi_names(context: Context, codes: Sequence[int]) -> dict[str, str]:
+    """The Hindi name of each of these dishes that has one."""
+    rows = await context.tx.all(
+        "select name, name_hindi from menu.dishes where code = any(:codes) and name_hindi <> ''", codes=list(codes)
+    )
+    return {row.name: row.name_hindi for row in rows}
+
+
 async def add_dish(
     context: Context, dish: UUID, *, name: str, category: str, price: int, food: str, gst: str, station: str
 ) -> None:

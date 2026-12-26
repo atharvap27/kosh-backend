@@ -9,6 +9,7 @@ from uuid import UUID
 from sqlalchemy import Row
 
 from kosh import billing, cash, orders, payments
+from kosh.billing import figures
 from kosh.core.context import Context
 from kosh.core.problems import not_allowed, refused
 from kosh.core.times import milliseconds, now
@@ -52,11 +53,14 @@ class Figures:
     # Printed bills that nobody paid. They are sales all the same.
     unpaid: Count
     voids: Count
+    refunds: Count
+    # In all tills, before anything went back.
+    cash_received: int
 
 
 @dataclass(frozen=True)
 class Drawer:
-    """The cash of one till."""
+    """The cash of one till. What was given back on bills counts as paid out."""
 
     till: UUID
     count: Row[Any]
@@ -154,26 +158,30 @@ async def today(context: Context) -> Day:
 
 async def _figures(context: Context, outlet: UUID, day: date) -> Figures:
     money = await payments.received_on(context, outlet, day)
-    unpaid = await billing.unpaid_on(context, outlet, day)
+    went_back = await payments.went_back_on(context, outlet, day)
+    unpaid = await figures.unpaid_on(context, outlet, day)
     paid = await payments.of_orders(context, [row.order_id for row in unpaid])
     left = sum(row.total for row in unpaid) - sum(each.counted for rows in paid.values() for each in rows)
     return Figures(
-        await billing.sales(context, outlet, day, day),
-        {mode: _mode_total(mode, money) for mode in payments.METHODS},
+        await figures.sales_of_day(context, outlet, day),
+        {mode: _mode_total(mode, money, went_back.get(mode, 0)) for mode in payments.METHODS},
         PartPayments(
             _by_mode(money, "open"),
             dict.fromkeys(payments.METHODS, 0) | await payments.received_earlier(context, outlet, day),
             _by_mode(money, "dues"),
         ),
         Count(len(unpaid), left),
-        Count(*await billing.cancelled_on(context, outlet, day)),
+        Count(*await figures.voids_on(context, outlet, day)),
+        Count(*await figures.refunds_on(context, outlet, day)),
+        sum(each.amount for each in money if each.method == "cash"),
     )
 
 
-def _mode_total(mode: str, money: Sequence[Money]) -> ModeTotal:
+def _mode_total(mode: str, money: Sequence[Money], went_back: int) -> ModeTotal:
+    """What came in, less what went back."""
     own = [each for each in money if each.method == mode]
     confirmed = sum(each.amount for each in own if each.provider != "by-hand")
-    return ModeTotal(mode, sum(each.payments for each in own), sum(each.amount for each in own), confirmed)
+    return ModeTotal(mode, sum(each.payments for each in own), sum(each.amount for each in own) - went_back, confirmed)
 
 
 def _by_mode(money: Sequence[Money], place: str) -> dict[str, int]:
@@ -184,10 +192,10 @@ def _by_mode(money: Sequence[Money], place: str) -> dict[str, int]:
 
 
 async def _drawer(context: Context, count: Row[Any], till: UUID, day: date) -> Drawer:
-    out = await cash.paid_out(context, till, day)
-    names = ", ".join(dict.fromkeys(row.what_for for row in out))
+    out, given_back = await cash.paid_out(context, till, day), await payments.cash_given_back(context, till, day)
+    names = ", ".join(dict.fromkeys([row.what_for for row in out] + (["Refunds"] if given_back else [])))
     received = await payments.cash_in_drawer(context, till, day)
-    return Drawer(till, count, received, sum(row.amount for row in out), names)
+    return Drawer(till, count, received, sum(row.amount for row in out) + given_back, names)
 
 
 async def save_pieces(context: Context, value: int, pieces: int) -> None:
@@ -258,17 +266,18 @@ async def close(context: Context) -> Row[Any]:
             raise refused("The cash is not what Kosh expected. Say what happened first.")
         await cash.finish_count(context, drawer.count.id, drawer.expected, drawer.counted)
 
-    figures, closed_at = await _figures(context, outlet.outlet, row.day), now()
+    of_day, closed_at = await _figures(context, outlet.outlet, row.day), now()
     number = await cash.next_report_number(context, outlet.outlet)
     names = await devices.names(context, [*(drawer.till for drawer in drawers), *missing])
     person = (await people.names(context, [context.person])).get(context.person, "") if context.person else ""
-    sales = figures.sales
+    sales = of_day.sales
     report = {
         "number": number, "closed_at": milliseconds(closed_at), "closed_by": person, "bills": sales.bills, "before_tax": sales.before_tax,
         "cgst": sales.cgst, "sgst": sales.sgst, "round_off": sales.round_off, "total": sales.total,
-        "modes": [asdict(mode) for mode in figures.modes.values() if mode.mode not in ("online", "later") or mode.amount],
-        "part_payments": asdict(figures.part_payments), "discounts": sales.discounts, "voids": asdict(figures.voids),
-        "unpaid": asdict(figures.unpaid), "cash_difference": sum(drawer.counted - drawer.expected for drawer in drawers),
+        "modes": [asdict(mode) for mode in of_day.modes.values() if mode.mode not in ("online", "later") or mode.amount],
+        "part_payments": asdict(of_day.part_payments), "discounts": sales.discounts, "voids": asdict(of_day.voids),
+        "refunds": asdict(of_day.refunds),
+        "unpaid": asdict(of_day.unpaid), "cash_difference": sum(drawer.counted - drawer.expected for drawer in drawers),
     }  # fmt: skip
     details = {
         "tills": [

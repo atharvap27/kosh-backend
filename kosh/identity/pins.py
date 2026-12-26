@@ -51,8 +51,8 @@ async def _matches(pin: str, pin_hash: str) -> bool:
 async def check(context: Context, person: UUID, pin: str) -> PinCheck:
     """Counts a wrong try. The caller must save the transaction also when the PIN is wrong."""
     row = await context.tx.one(
-        "select p.pin_hash from identity.people p join identity.person_roles r on r.person_id = p.id"
-        " where p.id = :person and r.outlet_id = :outlet and p.archived_at is null",
+        "select p.pin_hash from identity.people p where p.id = :person and p.archived_at is null and (p.title = 'Owner'"
+        " or exists (select from identity.person_roles r where r.person_id = p.id and r.outlet_id = :outlet))",
         person=person, outlet=context.outlet,
     )  # fmt: skip
     if row is None or row.pin_hash is None:
@@ -97,7 +97,7 @@ async def locked_until(context: Context, person: UUID) -> datetime | None:
 async def unlock(context: Context, person: UUID, manager: UUID, pin: str) -> PinCheck:
     """Another manager ends a lock early. Wrong tries count against the manager."""
     title = await context.tx.value("select title from identity.people where id = :id", id=manager)
-    if title != "Manager" or manager == person:
+    if title not in ("Manager", "Owner") or manager == person:
         raise not_allowed()
     result = await check(context, manager, pin)
     if result.status == "ok":

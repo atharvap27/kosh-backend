@@ -431,6 +431,8 @@ class ZReport(Shape):
     part_payments: PartPayments
     discounts: int
     voids: BillCount
+    # Money that was given back on bills. Reports from before phase 4 do not have it.
+    refunds: BillCount = BillCount(bills=0, amount=0)
     unpaid: BillCount
     cash_difference: int
 
@@ -445,6 +447,8 @@ class DrawerShape(Shape):
     received: int
     # Cash that other tills took.
     elsewhere: int
+    # Cash refunds. They are in `paid_out` too, but the sales above are already without them.
+    given_back: int
     paid_out: PaidOut
     expected: int
     counts: dict[int, int]

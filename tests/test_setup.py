@@ -97,7 +97,7 @@ async def test_the_demo_restaurant_loads_once(database):
             " (select count(*) from customers.customers) as customers,"
             " (select sum(points) from customers.points_entries) as points"
         )
-    assert (counts.dishes, counts.tables, counts.people) == (42, 16, 14)
+    assert (counts.dishes, counts.tables, counts.people) == (42, 16, 15)
     assert (counts.customers, counts.points) == (6, 792)
 
 

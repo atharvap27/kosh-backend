@@ -107,6 +107,15 @@ def _table_names(wanted: Sequence[Area]) -> dict[tuple[UUID, int], str]:
     return names
 
 
+async def has_codes(context: Context, outlet: UUID) -> bool:
+    return bool(
+        await context.tx.value(
+            "select 1 from floor.tables where outlet_id = :outlet and archived_at is null and code is not null limit 1",
+            outlet=outlet,
+        )
+    )
+
+
 async def table_codes(context: Context, outlet: UUID, *, make_new: bool) -> list[tuple[str, str]]:
     """Each table with its code. New codes stop the ones that were printed before."""
     rows = await context.tx.all(

@@ -134,8 +134,8 @@ async def _load_customers(context: Context, data: dict[str, Any]) -> None:
         for each in data["customers"]
     ]
     await tx.run_each(
-        "insert into customers.customers (id, restaurant_id, mobile, name, likes, visits, last_visit_at)"
-        " values (:id, :restaurant, :mobile, :name, :likes, :visits, now() - make_interval(days => :daysAgo))",
+        "insert into customers.customers (id, restaurant_id, mobile, name, note, visits, last_visit_at)"
+        " values (:id, :restaurant, :mobile, :name, :note, :visits, now() - make_interval(days => :daysAgo))",
         customers,
     )
     await tx.run_each(

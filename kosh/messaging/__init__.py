@@ -1,6 +1,7 @@
 """Messages to phones. `console` writes them to the server's log, `meta` sends them with WhatsApp's own service."""
 
 import sys
+from datetime import date
 from typing import Literal
 from uuid import UUID, uuid7
 
@@ -18,7 +19,11 @@ class MessageNotSent(Exception):
 
 
 async def write_down(
-    context: Context, kind: Literal["e-bill", "z-report"], subject: UUID, mobile: str, text: str
+    context: Context,
+    kind: Literal["e-bill", "z-report", "offer", "for-accountant"],
+    subject: UUID,
+    mobile: str,
+    text: str,
 ) -> None:
     """Nothing is sent yet: WhatsApp needs an approved text for each kind of message first. So the apps must not say "sent"."""
     await context.tx.run(
@@ -26,6 +31,11 @@ async def write_down(
         " values (:id, :restaurant, :outlet, :kind, :subject, :mobile, :text, 'only written down', now())",
         id=uuid7(), restaurant=context.restaurant_id, outlet=context.outlet, kind=kind, subject=subject, mobile=mobile, text=text,
     )  # fmt: skip
+
+
+async def written_since(context: Context, day: date) -> int:
+    count: int = await context.tx.value("select count(*) from messaging.messages where created_at >= :day", day=day)
+    return count
 
 
 async def send_code(mobile: str, code: str, minutes: int) -> None:

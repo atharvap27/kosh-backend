@@ -45,6 +45,11 @@ async def add_usual_stations(context: Context) -> None:
     )
 
 
+async def stations(context: Context) -> list[str]:
+    rows = await context.tx.all("select name from kitchen.stations order by position")
+    return [row.name for row in rows]
+
+
 # ---------- sending
 async def send(
     context: Context,

@@ -6,17 +6,17 @@ from uuid import UUID, uuid7
 from fastapi import APIRouter, Request
 from fastapi.responses import Response
 
-from kosh import billing, customers, kitchen, menu, messaging, orders
+from kosh import billing, customers, kitchen, menu, orders
 from kosh.api import bill_shapes as shape
 from kosh.api import views
 from kosh.api.access import biller, check_right, staff, till
-from kosh.api.convert import dish, pin_result, staff_member
+from kosh.api.convert import dish, pdf, pin_result, staff_member
 from kosh.api.routing import changes, entered, reads
 from kosh.api.shapes import Locked, StaffMember, WrongTry
 from kosh.core.context import Context
-from kosh.core.problems import not_found, refused
+from kosh.core.problems import refused
 from kosh.core.times import milliseconds, now
-from kosh.counter import bills, cooking, here, paying, prints
+from kosh.counter import bills, cooking, here, paying, prints, sending
 from kosh.identity import approvals, people
 from kosh.payments import Proof
 
@@ -323,13 +323,7 @@ async def mark_unpaid(context: Context, bill: UUID, body: shape.Because) -> None
 @changes(biller)
 async def send_ebill(context: Context, bill: UUID, body: shape.SendTo) -> bool:
     """False: it was only written down, because there is no connection to WhatsApp for bills yet."""
-    if not await orders.find(context, [bill]):
-        raise not_found("This bill")
-    printed = await billing.current_bill(context, bill)
-    if printed is None or printed.state == "printed":
-        raise refused("This bill is not paid yet.")
-    text = f"{printed.seller_name}: bill {printed.number}, {prints.money(printed.total)}. Thank you."
-    await messaging.write_down(context, "e-bill", printed.id, body.mobile, text)
+    await sending.ebill(context, bill, body.mobile)
     return False
 
 
@@ -348,9 +342,7 @@ async def print_paper(context: Context, body: shape.PrintWish) -> shape.Print:
 async def get_print(request: Request, job: UUID) -> Response:
     async with entered(request, staff) as context:
         name, content = await prints.file_of(context, job)
-    return Response(
-        content, media_type="application/pdf", headers={"Content-Disposition": f'attachment; filename="{name}"'}
-    )
+    return pdf(name, content)
 
 
 # ---------- out of stock

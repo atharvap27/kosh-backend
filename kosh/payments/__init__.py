@@ -234,6 +234,16 @@ async def received_earlier(context: Context, outlet: UUID, day: date) -> dict[st
     return {row.method: row.amount for row in rows}
 
 
+async def went_back_on(context: Context, outlet: UUID, day: date) -> dict[str, int]:
+    """Money for credit notes, by how it went back. Bills that came off an account count as "later"."""
+    rows = await context.tx.all(
+        "select method, sum(amount)::bigint as amount from payments.refunds where outlet_id = :outlet and business_day = :day"
+        " and credit_note_id is not null and state <> 'failed' group by 1",
+        outlet=outlet, day=day,
+    )  # fmt: skip
+    return {row.method: row.amount for row in rows}
+
+
 async def by_hand_on(context: Context, outlet: UUID, day: date) -> list[Row[Any]]:
     """UPI and card payments that only a person confirmed."""
     return list(await context.tx.all(
@@ -252,10 +262,20 @@ async def cash_in_drawer(context: Context, drawer: UUID, day: date) -> int:
     return amount
 
 
+async def cash_given_back(context: Context, drawer: UUID, day: date) -> int:
+    """Refunds that were paid out of this till."""
+    amount: int = await context.tx.value(
+        "select coalesce(sum(amount), 0)::bigint from payments.refunds where drawer_id = :drawer and business_day = :day",
+        drawer=drawer, day=day,
+    )  # fmt: skip
+    return amount
+
+
 async def drawers_on(context: Context, outlet: UUID, day: date) -> set[UUID]:
-    """The tills that took cash."""
+    """The tills that took cash, or gave some back."""
     rows = await context.tx.all(
-        "select distinct drawer_id from payments.payments where outlet_id = :outlet and business_day = :day and drawer_id is not null",
+        "select drawer_id from payments.payments where outlet_id = :outlet and business_day = :day and drawer_id is not null"
+        " union select drawer_id from payments.refunds where outlet_id = :outlet and business_day = :day and drawer_id is not null",
         outlet=outlet, day=day,
     )  # fmt: skip
     return {row.drawer_id for row in rows}

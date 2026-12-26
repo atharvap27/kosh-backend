@@ -1,6 +1,6 @@
 """Draws on a strip of receipt paper and gives a PDF. It knows nothing about bills."""
 
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from pathlib import Path
 from typing import Literal
 
@@ -16,16 +16,21 @@ SPACED = 0.353 * 1.3
 
 
 class Paper:
-    def __init__(self, width: float, height: float) -> None:
-        self._pdf = FPDF(unit="mm", format=(width, height))
+    """One slip after the other, each on a page of its own."""
+
+    def __init__(self, width: float) -> None:
+        self._pdf = FPDF(unit="mm")
         self._pdf.set_margins(MARGIN, MARGIN)
         self._pdf.set_auto_page_break(False)
         self._pdf.add_font("Anek", "", FONTS / "Anek-Regular.ttf")
         self._pdf.add_font("Anek", "B", FONTS / "Anek-Bold.ttf")
         # Hindi letters join and move, so they need more than a list of shapes.
         self._pdf.set_text_shaping(True)
-        self._pdf.add_page()
+        self._whole = width
         self.width = width - 2 * MARGIN
+
+    def next_slip(self, height: float) -> None:
+        self._pdf.add_page(format=(self._whole, height))
 
     def text(self, words: str, *, size: float = NORMAL, bold: bool = False, align: Literal["L", "C"] = "L") -> None:
         if words:
@@ -73,11 +78,13 @@ class Paper:
         return bytes(self._pdf.output())
 
 
-def printed(paper: str, draw: Callable[[Paper], None]) -> bytes:
-    """Draws twice: first on an endless strip to see how long it gets, then on a page of that length."""
+def printed(paper: str, slips: Sequence[Callable[[Paper], None]]) -> bytes:
+    """Draws each slip twice: first on an endless strip to see how long it gets, then on a page of that length."""
     width = 58.0 if paper == SMALL else 80.0
-    strip = Paper(width, 5000)
-    draw(strip)
-    page = Paper(width, max(strip.used, 40))
-    draw(page)
-    return page.file()
+    strip, pages = Paper(width), Paper(width)
+    for draw in slips:
+        strip.next_slip(5000)
+        draw(strip)
+        pages.next_slip(max(strip.used, 40))
+        draw(pages)
+    return pages.file()

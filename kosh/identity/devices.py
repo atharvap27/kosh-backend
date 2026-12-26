@@ -111,6 +111,12 @@ async def busiest_till(context: Context) -> UUID | None:
     return till
 
 
+async def still_paired(context: Context, device: UUID) -> bool:
+    return bool(
+        await context.tx.value("select 1 from identity.devices where id = :id and removed_at is null", id=device)
+    )
+
+
 async def remove(context: Context, device: UUID, outlet: UUID) -> None:
     """Signs the device out at once. A code that is still open must not bring it back."""
     row = await context.tx.one(
