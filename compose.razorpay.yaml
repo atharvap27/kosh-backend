@@ -1,0 +1,9 @@
+# On top of compose.test.yaml: the throwaway Kosh asks Razorpay itself, with the test keys from .env. Kosh refuses live keys.
+# Only `pnpm --filter @kosh/shared test:razorpay` uses it. No message is ever sent.
+services:
+  api:
+    env_file: [.env]
+    environment: { KOSH_MESSAGES: console }
+  worker:
+    env_file: [.env]
+    environment: { KOSH_MESSAGES: console }

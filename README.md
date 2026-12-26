@@ -75,7 +75,9 @@ Not tried yet: Meta does not say whether a test number may send its own template
 2. On the laptop, put `KOSH_RAZORPAY_KEY_ID` and `KOSH_RAZORPAY_KEY_SECRET` into `.env`, and start Kosh again.
 3. Online, add both on Render, service `kosh-api`, under Environment. Also add `KOSH_RAZORPAY_WEBHOOK_SECRET`, a long random text of your own. In Razorpay, under Webhooks, use the same text and the address of the live apps with `/api/webhooks/razorpay`.
 
-Not tried yet with real test keys. A restaurant that you register yourself takes only cash until the page for payment settings is connected in phase 4.
+**To pay as the guest:** open the link in the QR code. A phone can only open it online, not from the laptop's own address. Press "Pay with Razorpay (test)", type any 10-digit number, choose Netbanking and a bank, then "Success" or "Failure". Do not use a real card or your UPI app.
+
+On the laptop this works with real test keys. The webhook, which is only for online, is not tried yet. A restaurant that you register yourself takes only cash until the page for payment settings is connected in phase 4.
 
 **Gemini** comes in phase 6. On Google's free tier, Google may read and keep what it gets, so only sample data may go there: never customer names, mobile numbers, staff pay or PINs.
 
@@ -114,6 +116,7 @@ While `KOSH_MESSAGES` is `console`, sign-in codes are in the log on Render. Anyo
     uv run pytest -n 4                # needs the database and Redis from the line above, and makes databases of its own
     uv run ruff check . && uv run ruff format --check . && uv run mypy kosh migrations
     pnpm --filter @kosh/shared test:live     # in kosh-frontend: the real apps against a server of their own
+    pnpm --filter @kosh/shared test:razorpay # in kosh-frontend: one payment through Razorpay's own test window, needs the test keys in .env
     pnpm --filter @kosh/shared api           # in kosh-frontend: new types after the API changed, needs the running server
 
 - `/api/connection` says how the server sees you: through Vercel (`proxy`), with a wrong secret, or directly, and whether Redis answers.

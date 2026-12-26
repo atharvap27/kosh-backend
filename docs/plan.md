@@ -242,7 +242,7 @@ You said yes to all five fields. How they look: [new-screens.md](new-screens.md)
 
 ### 6.3 Outside services
 
-10. **Razorpay test IDs may not show.** Razorpay ended typing in a UPI ID on 28 February 2026, with exceptions. Its test page still describes `success@razorpay`, but I could not confirm that Checkout still offers it. If not, we use Razorpay's test cards in the same window. Still open: phase 2 was built and tested with our stand-in, and the short check with Razorpay itself waits for your test keys.
+10. **Razorpay test IDs may not show.** Razorpay ended typing in a UPI ID on 28 February 2026, with exceptions. Its test page still describes `success@razorpay`, but I could not confirm that Checkout still offers it. If not, we use Razorpay's test cards in the same window. Found out on 26 December 2026: the window has no field for a UPI ID, only a QR code. Netbanking is the easy way to test. It leads to a demo bank with the buttons "Success" and "Failure", and both work with Kosh.
 11. **In test mode, cancelling a Razorpay payment counts as success.** So a cancelled payment can only be tested with our stand-in.
 12. **Razorpay orders cannot be cancelled**, as far as I found. That is why late payments need the rule in 4.9.
 13. **WhatsApp goes through Meta's official service**, as you decided. OpenWA is out.
