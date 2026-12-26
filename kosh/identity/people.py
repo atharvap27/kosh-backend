@@ -1,0 +1,190 @@
+"""People who work in the restaurant, their roles, and what each role may do."""
+
+from collections.abc import Sequence
+from typing import Any
+from uuid import UUID, uuid7
+
+from sqlalchemy import Row
+
+from kosh.core import audit
+from kosh.core.context import Context
+from kosh.core.problems import refused
+from kosh.identity.pins import forget_tries, hash_pin
+
+# The names of the lines in the roles table. The two lines for discounts are one right, with and without a limit.
+RIGHT_NAMES: list[tuple[str, str, bool]] = [
+    ("Take orders and bill", "bill.make", False),
+    ("Give discount up to 10%", "bill.discount", True),
+    ("Give larger discounts", "bill.discount", False),
+    ("Void a bill or refund", "bill.void", False),
+    ("Close the day", "day.close", False),
+    ("Mark dishes ready", "dish.ready", False),
+    ("Mark a dish out of stock", "dish.out", False),
+    ("Change menu and prices", "menu.edit", False),
+    ("See sales and reports", "sales.see", False),
+    ("See pay", "pay.see", False),
+    ("Manage stock and buying", "stock.manage", False),
+    ("Manage roster and attendance", "roster.manage", False),
+    ("See customers and send offers", "customers.manage", False),
+]
+
+USUAL_ROLES: dict[str, list[str]] = {
+    "Manager": [
+        "Take orders and bill", "Give larger discounts", "Void a bill or refund", "Close the day", "Mark dishes ready",
+        "Mark a dish out of stock", "See sales and reports", "Manage stock and buying", "Manage roster and attendance",
+    ],
+    "Cashier": ["Take orders and bill", "Give discount up to 10%", "Close the day", "Mark a dish out of stock"],
+    "Captain": ["Take orders and bill"],
+    "Chef": ["Mark dishes ready", "Mark a dish out of stock"],
+}  # fmt: skip
+
+
+def role_of(title: str) -> str:
+    """Chefs of every kind and helpers share one role."""
+    return "Chef" if title.endswith("chef") or title == "Helper" else title
+
+
+async def add_usual_roles(context: Context) -> None:
+    await save_roles(context, [(name, set(rights)) for name, rights in USUAL_ROLES.items()], quietly=True)
+
+
+async def roles(context: Context) -> list[tuple[str, set[str]]]:
+    """Each role with the names of the lines that are ticked for it."""
+    rows = await context.tx.all(
+        "select r.name, coalesce(jsonb_object_agg(x.right_code, x.limited) filter (where x.right_code is not null), '{}') as rights"
+        " from identity.roles r left join identity.role_rights x on x.role_id = r.id"
+        " group by r.id order by r.position"
+    )
+    return [(row.name, _ticked(row.rights)) for row in rows]
+
+
+def _ticked(rights: dict[str, bool]) -> set[str]:
+    # Without a limit, a role may also do what is inside the limit.
+    return {name for name, code, limited in RIGHT_NAMES if code in rights and (limited or not rights[code])}
+
+
+async def save_roles(context: Context, wanted: list[tuple[str, set[str]]], *, quietly: bool = False) -> None:
+    names = [name for name, _ in wanted]
+    if len(set(names)) != len(names):
+        raise refused("Two roles have the same name.")
+    before = {} if quietly else dict(await roles(context))
+    in_use = await context.tx.one(
+        "select r.name from identity.roles r join identity.person_roles p on p.role_id = r.id"
+        " join identity.people x on x.id = p.person_id and x.archived_at is null where r.name <> all(:names) limit 1",
+        names=names,
+    )
+    if in_use:
+        raise refused(f"Someone still works as {in_use.name}. Give them another role first.")
+    await context.tx.run(
+        "delete from identity.person_roles where role_id in (select id from identity.roles where name <> all(:names))",
+        names=names,
+    )
+    await context.tx.run("delete from identity.roles where name <> all(:names)", names=names)
+    await context.tx.run_each(
+        "insert into identity.roles (id, restaurant_id, name, position) values (:id, :restaurant, :name, :position)"
+        " on conflict (restaurant_id, name) do update set position = excluded.position",
+        [
+            {"id": uuid7(), "restaurant": context.restaurant_id, "name": name, "position": position}
+            for position, name in enumerate(names)
+        ],
+    )
+    await context.tx.run("delete from identity.role_rights where restaurant_id = :id", id=context.restaurant_id)
+    rights = []
+    for role, ticked in wanted:
+        codes: dict[str, bool] = {}
+        for name, code, limited in RIGHT_NAMES:
+            if name in ticked:
+                codes[code] = limited and codes.get(code, True)
+        rights += [{"role": role, "code": code, "limited": limited} for code, limited in codes.items()]
+    await context.tx.run_each(
+        "insert into identity.role_rights (restaurant_id, role_id, right_code, limited)"
+        " select restaurant_id, id, :code, :limited from identity.roles where name = :role",
+        rights,
+    )
+    if not quietly:
+        changed = {name: sorted(ticked) for name, ticked in wanted if before.get(name) != ticked}
+        old = {name: sorted(before[name]) for name in changed if name in before}
+        await audit.note(context, "roles.changed", before=dict(old), after=dict(changed))
+
+
+async def rights_of(context: Context, person: UUID) -> dict[str, bool]:
+    """Each right that this person has here, and whether it is limited."""
+    rows = await context.tx.all(
+        "select x.right_code, x.limited from identity.person_roles r join identity.role_rights x on x.role_id = r.role_id"
+        " where r.person_id = :person and r.outlet_id = :outlet",
+        person=person, outlet=context.outlet,
+    )  # fmt: skip
+    return {row.right_code: row.limited for row in rows}
+
+
+# ---------- people
+async def people_at(context: Context, outlet: UUID, right: str | None = None) -> Sequence[Row[Any]]:
+    """Everyone who works at an outlet, or only those with a right."""
+    return await context.tx.all(
+        "select p.id, p.name, p.title, p.mobile from identity.people p"
+        " join identity.person_roles r on r.person_id = p.id and r.outlet_id = :outlet"
+        " where p.archived_at is null and (cast(:right as text) is null or exists"
+        " (select from identity.role_rights x where x.role_id = r.role_id and x.right_code = :right))"
+        " order by p.created_at, p.id",
+        outlet=outlet, right=right,
+    )  # fmt: skip
+
+
+async def save_person(
+    context: Context, person: UUID, outlet: UUID, name: str, title: str, mobile: str, pin: str | None
+) -> None:
+    """Adds a person, or changes them. Without a PIN they keep the old one."""
+    twin = await context.tx.value(
+        "select name from identity.people where mobile = :mobile and mobile <> '' and id <> :id and archived_at is null",
+        mobile=mobile, id=person,
+    )  # fmt: skip
+    if twin:
+        raise refused(f"{twin} has this mobile number.")
+    role = await context.tx.value("select id from identity.roles where name = :name", name=role_of(title))
+    if role is None:
+        raise refused(f"There is no role called {title}.")
+    old = await context.tx.one("select title, archived_at from identity.people where id = :id for update", id=person)
+    if old is None and pin is None:
+        raise refused("A new person needs a PIN.")
+    if old and old.archived_at:
+        raise refused("This person was removed. Add them as a new person.")
+    pin_hash = await hash_pin(pin) if pin else None
+    await context.tx.run(
+        "insert into identity.people (id, restaurant_id, name, title, mobile, pin_hash)"
+        " values (:id, :restaurant, :name, :title, :mobile, :pin)"
+        " on conflict (id) do update set name = excluded.name, title = excluded.title, mobile = excluded.mobile,"
+        " pin_hash = coalesce(excluded.pin_hash, people.pin_hash), version = people.version + 1",
+        id=person, restaurant=context.restaurant_id, name=name, title=title, mobile=mobile, pin=pin_hash,
+    )  # fmt: skip
+    await context.tx.run(
+        "insert into identity.person_roles (restaurant_id, person_id, outlet_id, role_id)"
+        " values (:restaurant, :person, :outlet, :role)"
+        " on conflict (person_id, outlet_id) do update set role_id = excluded.role_id",
+        restaurant=context.restaurant_id, person=person, outlet=outlet, role=role,
+    )  # fmt: skip
+    if pin:
+        await forget_tries(context, person)
+    if old is None:
+        await audit.note(context, "person.added", subject=person, after={"title": title})
+    else:
+        if old.title != title:
+            await audit.note(
+                context, "person.role", subject=person, before={"title": old.title}, after={"title": title}
+            )
+        if pin:
+            await audit.note(context, "person.pin", subject=person)
+
+
+async def remove_person(context: Context, person: UUID) -> None:
+    """The name stays for old bills. They are signed out everywhere at once."""
+    gone = await context.tx.run(
+        "update identity.people set archived_at = now(), pin_hash = null, version = version + 1"
+        " where id = :id and archived_at is null",
+        id=person,
+    )
+    if not gone:
+        return  # Already removed.
+    await context.tx.run(
+        "update identity.sessions set ended_at = now() where person_id = :id and ended_at is null", id=person
+    )
+    await audit.note(context, "person.removed", subject=person)

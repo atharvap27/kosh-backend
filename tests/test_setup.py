@@ -1,0 +1,121 @@
+import uuid
+
+
+async def test_a_new_restaurant_starts_empty_and_is_set_up(restaurant):
+    office = restaurant.office
+    setup = await office.get("/setup")
+    assert (setup["dishes"], setup["areas"], setup["devices"], setup["staff"], setup["done"]) == ([], [], [], [], [])
+    details = setup["details"] | {
+        "name": "Tadka Two",
+        "outlet": "Baner",
+        "gstin": "27ABCDE1234F1Z5",
+        "gstOnFood": "18%, with input credit",
+    }
+    await office.do("PUT", "/setup/details", details)
+    await office.do("POST", "/setup/steps/restaurant")
+    owner = await office.get("/office/session")
+    assert (owner["restaurant"], owner["outlet"], owner["stepsLeft"]) == (
+        "Tadka Two",
+        "Baner",
+        ["menu", "tables", "devices", "staff"],
+    )
+    assert (await office.get("/setup"))["details"] == details
+
+
+async def test_dishes_get_their_numbers_letters_and_gst(restaurant):
+    office = restaurant.office
+    cashier = await restaurant.add_person("Cashier", "1234")
+    till = await restaurant.pair()
+    await till.sign_in(cashier, "1234")
+    names = ["Paneer Tikka", "Paneer Toast", "Chai"]
+    ids = [str(uuid.uuid4()) for _ in names]
+    for dish, name in zip(ids, names, strict=True):
+        await office.do(
+            "POST", "/setup/dishes", {"id": dish, "name": name, "category": "All", "price": 25000, "food": "veg"}
+        )
+    menu = await till.get("/menu")
+    assert [(each["code"], each["letters"], each["gst"]) for each in menu] == [
+        (101, "PT", 0),
+        (102, "PTO", 0),
+        (103, "CHA", 0),
+    ]
+    details = (await office.get("/setup"))["details"] | {"gstin": "27ABCDE1234F1Z5"}
+    await office.do("PUT", "/setup/details", details)
+    assert {each["gst"] for each in await till.get("/menu")} == {5}
+    await office.do("PUT", "/setup/details", details | {"gstOnFood": "18%, with input credit"})
+    assert {each["gst"] for each in await till.get("/menu")} == {18}
+    await office.do("PUT", "/setup/details", details | {"gstOnFood": "Composition scheme"})
+    assert {each["gst"] for each in await till.get("/menu")} == {0}
+    await office.do("DELETE", f"/setup/dishes/{ids[0]}")
+    assert [each["name"] for each in await till.get("/menu")] == names[1:]
+    assert (await office.get("/office/counts")) == {"dishes": 2, "dishesOut": 0, "staff": 1}
+
+
+async def test_tables_follow_their_areas_and_keep_their_codes(restaurant):
+    office = restaurant.office
+    one, two = str(uuid.uuid4()), str(uuid.uuid4())
+
+    async def save(*areas):
+        await office.do(
+            "PUT", "/setup/areas", [dict(zip(("id", "name", "letter", "tables"), area, strict=True)) for area in areas]
+        )
+        return {each["table"]: each["link"] for each in await office.do("POST", "/tables/qr-codes", {})}
+
+    before = await save((one, "Hall", "T", 3), (two, "Roof", "R", 2))
+    assert list(before) == ["T1", "T2", "T3", "R1", "R2"]
+    assert len(set(before.values())) == 5
+    # Swapping letters keeps each QR code with its table.
+    after = await save((one, "Hall", "R", 3), (two, "Roof", "T", 2))
+    assert (after["R1"], after["T2"]) == (before["T1"], before["R2"])
+    fewer = await save((one, "Hall", "R", 1))
+    assert fewer == {"R1": before["T1"]}
+    # Someone is still typing: no letter yet, or one that is taken.
+    assert list(await save((one, "Hall", "R", 1), (two, "", "", 4))) == ["R1"]
+    assert list(await save((one, "Hall", "R", 1), (two, "", "R", 4))) == ["R1"]
+    new = {each["table"]: each["link"] for each in await office.do("POST", "/tables/qr-codes", {"makeNew": True})}
+    assert new["R1"] != fewer["R1"]
+
+
+async def test_one_mobile_number_for_one_person(restaurant):
+    body = {"name": "Imran", "role": "Cashier", "mobile": "98220 00111", "pin": "2345"}
+    await restaurant.office.do("PUT", f"/people/{uuid.uuid4()}", body)
+    answer = await restaurant.office.ask("PUT", f"/people/{uuid.uuid4()}", body | {"name": "Other"})
+    assert (answer.status_code, answer.json()["detail"]) == (409, "Imran has this mobile number.")
+    answer = await restaurant.office.ask("PUT", f"/people/{uuid.uuid4()}", body | {"mobile": "", "pin": None})
+    assert answer.json()["detail"] == "A new person needs a PIN."
+
+
+async def test_the_demo_restaurant_loads_once(database):
+    from kosh.demo.load import demo_id, load
+    from kosh.settings import get_settings
+
+    assert await load(get_settings()) == "The demo restaurant is already there."
+    async with database.transaction(demo_id("restaurant")) as tx:
+        counts = await tx.one(
+            "select (select count(*) from menu.dishes) as dishes, (select count(*) from floor.tables) as tables,"
+            " (select count(*) from identity.people) as people, (select sum(seats) from floor.tables) as seats"
+        )
+    assert tuple(counts)[:3] == (42, 16, 14)
+
+
+async def test_the_demo_menu_is_the_sample_menu(database):
+    """Butter chicken has its usual price here and a lower one in Baner, where there is no rogan josh."""
+    from kosh import menu
+    from kosh.core.context import Context
+    from kosh.demo.load import demo_id
+
+    async with database.transaction(demo_id("restaurant")) as tx:
+        context = Context(tx, restaurant=demo_id("restaurant"))
+        here = {
+            row.code: row
+            for row in await menu.sold_now(context, demo_id("outlet", "main"), "Asia/Kolkata", with_gst=True)
+        }
+        baner = {
+            row.code: row
+            for row in await menu.sold_now(context, demo_id("outlet", "baner"), "Asia/Kolkata", with_gst=True)
+        }
+    assert (here[301].price, here[301].letters, here[301].gst) == (39000, "BC", 500)
+    assert baner[301].price < here[301].price
+    assert 304 in here
+    assert 304 not in baner
+    assert [size["price"] for size in here[106].sizes] == [32000, 58000]

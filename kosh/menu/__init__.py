@@ -1,0 +1,153 @@
+"""Dishes, categories, prices and GST rates."""
+
+from collections.abc import Sequence
+from typing import Any
+from uuid import UUID, uuid7
+
+from sqlalchemy import Row
+
+from kosh.core.context import Context
+from kosh.menu.letters import letters_for
+
+# Whole percent. Half of it is CGST and half SGST.
+GST_RATES = {"5%": 5, "18%": 18, "40%": 40, "No GST": 0}
+FIRST_CODE = 101
+
+
+def food_rate(gst_on_food: str) -> str:
+    """The rate of a new dish."""
+    return "18%" if gst_on_food == "18" else "5%"
+
+
+async def add_usual_taxes(context: Context) -> None:
+    profiles = [
+        {"id": uuid7(), "restaurant": context.restaurant_id, "name": name, "position": position}
+        for position, name in enumerate(GST_RATES)
+    ]
+    await context.tx.run_each(
+        "insert into menu.tax_profiles (id, restaurant_id, name, position) values (:id, :restaurant, :name, :position)",
+        profiles,
+    )
+    await context.tx.run_each(
+        "insert into menu.tax_rates (id, restaurant_id, tax_profile_id, kind, rate, starts_on)"
+        " values (:id, :restaurant, :profile, :kind, :rate, date '2017-07-01')",
+        [
+            {"id": uuid7(), "restaurant": context.restaurant_id, "profile": profile["id"], "kind": kind, "rate": percent * 50}
+            for profile, percent in zip(profiles, GST_RATES.values(), strict=True)
+            for kind in ("cgst", "sgst")
+            if percent
+        ],
+    )  # fmt: skip
+
+
+async def change_food_rate(context: Context, before: str, after: str) -> None:
+    """Dishes and categories at the old rate for food get the new one. Those with a rate of their own keep it."""
+    if food_rate(before) == food_rate(after):
+        return
+    for table in ("dishes", "categories"):
+        await context.tx.run(
+            f"update menu.{table} set tax_profile_id = (select id from menu.tax_profiles where name = :after)"  # noqa: S608
+            " where tax_profile_id = (select id from menu.tax_profiles where name = :before)",
+            before=food_rate(before), after=food_rate(after),
+        )  # fmt: skip
+
+
+async def dishes(context: Context) -> Sequence[Row[Any]]:
+    """Every dish with its usual price, in the order they were added."""
+    return await context.tx.all(
+        "select d.id, d.name, c.name as category, d.food, p.price from menu.dishes d"
+        " join menu.categories c on c.id = d.category_id"
+        " left join menu.dish_prices p on p.dish_id = d.id and p.size_id is null and p.outlet_id is null and p.channel is null"
+        " where d.archived_at is null order by d.created_at, d.code"
+    )
+
+
+async def add_dish(
+    context: Context, dish: UUID, *, name: str, category: str, price: int, food: str, gst: str, station: str
+) -> None:
+    """Fills in what Kosh can work out: the number, the letters, and the category if it is new."""
+    if await context.tx.value("select 1 from menu.dishes where id = :id", id=dish):
+        return
+    # Two dishes added at once must not get the same number.
+    await context.tx.run("select pg_advisory_xact_lock(hashtextextended(:id, 1))", id=str(context.restaurant_id))
+    others = await context.tx.all("select code, letters from menu.dishes where archived_at is null")
+    code = max((row.code for row in others), default=FIRST_CODE - 1) + 1
+    category_id = await _category(context, category, gst)
+    await context.tx.run(
+        "insert into menu.dishes (id, restaurant_id, code, letters, name, category_id, station_id, tax_profile_id, food)"
+        " values (:id, :restaurant, :code, :letters, :name, :category, (select id from kitchen.stations where name = :station),"
+        " (select id from menu.tax_profiles where name = :gst), :food)",
+        id=dish, restaurant=context.restaurant_id, code=max(code, FIRST_CODE), name=name, category=category_id,
+        letters=letters_for(name, {row.letters for row in others}), station=station, gst=gst, food=food,
+    )  # fmt: skip
+    await context.tx.run(
+        "insert into menu.dish_prices (id, restaurant_id, dish_id, price) values (:id, :restaurant, :dish, :price)",
+        id=uuid7(), restaurant=context.restaurant_id, dish=dish, price=price,
+    )  # fmt: skip
+
+
+async def _category(context: Context, name: str, gst: str) -> UUID:
+    category: UUID = await context.tx.value(
+        "insert into menu.categories (id, restaurant_id, name, position, tax_profile_id) values (:id, :restaurant, :name,"
+        " (select coalesce(max(position), 0) + 1 from menu.categories), (select id from menu.tax_profiles where name = :gst))"
+        " on conflict (restaurant_id, name) do update set name = excluded.name returning id",
+        id=uuid7(), restaurant=context.restaurant_id, name=name, gst=gst,
+    )  # fmt: skip
+    return category
+
+
+async def remove_dish(context: Context, dish: UUID) -> None:
+    """Old bills still find it."""
+    await context.tx.run(
+        "update menu.dishes set archived_at = now(), version = version + 1 where id = :id and archived_at is null",
+        id=dish,
+    )
+
+
+async def counts(context: Context, outlet: UUID) -> tuple[int, int]:
+    """How many dishes there are, and how many of them are out of stock at this outlet."""
+    row = await context.tx.one(
+        "select count(*) as dishes, count(*) filter (where o.out_since is not null and coalesce(o.out_until > now(), true)) as out"
+        " from menu.dishes d left join menu.dish_outlets o on o.dish_id = d.id and o.outlet_id = :outlet"
+        " where d.archived_at is null",
+        outlet=outlet,
+    )
+    return (row.dishes, row.out) if row else (0, 0)
+
+
+async def sold_now(context: Context, outlet: UUID, time_zone: str, *, with_gst: bool) -> Sequence[Row[Any]]:
+    """What the counter, the captains and the kitchen can order now, in menu order."""
+    return await context.tx.all(
+        """
+        with price as (
+          -- A price for this outlet counts before one for everywhere.
+          select distinct on (dish_id, size_id) dish_id, size_id, price from menu.dish_prices
+          where channel is null and (outlet_id is null or outlet_id = :outlet)
+          order by dish_id, size_id, outlet_id nulls last
+        ), rate as (
+          select tax_profile_id, sum(rate) as rate from menu.tax_rates
+          where kind in ('cgst', 'sgst') and starts_on <= current_date and coalesce(ends_on >= current_date, true)
+          group by tax_profile_id
+        )
+        select d.code, d.letters, d.name, c.name as category, d.food, s.name as station, d.is_popular,
+          case when :with_gst then coalesce(rate.rate, 0) else 0 end as gst,
+          (select price from price where price.dish_id = d.id and price.size_id is null) as price,
+          case when coalesce(o.out_until > now(), true) then o.out_since end as out_since,
+          case when o.out_until > now() then o.out_until end as out_until,
+          coalesce((select jsonb_agg(jsonb_build_object('name', z.name, 'price', price.price, 'hindi', z.name_hindi) order by z.position)
+            from menu.dish_sizes z join price on price.size_id = z.id where z.dish_id = d.id), '[]') as sizes,
+          coalesce((select jsonb_agg(jsonb_build_object('name', a.name, 'price', a.price, 'hindi', a.name_hindi) order by g.position, a.position)
+            from menu.dish_add_on_groups dg join menu.add_on_groups g on g.id = dg.group_id join menu.add_ons a on a.group_id = g.id
+            where dg.dish_id = d.id), '[]') as add_ons
+        from menu.dishes d
+        join menu.categories c on c.id = d.category_id and c.shown
+        join kitchen.stations s on s.id = d.station_id
+        left join rate on rate.tax_profile_id = d.tax_profile_id
+        left join menu.dish_outlets o on o.dish_id = d.id and o.outlet_id = :outlet
+        where d.archived_at is null and coalesce(o.is_sold, true) and d.sold_on && '{dine-in,takeaway}'
+          and (d.sold_from is null or (extract(hour from now() at time zone :zone) >= d.sold_from
+            and extract(hour from now() at time zone :zone) < d.sold_to))
+        order by c.position, d.code
+        """,
+        outlet=outlet, zone=time_zone, with_gst=with_gst,
+    )  # fmt: skip

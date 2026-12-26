@@ -1,0 +1,21 @@
+# A second Kosh for the browser tests of kosh-frontend, next to the one you use. It forgets everything when it stops.
+#   docker compose -p kosh-test -f compose.yaml -f compose.test.yaml up --wait
+# It never reads .env, so the tests cannot send a real message.
+services:
+  db:
+    ports: !reset []
+    volumes: !reset []
+    tmpfs: /var/lib/postgresql/data
+  redis:
+    ports: !reset []
+  prepare:
+    env_file: !override [local.env]
+  api:
+    env_file: !override [local.env]
+    environment:
+      # Lets each test say that it comes from its own address, so limits do not hit all of them together.
+      KOSH_PROXY_SECRET: only-for-tests
+    ports: !override
+      - "127.0.0.1:5190:8000"
+  worker:
+    env_file: !override [local.env]

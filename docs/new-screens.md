@@ -1,0 +1,176 @@
+# New parts on the screens
+
+Everything that I add to your finished screens, one picture each. The plan is in [plan.md](plan.md).
+
+- **The purple dashed frame shows what is new.** It is only in these pictures, not in the app.
+- These are your real apps with sample data. I drew the new parts into them for the picture. Nothing is built, and `kosh-frontend` is unchanged.
+- "Till 2", names and amounts are examples.
+
+| Pictures | Why | Your answer |
+|---|---|---|
+| 1 to 5 | Five missing fields (question 12) | Yes |
+| 6 | When the business day ends (question 7) | Yes |
+| 7 to 12 | Six small parts (question 15) | Yes |
+| 13 to 17 | They follow from your answers 5, 6, 8 and 14 | Yes |
+| 18 | Three new lines in the roles table (question 13) | Yes |
+| 19 and 20 | Managers in the Back office, as your brief asks | Yes |
+
+**Offers on WhatsApp need no new part.** The tick for "agreed to offers" and the Send button exist already.
+
+**Six choices that I made while drawing.** You said yes to all of them:
+
+1. **Company address (picture 4).** I added a field for it, because GST law asks for it on a bill to a registered company ([Rule 46](https://taxinformation.cbic.gov.in/content/html/tax_repository/gst/rules/cgst_rules/active/chapter6/rule46_v1.00.html)).
+2. **The owner's PIN also works at the till (pictures 2 and 7).** So the owner can agree when no manager is there.
+3. **The date of a missing bill (picture 9).** The question also asks for it, because it decides the GST month.
+4. **Refund "within 24 hours" (picture 12).** This promise is on your screen today. As far as I know, a normal Razorpay refund takes 5 to 7 working days. I check it in phase 3 and then correct the text with you.
+5. **A bill marked "unpaid" needs a manager's PIN (picture 17).** Otherwise someone could keep the cash and say that the guest ran away.
+6. **"Who did what" is a new tab under Staff (picture 20).** Only the owner sees it.
+
+## The five missing fields
+
+### 1. Cash paid out of the drawer
+
+**Where:** Counter, Day close, Count cash. **When:** someone took cash for vegetables, gas or an advance. The line "Paid out" exists today, but nobody can enter it.
+
+![A new button "Add cash paid out" under the expected cash](screens/01a-cash-paid-out-button.png)
+
+![The window: amount, what for, note](screens/01b-cash-paid-out-window.png)
+
+### 2 and 3. Owner's PIN, and the accountant's WhatsApp
+
+**Where:** Back office, Settings, Payments. **When:** you set both once. Voiding a bill asks for the owner's PIN. "Export for your accountant" sends the file to that number.
+
+![Two new fields below the existing ones](screens/02-owner-pin-and-accountant.png)
+
+### 4. Bill for a company
+
+**Where:** Counter, the Customer window (F5). **When:** a guest wants the bill in the name of their company. The three fields open only after the tick.
+
+![A tick "Bill for a company" with GSTIN, name and address](screens/04-bill-for-a-company.png)
+
+### 5. Product code (HSN)
+
+**Where:** Back office, Menu, a dish. **When:** only for packed goods such as bottled water. It stays empty for everything you cook.
+
+![A new field beside the GST rate](screens/05-product-code.png)
+
+## The business day
+
+### 6. Business day ends at
+
+**Where:** Back office, Settings, Outlet, below the opening hours. **When:** Kosh fills it in, so most owners never touch it. It is 5 am, or 2 hours after closing if you close later than 3 am. If you change the opening hours, it follows, unless you chose a time yourself.
+
+![The new field below the opening hours](screens/06-business-day-ends-at.png)
+
+## The six small parts
+
+### 7. Who agrees?
+
+**Where:** every window that asks for a manager's PIN. **When:** today it always asks for the first manager in the list. If that person is off, nobody can approve. Now you choose the person first.
+
+![Two names to choose from, above the PIN](screens/07-who-agrees.png)
+
+### 8. Take over a table
+
+**Where:** Counter, Tables. **When:** Till 2 worked on table 7 and then lost its connection or broke. Another till may add dishes. To print the bill or take the money, it takes the table over with a manager's PIN.
+
+![A note and the button "Take over with manager PIN"](screens/08-take-over-a-table.png)
+
+### 9. A missing bill
+
+**Where:** Back office, Dashboard, "Needs you". **When:** a till used a bill number, but that bill never arrived, for example because someone cleared the browser. This should be rare.
+
+![A new line "Bill A2409 is missing"](screens/09a-needs-you.png)
+
+![The question: printed, never printed, or there now](screens/09b-missing-bill-question.png)
+
+### 10. Bills that came later
+
+**Where:** Back office, Reports, Z reports. **When:** Till 2 was offline while the day was closed, and its bills came the next morning. The printed report above stays as it was.
+
+![New lines at the end of the Z report](screens/10-came-later.png)
+
+### 11. Removing a device with unsent bills
+
+**Where:** Back office, Settings, Devices and printers. **When:** you remove a till that still holds bills. Today the window says that they are lost. The count is from the last time that the till was online.
+
+![A note: 3 bills on it are not sent yet](screens/11-remove-device.png)
+
+### 12. When nobody answers a guest
+
+**Where:** Guest app. **When:** 5 minutes have passed and nobody accepted the order. The left picture is at a table. The right one is a pickup order that was already paid: the money goes back by itself.
+
+<img src="screens/12a-guest-nobody-answers.png" width="300" alt="At the table: the counter has not answered yet, please ask a waiter"> <img src="screens/12b-guest-money-back.png" width="300" alt="Pickup: we could not take your order, the money goes back">
+
+## From your earlier answers
+
+### 13. The kitchen without internet
+
+**Where:** Counter, "Waiting to sync". **When:** the internet is down. The till shows every order that the kitchen does not have. Someone reads it out and taps "Told the kitchen".
+
+![Orders in large letters with the button "Told the kitchen"](screens/13a-told-the-kitchen.png)
+
+When the connection is back, the kitchen sees on each ticket if it was already told. So nothing is cooked twice.
+
+![Tickets marked "Told at 8:34 pm" and "Sent late, ask before cooking"](screens/13b-kitchen-after-the-outage.png)
+
+The text on the kitchen screen is corrected too. Today it asks for paper KOTs, which do not exist yet.
+
+![The corrected text at the top of the kitchen screen](screens/13c-kitchen-offline-text.png)
+
+### 14. UPI marked as paid by hand
+
+**Where:** Counter, Take payment, UPI. **When:** the money came, but the screen did not move on. The cashier types the 12 digits from the guest's phone.
+
+![A new field for the UPI reference](screens/14-upi-reference.png)
+
+### 15. Card marked as paid by hand
+
+**Where:** Counter, Take payment, Card. **When:** the machine printed a slip, but the screen did not move on. The approval code exists today. The last 4 digits are new.
+
+![A new field for the last 4 digits of the card](screens/15-card-last-digits.png)
+
+### 16. Cancelling a dish that the kitchen has
+
+**Where:** Counter, a bill. **When:** a dish was already sent to the kitchen. After "Ask manager" comes the window of picture 7.
+
+![The question "Was the food wasted?" and the button "Ask manager"](screens/16-was-the-food-wasted.png)
+
+### 17. A printed bill that nobody paid
+
+**Where:** Counter, Day close, Open orders. **When:** a bill is printed and the guest is gone. Each one needs an answer before the day can close.
+
+![New buttons "Not paid" beside "Take payment"](screens/17a-printed-but-not-paid.png)
+
+![The window: on account, or unpaid with a reason](screens/17b-not-paid-window.png)
+
+## Managers in the Back office
+
+### 18. Three new lines in the roles table
+
+**Where:** Back office, Staff, Roles. The roles stay Manager, Cashier, Captain and Chef. The new lines are things a role **may do**, like "See pay" above them.
+
+**Example:** you let Kavita, your manager, into the Back office. May a manager order vegetables, plan who works on Sunday, or see the mobile numbers of your guests? Today no line answers this. With the three lines you decide with a tick. For the manager they start as yes, yes and no.
+
+![Three new lines at the end of the roles table](screens/18-three-new-lines.png)
+
+### 19. Can open the Back office
+
+**Where:** Back office, Staff, a person. **When:** you want to let a manager in, or shut them out again. Kavita then sees only the outlet saved on this page.
+
+![A switch at the end of the person's page](screens/19-can-open-the-back-office.png)
+
+### 20. Who did what
+
+**Where:** Back office, Staff, a new tab for the owner only. **When:** you want to know who cancelled a dish or gave a discount, and who agreed. Nobody can change or delete a line, not even you.
+
+![A list with time, person, what they did, who agreed and where](screens/20-who-did-what.png)
+
+## Texts that change
+
+| Where | Today | New |
+|---|---|---|
+| Counter, day close | "No more bills can be added to today" | "Bills from a till that is offline are added when it is back" |
+| Counter, waiting list | New KOTs reach the kitchen over Wi-Fi | "The kitchen screen does not get new orders now" (picture 13) |
+| Kitchen screen, offline | "Ask the counter for paper KOTs" | "The counter tells you new orders" (picture 13) |
+| Every bill number | "Bill 2412" | "Bill A2412" |

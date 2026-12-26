@@ -1,0 +1,67 @@
+"""Everything that differs between the laptop, the tests and the online server. Names in .env start with KOSH_."""
+
+from functools import lru_cache
+from typing import Literal, Self
+
+from pydantic import SecretStr, model_validator
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+# Passwords in local.env contain this. They are in Git, so they must never be used online.
+LAPTOP_ONLY = "laptop-only"
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(env_prefix="KOSH_", extra="ignore")
+
+    place: Literal["laptop", "online", "test"] = "laptop"
+    # There is nothing but made-up data in the database. Real customers need this to be false.
+    sample_data_only: bool = True
+
+    database_url: SecretStr
+    # Owns the tables. Only for migrations and backups, so the server itself does not need it.
+    migrate_database_url: SecretStr | None = None
+    redis_url: SecretStr = SecretStr("redis://127.0.0.1:6379/0")
+    # Makes stored codes useless to anyone who copies the database.
+    secret_key: SecretStr
+    database_connections: int = 5
+
+    # Web addresses that may open the live channel or send changes, with commas between them.
+    allowed_origins: str = ""
+    # Where browsers open the live channel, such as wss://kosh-api.onrender.com/api/live. Empty: the apps' own address.
+    live_url: str = ""
+    # The address in table QR codes. Empty: the address where the Back office is open.
+    public_url: str = ""
+    # Vercel sends this with every request, so we can believe what it says about the visitor's address.
+    proxy_secret: SecretStr | None = None
+
+    messages: Literal["console", "meta"] = "console"
+    meta_token: SecretStr | None = None
+    meta_phone_number_id: str = ""
+    meta_code_template: str = ""
+    meta_language: str = "en"
+
+    # Signs in to the demo restaurant. Use your own number to get its codes on WhatsApp.
+    demo_owner_mobile: str = "9822000101"
+
+    @model_validator(mode="after")
+    def _is_safe(self) -> Self:
+        if self.place == "online":
+            urls = (self.database_url, self.migrate_database_url, self.secret_key)
+            if any(value and LAPTOP_ONLY in value.get_secret_value() for value in urls):
+                raise ValueError("A password from local.env must not be used online")
+            if not self.allowed_origins:
+                raise ValueError("KOSH_ALLOWED_ORIGINS is missing")
+        if self.messages == "console" and self.place == "online" and not self.sample_data_only:
+            raise ValueError("KOSH_MESSAGES=console writes sign-in codes to the log. That is only for sample data")
+        if self.messages == "meta" and not (self.meta_token and self.meta_phone_number_id and self.meta_code_template):
+            raise ValueError("KOSH_MESSAGES=meta also needs KOSH_META_TOKEN, _PHONE_NUMBER_ID and _CODE_TEMPLATE")
+        return self
+
+    @property
+    def origins(self) -> list[str]:
+        return [origin.strip().rstrip("/") for origin in self.allowed_origins.split(",") if origin.strip()]
+
+
+@lru_cache
+def get_settings() -> Settings:
+    return Settings()

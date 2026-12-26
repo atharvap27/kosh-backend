@@ -1,0 +1,32 @@
+# The free test server. Render reads this file from the main branch: New, Blueprint, choose kosh-backend.
+# Render asks for the values marked "sync: false" once. They are in .env.render after `kosh prepare-online`.
+services:
+  - type: web
+    name: kosh-api
+    runtime: docker
+    plan: free
+    region: singapore
+    branch: main
+    autoDeployTrigger: commit
+    healthCheckPath: /api/health
+    dockerCommand: sh start-online.sh
+    envVars:
+      - { key: KOSH_PLACE, value: online }
+      # Stays true until real customers come. Then codes may no longer go to the log.
+      - { key: KOSH_SAMPLE_DATA_ONLY, value: "true" }
+      - { key: KOSH_MESSAGES, value: console }
+      - { key: KOSH_ALLOWED_ORIGINS, sync: false }
+      - { key: KOSH_DATABASE_URL, sync: false }
+      - { key: KOSH_MIGRATE_DATABASE_URL, sync: false }
+      - { key: KOSH_PROXY_SECRET, sync: false }
+      - { key: KOSH_SECRET_KEY, generateValue: true }
+      - key: KOSH_REDIS_URL
+        fromService: { type: keyvalue, name: kosh-redis, property: connectionString }
+
+  - type: keyvalue
+    name: kosh-redis
+    plan: free
+    region: singapore
+    maxmemoryPolicy: noeviction
+    # Only our own server can reach it.
+    ipAllowList: []
