@@ -48,6 +48,7 @@ services:
     command: uvicorn kosh.main:app --host 0.0.0.0 --port 8000 --no-access-log
     ports:
       - "127.0.0.1:5180:8000"
+    volumes: ["files:/files"]
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8000/api/health', timeout=2)"]
       interval: 3s
@@ -61,6 +62,7 @@ services:
   worker:
     <<: *kosh
     command: celery -A kosh.worker worker -B -s /tmp/clock --pool threads --concurrency 4 -Q urgent,normal --without-gossip --without-mingle --loglevel WARNING
+    volumes: ["files:/files"]
     restart: unless-stopped
     mem_limit: 300m
     depends_on:
@@ -76,3 +78,4 @@ services:
 
 volumes:
   database:
+  files:

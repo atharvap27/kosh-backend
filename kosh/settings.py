@@ -48,6 +48,11 @@ class Settings(BaseSettings):
     # A stand-in that never moves money. Only for tests and for trying things on the laptop.
     simulated_payments: bool = False
 
+    # Where photos are kept: in a folder on the laptop, in a private bucket of Supabase Storage online.
+    files_folder: str = ""
+    supabase_url: str = ""
+    supabase_secret_key: SecretStr | None = None
+
     # The outlet that the pickup website sells for. Without a value it is the first outlet of the demo restaurant.
     pickup_outlet: UUID = UUID("3266a22d-942e-517f-a66f-b41f68875703")
 
@@ -74,7 +79,17 @@ class Settings(BaseSettings):
             raise ValueError("KOSH_RAZORPAY_KEY_SECRET is missing")
         if self.simulated_payments and self.place == "online":
             raise ValueError("KOSH_SIMULATED_PAYMENTS says that money came when nobody paid. It is only for the laptop")
+        if self.supabase_secret_key and not self.supabase_url.startswith("https://"):
+            raise ValueError("KOSH_SUPABASE_URL is missing. It looks like https://abcdefgh.supabase.co")
+        if self.files_folder and self.place == "online":
+            raise ValueError(
+                "KOSH_FILES_FOLDER is only for the laptop. Online, files in a folder are lost at each deploy"
+            )
         return self
+
+    @property
+    def files(self) -> Literal["supabase", "folder", "none"]:
+        return "supabase" if self.supabase_secret_key else "folder" if self.files_folder else "none"
 
     @property
     def payments(self) -> Literal["razorpay", "simulated", "none"]:

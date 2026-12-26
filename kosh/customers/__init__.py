@@ -10,14 +10,24 @@ from sqlalchemy import Row
 from kosh.core.context import Context
 from kosh.core.problems import not_found, refused
 
+# Who comes often, who stopped coming, and who is new.
+GROUP = (
+    "case when v.recent >= 4 then 'Regular'"
+    " when c.visits >= 4 and c.last_visit_at < now() - interval '45 days' then 'Not seen lately'"
+    # Every visit so far is a bill in Kosh, and the first one is not long ago.
+    " when v.ever > 0 and v.ever >= c.visits and v.first_day > current_date - 30 then 'New' end"
+)
 SHOWN = (
-    "select c.id, c.mobile, c.name, c.note, c.visits, c.last_visit_at,"
+    f"select c.id, c.mobile, c.name, c.note, c.visits, c.last_visit_at, {GROUP} as group_name,"  # noqa: S608
     # The dish of most of their bills, if they had it more than once.
     " (select l.name from billing.bills b join billing.bill_lines l on l.bill_id = b.id where b.customer_id = c.id"
     " and b.state in ('paid', 'on-account') group by l.name having count(distinct b.id) > 1"
     " order by count(distinct b.id) desc, l.name limit 1) as favourite,"
     " (select coalesce(sum(p.points), 0) from customers.points_entries p where p.customer_id = c.id) as points"
-    " from customers.customers c where c.archived_at is null"
+    " from customers.customers c cross join lateral (select count(*) as ever, min(b.business_day) as first_day,"
+    "  count(*) filter (where b.business_day > current_date - 90) as recent"
+    "  from billing.bills b where b.customer_id = c.id and b.state in ('paid', 'on-account')) v"
+    " where"
 )
 
 
@@ -26,6 +36,8 @@ class Loyalty(NamedTuple):
     paise_for_point: int
     points_for_rupee: int
     least_points: int
+    # None: never.
+    expires_after_months: int | None
 
 
 class Due(NamedTuple):
@@ -35,12 +47,12 @@ class Due(NamedTuple):
 
 
 async def find(context: Context, mobile: str) -> Row[Any] | None:
-    return await context.tx.one(f"{SHOWN} and c.mobile = :mobile", mobile=mobile)
+    return await context.tx.one(f"{SHOWN} c.archived_at is null and c.mobile = :mobile", mobile=mobile)
 
 
 async def by_ids(context: Context, ids: Sequence[UUID]) -> dict[UUID, Row[Any]]:
-    """Also those who were removed since, because old bills still point to them."""
-    rows = await context.tx.all(f"{SHOWN.replace('c.archived_at is null', 'c.id = any(:ids)')}", ids=list(ids))
+    """Without those who were removed since: their old bills stay, but without a name."""
+    rows = await context.tx.all(f"{SHOWN} c.archived_at is null and c.id = any(:ids)", ids=list(ids))
     return {row.id: row for row in rows}
 
 
@@ -101,13 +113,9 @@ async def correct_points(context: Context, customer: UUID, order: UUID, left: in
 
 async def loyalty(context: Context) -> Loyalty:
     row = await context.tx.one(
-        "select is_on, paise_for_point, points_for_rupee, least_points from customers.loyalty_programs"
+        "select is_on, paise_for_point, points_for_rupee, least_points, expires_after_months from customers.loyalty_programs"
     )
-    return (
-        Loyalty(row.is_on, row.paise_for_point, row.points_for_rupee, row.least_points)
-        if row
-        else Loyalty(False, 10_000, 4, 0)
-    )
+    return Loyalty(**row._asdict()) if row else Loyalty(False, 10_000, 4, 0, 12)
 
 
 # ---------- paying later

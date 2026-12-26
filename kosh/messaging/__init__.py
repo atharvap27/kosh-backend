@@ -20,7 +20,7 @@ class MessageNotSent(Exception):
 
 async def write_down(
     context: Context,
-    kind: Literal["e-bill", "z-report", "offer", "for-accountant"],
+    kind: Literal["e-bill", "z-report", "personal", "for-accountant"],
     subject: UUID,
     mobile: str,
     text: str,
@@ -31,6 +31,11 @@ async def write_down(
         " values (:id, :restaurant, :outlet, :kind, :subject, :mobile, :text, 'only written down', now())",
         id=uuid7(), restaurant=context.restaurant_id, outlet=context.outlet, kind=kind, subject=subject, mobile=mobile, text=text,
     )  # fmt: skip
+
+
+async def forget(context: Context, mobile: str) -> None:
+    """The customer was removed."""
+    await context.tx.run("update messaging.messages set mobile = '', text = '' where mobile = :mobile", mobile=mobile)
 
 
 async def written_since(context: Context, day: date) -> int:

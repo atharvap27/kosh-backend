@@ -13,6 +13,7 @@ from kosh import billing, cash, customers, kitchen, payments, printing
 from kosh.core.context import Context
 from kosh.core.problems import not_found, refused
 from kosh.core.times import now
+from kosh.core.words import money
 from kosh.counter import Here, here
 from kosh.counter.bills import print_bill
 from kosh.printing.paper import HUGE, LARGE, Paper, printed
@@ -20,16 +21,6 @@ from kosh.printing.printers import printers
 
 MODES = {"upi": "UPI", "cash": "Cash", "card": "Card", "online": "Online", "later": "On account"}
 SERVE = {"with-mains": "Serve with the mains", "after-mains": "Serve after the mains"}
-
-
-def money(paise: int) -> str:
-    """₹1,24,500.50, grouped the Indian way. Whole rupees go without paise."""
-    rupees, rest = divmod(abs(paise), 100)
-    text = str(rupees)
-    head, tail = text[:-3], text[-3:]
-    while head:
-        head, tail = head[:-2], f"{head[-2:]},{tail}"
-    return f"{'-' if paise < 0 else ''}₹{tail}{f'.{rest:02d}' if rest else ''}"
 
 
 def _when(at: datetime, zone: str) -> str:

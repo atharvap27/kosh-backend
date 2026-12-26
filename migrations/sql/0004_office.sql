@@ -26,6 +26,9 @@ revoke all on function core.enter_by_file from public;
 grant execute on function core.enter_by_file to kosh_app;
 
 alter table menu.dishes add photo_id uuid, add foreign key (restaurant_id, photo_id) references core.files (restaurant_id, id);
+-- Reports still need a category that was deleted, for the dishes that were in it.
+alter table menu.categories add archived_at timestamptz, drop constraint categories_restaurant_id_name_key;
+create unique index one_category_name_each on menu.categories (restaurant_id, name) where archived_at is null;
 
 -- What the owner decided about something that needed a look.
 alter table core.checks add answer text;
@@ -39,6 +42,8 @@ alter table customers.customers
 -- What someone likes comes from their bills now. What a person typed becomes the note.
 update customers.customers set note = likes where likes <> '';
 alter table customers.customers drop column likes;
+-- Of someone who was removed, nothing stays that says who they were.
+alter table customers.customers alter mobile drop not null, add check (mobile is not null or archived_at is not null);
 
 -- Who agreed to get offers, when and how. Taking it back keeps the line.
 create table customers.consents (
@@ -56,7 +61,7 @@ create unique index one_consent_each on customers.consents (customer_id, purpose
 call core.wall_in('customers.consents', 'select, insert, update');
 
 -- Groups that the owner made. Who is in them is worked out each time.
-create table customers.groups (
+create table customers.customer_groups (
   id uuid primary key,
   restaurant_id uuid not null references restaurants.restaurants,
   name text not null check (length(name) between 1 and 40),
@@ -65,7 +70,7 @@ create table customers.groups (
   created_at timestamptz not null default now(),
   unique (restaurant_id, name)
 );
-call core.wall_in('customers.groups', 'select, insert, delete');
+call core.wall_in('customers.customer_groups', 'select, insert, delete');
 
 -- A file with contacts that nobody has added yet. Afterwards it is deleted.
 create table customers.contact_imports (
@@ -83,7 +88,9 @@ alter table customers.loyalty_programs add expires_after_months integer default 
 
 -- ---------- messages
 alter table messaging.messages drop constraint messages_kind_check;
-alter table messaging.messages add constraint messages_kind_check check (kind in ('e-bill', 'z-report', 'offer', 'for-accountant'));
+alter table messaging.messages add constraint messages_kind_check check (kind in ('e-bill', 'z-report', 'personal', 'for-accountant'));
+-- Empty once the customer was removed.
+alter table messaging.messages drop constraint messages_mobile_check, add check (mobile ~ '^([6-9][0-9]{9})?$');
 create index on messaging.messages (restaurant_id, kind, created_at);
 
 -- ---------- printers

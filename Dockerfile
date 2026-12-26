@@ -16,5 +16,7 @@ COPY migrations migrations
 COPY kosh kosh
 RUN .venv/bin/python -m compileall -q kosh migrations
 ENV PATH=/app/.venv/bin:$PATH PYTHONPATH=/app PYTHONUNBUFFERED=1
+# Photos on the laptop. compose.yaml keeps this folder.
+RUN mkdir /files && chown kosh /files
 USER kosh
 CMD ["uvicorn", "kosh.main:app", "--host", "0.0.0.0", "--port", "8000", "--no-access-log"]

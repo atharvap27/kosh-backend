@@ -7,6 +7,7 @@ from uuid import UUID, uuid7
 
 from sqlalchemy import Row
 
+from kosh.core import audit, files
 from kosh.core.context import Context
 from kosh.core.problems import not_found
 from kosh.menu.letters import letters_for
@@ -84,7 +85,7 @@ async def add_dish(
     await context.tx.run("select pg_advisory_xact_lock(hashtextextended(:id, 1))", id=str(context.restaurant_id))
     others = await context.tx.all("select code, letters from menu.dishes where archived_at is null")
     code = max((row.code for row in others), default=FIRST_CODE - 1) + 1
-    category_id = await _category(context, category, gst)
+    category_id = await category_called(context, category, gst)
     await context.tx.run(
         "insert into menu.dishes (id, restaurant_id, code, letters, name, category_id, station_id, tax_profile_id, food)"
         " values (:id, :restaurant, :code, :letters, :name, :category, (select id from kitchen.stations where name = :station),"
@@ -98,11 +99,12 @@ async def add_dish(
     )  # fmt: skip
 
 
-async def _category(context: Context, name: str, gst: str) -> UUID:
+async def category_called(context: Context, name: str, gst: str) -> UUID:
+    """Makes it if it is not there yet."""
     category: UUID = await context.tx.value(
         "insert into menu.categories (id, restaurant_id, name, position, tax_profile_id) values (:id, :restaurant, :name,"
         " (select coalesce(max(position), 0) + 1 from menu.categories), (select id from menu.tax_profiles where name = :gst))"
-        " on conflict (restaurant_id, name) do update set name = excluded.name returning id",
+        " on conflict (restaurant_id, name) where archived_at is null do update set name = excluded.name returning id",
         id=uuid7(), restaurant=context.restaurant_id, name=name, gst=gst,
     )  # fmt: skip
     return category
@@ -110,10 +112,17 @@ async def _category(context: Context, name: str, gst: str) -> UUID:
 
 async def remove_dish(context: Context, dish: UUID) -> None:
     """Old bills still find it."""
-    await context.tx.run(
-        "update menu.dishes set archived_at = now(), version = version + 1 where id = :id and archived_at is null",
-        id=dish,
+    row = await context.tx.one(
+        "select name, photo_id from menu.dishes where id = :id and archived_at is null for update", id=dish
     )
+    if row is None:
+        return
+    await context.tx.run(
+        "update menu.dishes set archived_at = now(), photo_id = null, version = version + 1 where id = :id", id=dish
+    )
+    if row.photo_id:
+        await files.remove(context, row.photo_id)
+    await audit.note(context, "dish.removed", subject=dish, before={"dish": row.name})
 
 
 async def counts(context: Context, outlet: UUID) -> tuple[int, int]:
@@ -169,7 +178,7 @@ async def sold_now(
           group by tax_profile_id
         )
         select d.id, d.code, d.letters, d.name, d.name_hindi, d.hsn, c.name as category,
-          c.name_hindi as category_hindi, d.description, d.description_hindi, d.food, s.name as station, d.is_popular,
+          c.name_hindi as category_hindi, d.description, d.description_hindi, d.photo_id, d.food, s.name as station, d.is_popular,
           case when :with_gst then coalesce(rate.rate, 0) else 0 end as gst,
           (select price from price where price.dish_id = d.id and price.size_id is null) as price,
           case when coalesce(o.out_until > now(), true) then o.out_since end as out_since,
@@ -180,7 +189,7 @@ async def sold_now(
             from menu.dish_add_on_groups dg join menu.add_on_groups g on g.id = dg.group_id join menu.add_ons a on a.group_id = g.id
             where dg.dish_id = d.id), '[]') as add_ons
         from menu.dishes d
-        join menu.categories c on c.id = d.category_id and c.shown
+        join menu.categories c on c.id = d.category_id and (c.shown or not :for_guests)
         join kitchen.stations s on s.id = d.station_id
         left join rate on rate.tax_profile_id = d.tax_profile_id
         left join menu.dish_outlets o on o.dish_id = d.id and o.outlet_id = :outlet
@@ -191,5 +200,5 @@ async def sold_now(
             or extract(hour from now() at time zone :zone) + 24 < d.sold_to)
         order by c.position, d.code
         """,
-        outlet=outlet, zone=time_zone, with_gst=with_gst, code=code, channels=[channel] if channel else ["dine-in", "takeaway"],
+        outlet=outlet, zone=time_zone, with_gst=with_gst, code=code, for_guests=channel is not None, channels=[channel] if channel else ["dine-in", "takeaway"],
     )  # fmt: skip

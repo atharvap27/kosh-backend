@@ -7,6 +7,7 @@ from fastapi.routing import APIRoute, iter_route_contexts
 from sqlalchemy.exc import DBAPIError, ProgrammingError
 
 from tests.conftest import Place
+from tests.test_sales import BOTH, TODAY
 
 OURS = ("core", "restaurants", "identity", "kitchen", "menu", "floor", "messaging",
         "customers", "orders", "billing", "payments", "cash", "printing")  # fmt: skip
@@ -109,7 +110,7 @@ async def test_the_api_does_not_find_things_of_others(restaurant, other_restaura
     assert len((await other_restaurant.office.get("/setup"))["dishes"]) == 1
     # A new address with an ID in it must be tried here, or in the next test.
     with_id = {route.path for route in _routes(app) if "{" in route.path}
-    assert with_id == set(tried) | set(BILL_PATHS) | set(WITHOUT_OWN_ID)
+    assert with_id == set(tried) | set(BILL_PATHS) | set(OFFICE_PATHS) | set(WITHOUT_OWN_ID)
 
 
 CHOICE = {"code": 1}
@@ -127,7 +128,26 @@ BILL_PATHS = {
     "/api/bills/{bill}/ebill": {"mobile": "9822000199"}, "/api/till/customers/{customer}/dues": {},
     "/api/till/customers/{customer}/dues/payments": MONEY, "/api/payment-requests/{request_id}": {}, "/api/prints/{job}/file": {},
 }  # fmt: skip
+REFUND = {"lines": None, "amount": 100, "reason": "x"}
+A_DISH = {
+    "code": 900, "letters": "", "name": "Mine now", "hindi": "", "description": "", "descriptionHindi": "", "category": "Food", "station": "Tandoor", "gst": "5%",
+    "hsn": "", "food": "veg", "price": 100, "otherPrices": {}, "notAt": [], "sizes": [], "addOns": [], "soldOn": [], "hours": None, "photo": None, "popular": False,
+}  # fmt: skip
+A_CUSTOMER = {"name": "Mine now", "birthday": None, "note": ""}
+# The same for the Back office.
+OFFICE_PATHS = {
+    "/api/office/sales/{sale}": {}, "/api/office/sales/{sale}/refund": REFUND, "/api/office/sales/{sale}/void": {"reason": "x", "pin": "1234"},
+    "/api/office/sales/{sale}/send": {"mobile": "9822000199"}, "/api/office/sales/{sale}/print": {}, "/api/office/prints/{job}/file": {},
+    "/api/office/reports/gst/bills/{sale}/gstin": {"gstin": "27ABCDE1234F1Z0"}, "/api/office/checks/{check}/answer": {"answer": "keep"},
+    "/api/office/printers/{printer}": {}, "/api/office/printers/{printer}/test": {}, "/api/people/{person}/pin": {"pin": "1111"},
+    "/api/people/{person}/office-access": {"allowed": True}, "/api/office/dishes/{dish}": A_DISH, "/api/office/dishes/{dish}/stock": {"inStock": False},
+    "/api/office/add-ons/{add_on}": {"name": "Mine now", "hindi": "", "price": 1, "dishes": []}, "/api/office/customers/{customer}": A_CUSTOMER,
+    "/api/office/customers/{customer}/note": {"note": "x"}, "/api/office/customers/{customer}/consent": {"agreed": True},
+    "/api/office/customers/{customer}/messages": {"text": "Hello"}, "/api/office/customer-groups/{group}": {},
+}  # fmt: skip
 WITHOUT_OWN_ID = {
+    "/api/files/{file}": "a photo on the menu, for every guest",
+    "/api/office/reports/z/{day}": "a date, looked up in the own outlet",
     "/api/tables/{table}/seat": "a name such as T1, looked up in the own outlet",
     "/api/tables/{table}/move": "the same",
     "/api/kots/{number}": "a number, looked up in the own outlet",
@@ -179,12 +199,71 @@ async def test_bills_of_others_are_not_found(place, other_restaurant, app, admin
     assert await theirs.till.get(f"/bills/{bill['id']}") == before
 
 
+async def test_the_back_office_does_not_find_things_of_others(place, other_restaurant, app, admin, database):
+    theirs = await Place(other_restaurant, admin).open()
+    office = other_restaurant.office
+    bill = await theirs.start("Dal")
+    customer = await theirs.till.do("POST", "/till/customers", {"mobile": "9822000199", "name": "Rohan"})
+    await theirs.pay(bill, 21000)
+    ids = {
+        "sale": bill["id"],
+        "customer": customer["id"],
+        "person": theirs.manager,
+        "job": (await theirs.paper(bill))["id"],
+    }
+    ids["dish"] = (await office.get("/setup"))["dishes"][0]["id"]
+    ids["printer"], ids["add_on"], ids["group"], ids["check"] = (str(uuid.uuid4()) for _ in range(4))
+    await office.do(
+        "POST",
+        "/office/printers",
+        {"id": ids["printer"], "name": "Hot", "connection": "", "prints": "kots", "station": None},
+    )
+    await office.do(
+        "PUT", f"/office/add-ons/{ids['add_on']}", {"name": "Butter", "hindi": "", "price": 1, "dishes": [ids["dish"]]}
+    )
+    group = {"id": ids["group"], "name": "Often", "rule": {"kind": "visits", "value": 1}}
+    await office.do("POST", "/office/customer-groups", group)
+    async with database.transaction(await _restaurant_id(database, other_restaurant)) as tx:
+        await tx.run(
+            "insert into core.checks (id, restaurant_id, outlet_id, kind, subject_id, amount)"
+            " select :id, restaurant_id, id, 'extra-payment', :bill, 100 from restaurants.outlets",
+            id=ids["check"], bill=bill["id"],
+        )  # fmt: skip
+
+    async def everything():
+        paths = (
+            "menu",
+            "customers",
+            "customer-groups",
+            "printers",
+            "people",
+            f"sales/{bill['id']}",
+            "dashboard?" + BOTH,
+        )
+        return [await office.get(f"/office/{path}") for path in paths]
+
+    before = await everything()
+    for route in _routes(app):
+        if route.path not in OFFICE_PATHS:
+            continue
+        for method in route.methods:
+            path = route.path.removeprefix("/api").format(**ids)
+            body = None if method in ("GET", "DELETE") else OFFICE_PATHS[route.path]
+            answer = await place.restaurant.office.ask(method, path, body)
+            # Removing something that is not there is fine: nothing happens.
+            nothing = answer.is_success and (method in ("DELETE", "PUT") or answer.json() is None)
+            assert answer.status_code in (404, 409) or nothing, (method, route.path, answer.status_code, answer.text)
+    assert await everything() == before
+    mine = await place.restaurant.office.get("/office/customers")
+    assert mine["people"] == []
+
+
 async def test_only_the_right_app_gets_in(restaurant, app, browser):
     """Every address refuses a stranger, except those that are for strangers."""
     for_strangers = {
         "/api/health", "/api/connection", "/api/device", "/api/device/pair", "/api/office/session", "/api/office/codes", "/api/office/codes/current",
         "/api/office/codes/current/again", "/api/office/registrations", "/api/webhooks/razorpay", "/api/pay/{key}", "/api/pay/{key}/{result}",
-        "/api/guest/scan",
+        "/api/guest/scan", "/api/files/{file}",
     }  # fmt: skip
     ids = {
         "person": str(uuid.uuid4()),
@@ -195,7 +274,21 @@ async def test_only_the_right_app_gets_in(restaurant, app, browser):
         "number": 1,
         "code": 1,
     }
-    ids |= {name: str(uuid.uuid4()) for name in ("bill", "line", "customer", "request_id", "job", "call")}
+    names = (
+        "bill",
+        "line",
+        "customer",
+        "request_id",
+        "job",
+        "call",
+        "sale",
+        "check",
+        "printer",
+        "add_on",
+        "group",
+        "file",
+    )
+    ids |= {name: str(uuid.uuid4()) for name in names} | {"day": "2026-01-01"}
     wish = {"dishes": [CHOICE], "name": "x", "mobile": "9822000199", "askedFor": 1}
     bodies = {
         "/api/till/session": {"person": ids["person"], "pin": "1234"}, "/api/kitchen/session": {"person": ids["person"], "pin": "1234"},
@@ -216,19 +309,41 @@ async def test_only_the_right_app_gets_in(restaurant, app, browser):
         "/api/guest/visit/orders": {"dishes": [CHOICE]}, "/api/guest/visit/bill-request": {"payBy": "upi"}, "/api/guest/pickup/drafts": wish,
         "/api/guest/pickup/orders": wish, "/api/guest/pickup/payment-requests/{request_id}/checkout": {"payment": "x", "signature": "x"},
     }  # fmt: skip
-    bodies["/api/guest/visit/waiter-call"] = {"need": "water"}
+    office = restaurant.office
+    bodies |= OFFICE_PATHS | {
+        "/api/guest/visit/waiter-call": {"need": "water"}, 
+        "/api/office/settings/outlet": (await office.get("/office/settings/outlet"))["settings"], "/api/office/outlets": {"id": ids["bill"], "name": "x"},
+        "/api/office/settings/bill": (await office.get("/office/settings/bill"))["settings"], "/api/office/pin": {"pin": "1234"},
+        "/api/office/settings/payments": (await office.get("/office/settings/payments"))["settings"], "/api/office/plan": {"name": "Starter"},
+        "/api/office/printers": {"id": ids["bill"], "name": "x", "connection": "", "prints": "bills", "station": None},
+        "/api/office/prices": {"prices": [], "notAt": {}}, "/api/office/categories": {"before": None, "category": {"name": "x", "hindi": "", "gst": "5%", "shown": True}},
+        "/api/office/categories/place": {"name": "x", "to": 0}, "/api/office/categories/removal": {"name": "x"},
+        "/api/office/customers": A_CUSTOMER | {"id": ids["bill"], "mobile": "9822000199", "agreed": False},
+        "/api/office/customer-groups": {"id": ids["bill"], "name": "x", "rule": {"kind": "visits", "value": 1}},
+        "/api/office/loyalty": (await office.get("/office/loyalty"))["settings"], "/api/office/contacts/columns": {"index": 0, "goesTo": "Name"},
+        "/api/office/contacts/people": {"agreed": False},
+        "/api/office/sales-export/send": {"from": str(TODAY), "to": str(TODAY)}, "/api/office/exports": {"what": "bills", "from": "2026-01-01", "to": "2026-01-01", "format": "excel", "sheets": []},
+    }  # fmt: skip
     questions = {
         "/api/till/approvers": "?action=discount",
         "/api/day/cash-hint": "?difference=-100",
         "/api/bills": "?state=open",
+        "/api/office/customer-groups/count": "?kind=visits&value=1",
+        "/api/office/contacts": "?file=x",
     }
     for route in _routes(app):
         if route.path in for_strangers:
             continue
         for method in route.methods:
             for name in ("counter", "office"):
-                path = route.path.removeprefix("/api").format(**ids) + questions.get(route.path, "")
-                answer = await browser(name).ask(method, path, bodies.get(route.path))
+                path = route.path.removeprefix("/api").format(**ids) + questions.get(
+                    route.path, f"?{BOTH}" if "/office/" in route.path else ""
+                )
+                if method == "POST" and route.path in ("/api/office/files", "/api/office/contacts"):
+                    headers = {"Idempotency-Key": ids["bill"], "Content-Type": "application/octet-stream"}
+                    answer = await browser(name).http.post(path, content=b"x", headers=headers)
+                else:
+                    answer = await browser(name).ask(method, path, bodies.get(route.path))
                 assert answer.status_code == 401, (method, route.path, answer.status_code, answer.text)
 
 

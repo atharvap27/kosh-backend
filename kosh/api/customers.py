@@ -1,0 +1,267 @@
+"""Customers in the Back office: the list, one customer, groups, points and contacts from a file."""
+
+import asyncio
+from datetime import date
+from typing import Annotated, Any
+from urllib.parse import unquote
+from uuid import UUID
+
+from fastapi import APIRouter, Body, Header, Query
+from sqlalchemy import Row
+
+from kosh import billing, cash, customers, messaging, orders
+from kosh.api import customer_shapes as shape
+from kosh.api.access import office_right
+from kosh.api.bill_shapes import Due
+from kosh.api.routing import changes, reads
+from kosh.core import audit
+from kosh.core.context import Context
+from kosh.core.problems import not_found
+from kosh.core.times import milliseconds
+from kosh.counter import here
+from kosh.counter.bills import long_place
+from kosh.customers import contacts, people
+from kosh.orders import requests
+
+router = APIRouter()
+may_manage = office_right("customers.manage")
+MOST_SHOWN = 500
+
+
+# ---------- people
+def _row(row: Row[Any]) -> dict[str, Any]:
+    names = ("id", "mobile", "name", "visits", "spent", "last_visit", "since", "likes", "agreed", "points", "note")
+    return {name: getattr(row, name) for name in names} | {
+        "group": row.group_name,
+        "birthday": people.birthday_text(row.birth_day, row.birth_month),
+    }
+
+
+@router.get("/office/customers")
+@reads(may_manage)
+async def get_customers(
+    context: Context,
+    group: shape.Group | None = None,
+    # Not in the address, because it may be a mobile number, and addresses end up in logs.
+    find: Annotated[str, Header(alias="X-Kosh-Find", max_length=300)] = "",
+) -> shape.CustomerList:
+    place = await here(context)
+    everyone = await people.everyone(context, place.zone, place.day)
+    text = unquote(find).strip().lower()
+    digits = "".join(each for each in text if each.isdigit())
+    found = [
+        row
+        for row in everyone
+        if group in (None, row.group_name)
+        and (not text or text in row.name.lower() or (len(digits) > 2 and digits in row.mobile))
+    ]
+    groups = [row.group_name for row in everyone]
+    return shape.CustomerList(
+        people=[shape.CustomerRow(**_row(row)) for row in found[:MOST_SHOWN]],
+        more=max(0, len(found) - MOST_SHOWN),
+        counts=shape.GroupCounts(
+            all=len(groups), regular=groups.count("Regular"), away=groups.count("Not seen lately"), new=groups.count("New")
+        ),
+        owing=[shape.Owing(**row._asdict()) for row in await people.owing(context)],
+    )  # fmt: skip
+
+
+@router.get("/office/customers/{customer}")
+@reads(may_manage)
+async def get_customer(context: Context, customer: UUID) -> shape.CustomerProfile | None:
+    place = await here(context)
+    row = await people.one(context, customer, place.zone, place.day)
+    if row is None:
+        return None
+    still_open = [
+        shape.Visit(
+            day=None, place=await long_place(context, order), amount=None,
+            dishes=list(dict.fromkeys(line.name for line in sorted(order.lines, key=lambda each: -each.unit_price))),
+        )
+        for order in await orders.open_orders(context, context.outlet_id) if order.customer_id == customer
+    ]  # fmt: skip
+    dues = await customers.dues(context, customer)
+    numbers = await billing.numbers_of(context, [due.order for due in dues])
+    return shape.CustomerProfile(
+        **_row(row), average_bill=people.average(row),
+        dues=[Due(bill_number=numbers.get(due.order, ""), at=milliseconds(due.at), amount=due.amount) for due in dues],
+        history=still_open + [shape.Visit(**visit._asdict()) for visit in await people.bills_of(context, customer, place.day)],
+        favourites=[shape.Favourite(**each._asdict()) for each in await people.favourites(context, customer, place.day)],
+    )  # fmt: skip
+
+
+@router.post("/office/customers", status_code=204)
+@changes(may_manage)
+async def add_office_customer(context: Context, body: shape.NewCustomerDetails) -> None:
+    await people.save_new(context, body.id, body.mobile, body.name, body.birthday, body.note, agreed=body.agreed)
+    context.changed("customers")
+
+
+@router.put("/office/customers/{customer}", status_code=204)
+@changes(may_manage)
+async def save_customer(context: Context, customer: UUID, body: shape.CustomerDetails) -> None:
+    await people.save(context, customer, body.name, body.birthday, body.note)
+    context.changed("customers", "bills")
+
+
+@router.put("/office/customers/{customer}/note", status_code=204)
+@changes(may_manage)
+async def save_customer_note(context: Context, customer: UUID, body: shape.CustomerNote) -> None:
+    await people.save_note(context, customer, body.note)
+    context.changed("customers", "bills")
+
+
+@router.put("/office/customers/{customer}/consent", status_code=204)
+@changes(may_manage)
+async def set_consent(context: Context, customer: UUID, body: shape.Consent) -> None:
+    await people.set_agreed(context, customer, agreed=body.agreed)
+    context.changed("customers")
+
+
+@router.delete("/office/customers/{customer}", status_code=204)
+@changes(may_manage)
+async def delete_customer(context: Context, customer: UUID) -> None:
+    mobile = await people.remove(context, customer)
+    if mobile:
+        await messaging.forget(context, mobile)
+        await requests.forget(context, mobile)
+    context.changed("customers", "bills")
+
+
+@router.post("/office/customers/{customer}/messages")
+@changes(may_manage)
+async def write_to_customer(context: Context, customer: UUID, body: shape.CustomerMessage) -> bool:
+    """False: it was only written down, because there is no connection to WhatsApp for messages yet."""
+    known = await customers.get(context, customer)
+    await messaging.write_down(context, "personal", customer, known.mobile, body.text)
+    await audit.note(context, "customer.message", subject=customer)
+    return False
+
+
+# ---------- groups
+@router.get("/office/customer-groups")
+@reads(may_manage)
+async def get_groups(context: Context) -> list[shape.CustomerGroup]:
+    place = await here(context)
+    return [
+        shape.CustomerGroup(
+            id=group.id, name=group.name, rule=group.rule or None,
+            people=len(group.people), can_message=sum(each.agreed for each in group.people),
+            spent=sum(each.this_month for each in group.people),
+        )
+        for group in await people.groups(context, place.zone, place.day)
+    ]  # fmt: skip
+
+
+@router.get("/office/customer-groups/count")
+@reads(may_manage)
+async def count_group(
+    context: Context,
+    kind: str,
+    value: Annotated[int, Query(ge=0, le=1_000_000)] = 0,
+    dish: Annotated[str, Query(max_length=80)] = "",
+) -> int:
+    """How many people a new group would have."""
+    place = await here(context)
+    return await people.count_matching(context, {"kind": kind, "value": value, "dish": dish}, place.zone, place.day)
+
+
+@router.post("/office/customer-groups", status_code=204)
+@changes(may_manage)
+async def add_group(context: Context, body: shape.NewGroup) -> None:
+    await people.add_group(context, body.id, body.name, body.rule.model_dump())
+    context.changed("customers")
+
+
+@router.delete("/office/customer-groups/{group}", status_code=204)
+@changes(may_manage)
+async def delete_group(context: Context, group: UUID) -> None:
+    await people.remove_group(context, group)
+    context.changed("customers")
+
+
+# ---------- points
+@router.get("/office/loyalty")
+@reads(may_manage)
+async def get_loyalty(context: Context) -> shape.LoyaltyResult:
+    place, rules = await here(context), await customers.loyalty(context)
+    month = cash.start_of(date(place.day.year, place.day.month, 1), place.zone, place.day_ends)
+    done = await people.points_since(context, month)
+    return shape.LoyaltyResult(
+        settings=shape.LoyaltyRules(
+            on=rules.is_on, rupees_per_point=rules.paise_for_point // 100, points_per_rupee=rules.points_for_rupee,
+            use_from=rules.least_points, expiry=rules.expires_after_months,
+        ),
+        given=done.given, used=done.used, guests=done.guests,
+    )  # fmt: skip
+
+
+@router.put("/office/loyalty", status_code=204)
+@changes(may_manage)
+async def save_loyalty(context: Context, body: shape.LoyaltyRules) -> None:
+    await people.save_loyalty(
+        context, is_on=body.on, paise_for_point=body.rupees_per_point * 100, points_for_rupee=body.points_per_rupee,
+        least_points=body.use_from, months=body.expiry,
+    )  # fmt: skip
+    context.changed("customers", "settings", "session")
+
+
+# ---------- contacts from a file
+@router.get("/office/contacts")
+@reads(may_manage)
+async def get_contact_import(context: Context) -> shape.ContactImport | None:
+    found = await contacts.current(context)
+    if found is None:
+        return None
+    return shape.ContactImport(
+        file=found.file, rows=len(found.rows), ready=len(found.ready), known=found.known, wrong=len(found.wrong),
+        columns=[
+            shape.ContactColumn(
+                name=name, goes_to=field, example=next((row[index] for row in found.rows if row[index]), ""),
+            )
+            for index, (name, field) in enumerate(zip(found.columns, found.goes_to, strict=True))
+        ],
+    )  # fmt: skip
+
+
+@router.post("/office/contacts", status_code=204)
+@changes(may_manage)
+async def read_contacts(
+    context: Context,
+    body: Annotated[bytes, Body(media_type="application/octet-stream")],
+    file: Annotated[str, Query(max_length=200)],
+) -> None:
+    """The file itself, Excel or CSV. It takes the place of one that nobody finished."""
+    rows = await asyncio.to_thread(contacts.read_file, body)
+    await contacts.start(context, file, rows)
+    context.changed("customers")
+
+
+@router.put("/office/contacts/columns", status_code=204)
+@changes(may_manage)
+async def set_contact_column(context: Context, body: shape.ColumnChoice) -> None:
+    await contacts.set_column(context, body.index, body.goes_to)
+    context.changed("customers")
+
+
+@router.get("/office/contacts/wrong")
+@reads(may_manage)
+async def get_wrong_contacts(context: Context) -> shape.WrongContacts:
+    found = await contacts.current(context)
+    if found is None:
+        raise not_found("The file")
+    return shape.WrongContacts(columns=found.columns, rows=found.wrong)
+
+
+@router.post("/office/contacts/people")
+@changes(may_manage)
+async def add_contacts(context: Context, body: shape.AddContacts) -> int:
+    context.changed("customers")
+    return await contacts.add_all(context, agreed=body.agreed)
+
+
+@router.delete("/office/contacts", status_code=204)
+@changes(may_manage)
+async def cancel_contacts(context: Context) -> None:
+    await contacts.stop(context)
+    context.changed("customers")

@@ -22,3 +22,5 @@ services:
     env_file: !override [local.env]
     environment:
       KOSH_SIMULATED_PAYMENTS: "true"
+volumes:
+  files: { driver_opts: { type: tmpfs, device: tmpfs, o: uid=1000 } }

@@ -8,7 +8,7 @@ from uuid import UUID
 from sqlalchemy import Row
 
 from kosh.core.context import Context
-from kosh.counter.prints import money
+from kosh.core.words import money
 
 type Group = Literal["dishes", "discounts", "refunds", "prices", "people", "other"]
 
@@ -67,7 +67,7 @@ SETTINGS = {
     "upi_qr": "UPI QR on the bill", "customer": "customer on the bill", "service_charge": "service charge", "kitchen_prices": "kitchen copy",
     "message": "message on the bill", "ways_to_pay": "ways to pay", "upi_id": "UPI ID", "opening_cash": "opening cash",
     "online_charge": "charge for paying online", "later_limit": "limit for paying later", "discount_limit": "limit for discounts",
-    "z_report_to": "number for the Z report", "accountant_mobile": "accountant's number",
+    "loyalty": "loyalty points", "z_report_to": "number for the Z report", "accountant_mobile": "accountant's number",
 }  # fmt: skip
 
 
@@ -130,7 +130,7 @@ WORDS: dict[str, tuple[Group, Callable[[Line], str]]] = {
     ),
     "customer.removed": ("other", lambda line: "Deleted a customer with their number and notes"),
     "contacts.added": ("other", lambda line: f"Added {line.after['people']} customers from a file"),
-    "offer.sent": ("other", lambda line: f"Wrote an offer to {line.after['people']} customers"),
+    "customer.message": ("other", lambda line: "Wrote a message to a customer"),
     "settings.changed": ("other", _settings),
     "plan.changed": ("other", lambda line: f"Chose the plan {line.after['plan']}"),
     "outlet.added": ("other", lambda line: f"Added the outlet {line.after['name']}"),

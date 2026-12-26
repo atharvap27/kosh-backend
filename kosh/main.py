@@ -8,6 +8,7 @@ from fastapi.routing import APIRoute
 
 from kosh.api import (
     bills,
+    customers,
     dashboard,
     day,
     devices,
@@ -15,6 +16,7 @@ from kosh.api import (
     incoming,
     kitchen,
     live,
+    menu,
     office,
     payments,
     people,
@@ -69,6 +71,8 @@ def create_app() -> FastAPI:
         payments,
         day,
         office,
+        menu,
+        customers,
         people,
         dashboard,
         sales,
@@ -106,7 +110,7 @@ def create_app() -> FastAPI:
         changed = getattr(request.state, "changed", None)
         if changed is not None:
             response.headers["X-Kosh-Changed"] = ",".join(changed)
-        response.headers["Cache-Control"] = "no-store"
+        response.headers.setdefault("Cache-Control", "no-store")
         response.headers["X-Content-Type-Options"] = "nosniff"
         return response
 

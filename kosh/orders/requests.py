@@ -60,6 +60,14 @@ MOVES = ("state", "placed_at", "answer_by", "answered_at", "answered_by", "order
 KEPT_OF_LINE = ("dish_id", "code", "name", "name_hindi", "size", "note", "quantity", "unit_price", "gst_rate", "hsn", "station")  # fmt: skip
 
 
+async def forget(context: Context, mobile: str) -> None:
+    """The customer was removed. Orders that still wait for an answer keep their name."""
+    await context.tx.run(
+        "update orders.order_requests set mobile = '', customer_name = '' where mobile = :mobile and state <> 'waiting'",
+        mobile=mobile,
+    )
+
+
 # ---------- loading and saving
 async def _load(context: Context, where: str, *, lock: bool = False, **values: object) -> list[Request]:
     rows = await context.tx.all(

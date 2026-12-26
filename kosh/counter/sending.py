@@ -7,8 +7,8 @@ from kosh import billing, messaging, orders
 from kosh.core import audit
 from kosh.core.context import Context
 from kosh.core.problems import not_found, refused
+from kosh.core.words import money
 from kosh.counter import here
-from kosh.counter.prints import money
 
 
 async def ebill(context: Context, order: UUID, mobile: str) -> None:
