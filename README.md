@@ -75,7 +75,7 @@ Everything here is free. The server sleeps after 15 quiet minutes and then needs
 | Server with its worker, and Redis | Render, from `render.yaml` |
 | Apps in live mode | A second Vercel project from `kosh-frontend`, with `KOSH_MODE=live` |
 
-1. **Supabase:** open the project `kosh`. Under Database, Settings, set a new database password. Use only letters and digits.
+1. **Supabase:** open the project `kosh`. Under Database, Settings, set a new database password..
 2. **On the laptop:** run `.\kosh prepare-online`. It makes the file `.env.online` and says what to fill in. Fill it in, then run the command again. It writes `.env.render` and `.env.vercel`.
 3. **Render:** choose New, Blueprint, and this repository. Render asks for four values. Three are in `.env.render`. `KOSH_ALLOWED_ORIGINS` is the address of the live apps, such as `https://kosh-live.vercel.app`.
 4. **Vercel:** in the live project, set `KOSH_MODE` to `live`, `BACKEND_URL` to the address that Render shows, and `KOSH_PROXY_SECRET` from `.env.vercel`. Then deploy.
@@ -102,6 +102,7 @@ While `KOSH_MESSAGES` is `console`, sign-in codes are in the log on Render. Anyo
     pnpm --filter @kosh/shared test:live     # in kosh-frontend: the real apps against a server of their own
     pnpm --filter @kosh/shared api           # in kosh-frontend: new types after the API changed, needs the running server
 
+- `/api/connection` says how the server sees you: through Vercel (`proxy`), with a wrong secret, or directly, and whether Redis answers.
 - The API lists itself at http://127.0.0.1:5180/api/docs, only on the laptop.
 - Change the database only with a new migration in `migrations`.
 - Plans and rules: [plan](docs/plan.md), [data](docs/data-model.md), [security](docs/security.md), [which function calls what](docs/function-map.md), [offline](docs/offline.md).

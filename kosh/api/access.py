@@ -37,11 +37,17 @@ def set_cookie(response: Response, request: Request, name: str, value: str, seco
     response.set_cookie(name, value, max_age=seconds, path="/api", httponly=True, secure=is_https, samesite="strict")
 
 
-def address_of(request: Request) -> str:
-    """The visitor's internet address. Only our own proxy is believed when it names someone else."""
+def way_of(request: Request) -> Literal["direct", "proxy", "wrong secret"]:
     secret = get_settings().proxy_secret
     sent = request.headers.get("X-Kosh-Proxy", "")
-    if secret and is_same(sent.encode(), secret.get_secret_value().encode()):
+    if not sent:
+        return "direct"
+    return "proxy" if secret and is_same(sent.encode(), secret.get_secret_value().encode()) else "wrong secret"
+
+
+def address_of(request: Request) -> str:
+    """The visitor's internet address. Only our own proxy is believed when it names someone else."""
+    if way_of(request) == "proxy":
         # Vercel replaces whatever the visitor put here.
         return request.headers.get("X-Forwarded-For", "").split(",")[0].strip()
     if get_settings().place == "online":

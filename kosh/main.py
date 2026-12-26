@@ -7,12 +7,12 @@ from fastapi import APIRouter, FastAPI, Request, Response
 from fastapi.routing import APIRoute
 
 from kosh.api import devices, live, office
-from kosh.api.access import address_of
+from kosh.api.access import address_of, way_of
 from kosh.core.database import Database
 from kosh.core.live import LiveChannel
 from kosh.core.logs import set_up_logs
 from kosh.core.problems import Problem, answer_to, install_problem_answers
-from kosh.core.redis import close_redis, limit
+from kosh.core.redis import close_redis, limit, redis_answers
 from kosh.settings import get_settings
 
 MOST_IN_A_MINUTE = 600
@@ -52,6 +52,11 @@ def create_app() -> FastAPI:
     async def health() -> dict[str, str]:
         """Says only that the server answers. It must stay quick, because apps ask it to know if they are online."""
         return {"status": "ok"}
+
+    @api.get("/connection", include_in_schema=False)
+    async def connection(request: Request) -> dict[str, str | bool]:
+        """Tells visitors how the server sees them. For checking Vercel, Render and Redis after a change."""
+        return {"way": way_of(request), "address": address_of(request), "redis": await redis_answers()}
 
     app.include_router(api)
 

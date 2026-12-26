@@ -6,9 +6,12 @@ import uuid
 
 import pytest
 import structlog
+from pydantic import SecretStr
 
+from kosh.api.live import live as live_socket
 from kosh.core import jobs, live
 from kosh.core.logs import hide_secrets
+from kosh.settings import get_settings
 
 
 async def test_a_change_that_is_sent_twice_happens_once(restaurant):
@@ -133,3 +136,39 @@ def test_unsafe_settings_do_not_start_online(monkeypatch, change):
         monkeypatch.setenv(name, value)
     with pytest.raises(ValidationError):
         Settings()
+
+
+async def test_the_live_channel_says_goodbye_in_a_message(restaurant):
+    """Render's network passes messages on at once, but not the end of a connection."""
+
+    class Socket:
+        def __init__(self) -> None:
+            self.headers = {"Origin": "http://kosh.test"}
+            self.sent: list[object] = []
+
+        async def accept(self) -> None: ...
+
+        async def receive_text(self) -> str:
+            return "not a ticket"
+
+        async def send_text(self, text: str) -> None:
+            self.sent.append(json.loads(text))
+
+        async def close(self, code: int) -> None:
+            self.sent.append(code)
+
+    socket = Socket()
+    await live_socket(socket)
+    assert socket.sent == [{"topics": [], "end": True}, 4401]
+
+
+async def test_the_server_says_how_it_sees_a_visitor(browser, monkeypatch):
+    http = browser("office").http
+    assert (await http.get("/connection")).json()["way"] == "direct"
+    monkeypatch.setattr(get_settings(), "proxy_secret", SecretStr("right"))
+    seen = [
+        (await http.get("/connection", headers={"X-Kosh-Proxy": secret, "X-Forwarded-For": "1.2.3.4, 5.6.7.8"})).json()
+        for secret in ("right", "guess")
+    ]
+    assert seen[0] == {"way": "proxy", "address": "1.2.3.4", "redis": True}
+    assert (seen[1]["way"], seen[1]["address"] == "1.2.3.4") == ("wrong secret", False)

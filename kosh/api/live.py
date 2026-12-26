@@ -49,8 +49,7 @@ async def live(socket: WebSocket) -> None:
     except (TimeoutError, WebSocketDisconnect, KeyError, *RedisProblem):
         ticket = None
     if ticket is None:
-        with contextlib.suppress(RuntimeError):
-            await socket.close(NO_ACCESS)
+        await _hang_up(socket)
         return
     channel: LiveChannel = socket.app.state.live
     listener = channel.join(ticket.restaurant)
@@ -66,8 +65,14 @@ async def live(socket: WebSocket) -> None:
         for task in tasks:
             task.cancel()
         await asyncio.gather(*tasks, return_exceptions=True)
-        with contextlib.suppress(RuntimeError):
-            await socket.close(NO_ACCESS)
+        await _hang_up(socket)
+
+
+async def _hang_up(socket: WebSocket) -> None:
+    """Also says it in a message, because Render's network keeps the real goodbye to itself for 20 seconds."""
+    with contextlib.suppress(RuntimeError, WebSocketDisconnect):
+        await socket.send_text(json.dumps({"topics": [], "end": True}))
+        await socket.close(NO_ACCESS)
 
 
 def _is_our_address(socket: WebSocket) -> bool:

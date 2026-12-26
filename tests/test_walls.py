@@ -112,7 +112,7 @@ async def test_the_api_does_not_find_things_of_others(restaurant, other_restaura
 async def test_only_the_right_app_gets_in(restaurant, app, browser):
     """Every address refuses a stranger, except those that are for strangers."""
     for_strangers = {
-        "/api/health", "/api/device", "/api/device/pair", "/api/office/session", "/api/office/codes", "/api/office/codes/current",
+        "/api/health", "/api/connection", "/api/device", "/api/device/pair", "/api/office/session", "/api/office/codes", "/api/office/codes/current",
         "/api/office/codes/current/again", "/api/office/registrations",
     }  # fmt: skip
     ids = {"person": str(uuid.uuid4()), "device": str(uuid.uuid4()), "dish": str(uuid.uuid4()), "step": "menu"}
