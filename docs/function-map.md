@@ -43,7 +43,8 @@ In the `/bills` addresses, `{id}` is the order, which has one current bill ([dat
 | `getLockedUntil` | `GET /people/{id}/lock` | device | session |
 | `signIn` | `POST /till/session` | device | session |
 | `lockTill` | `POST /till/session/lock` | till | session |
-| `approveWithManagerPin` | Phase 2: `POST /approvals` with the action, bill and amount: once, 2 minutes | till | none |
+| `getApprovers` | `GET /till/approvers?action=`: the people on this outlet who may agree to it | staff | staff |
+| `approveWithManagerPin` | `POST /approvals` with the action, bill and amount: once, 2 minutes. The change itself then carries `X-Kosh-Approval` | staff | none |
 | `unlockWithManagerPin` | `POST /people/{id}/unlock` | device + manager's PIN | session |
 | `getKitchenStaff` | `GET /kitchen/people` | device | staff |
 | `getKitchenSession` | `GET /kitchen/session` | device | session |
@@ -84,7 +85,7 @@ The functions keep using the mobile number. The addresses use the customer's ID,
 | `changeDish` | `PUT /bills/{id}/lines/{line}` | staff | bills |
 | `cancelSentDish` | `POST /bills/{id}/lines/{line}/cancel` with "wasted?" | staff, approval | bills, kitchen |
 | `attachCustomer` | `PUT /bills/{id}/customer`. For a company also GSTIN, name and address | staff | bills |
-| `setDiscount` | `PUT /bills/{id}/discount` | till, approval above the limit | bills |
+| `setDiscount` | `PUT /bills/{id}/discount` | staff, approval above the limit | bills |
 | `setServiceCharge` | `PUT /bills/{id}/service-charge` | staff | bills |
 | `setBillPlace` | `PUT /bills/{id}/place` | staff | bills, tables |
 | `holdBill`, `resumeBill` | `POST /bills/{id}/hold`, `/resume` | till | bills |
@@ -93,9 +94,9 @@ The functions keep using the mobile number. The addresses use the customer's ID,
 | `sendToKitchen` | `POST /bills/{id}/kots` | staff | bills, kitchen |
 | `splitBill` | `POST /bills/{id}/split` | staff | bills |
 | `setPaymentParts` | `PUT /bills/{id}/parts` | staff | bills |
-| `recordPayment` | `POST /bills/{id}/payments`. Links to a payment that Razorpay already confirmed instead of adding a second one. By hand it needs the UPI reference, or the card's last 4 digits and code | staff, approval for "later" above the limit | bills, day, customers |
-| `sendEbill` | `POST /bills/{id}/ebill` | staff | messages |
-| no function yet | `POST /bills/{id}/unpaid`: marks a printed bill unpaid at day close | till, approval | bills, day |
+| `recordPayment` | `POST /bills/{id}/payments`. Names the payment request that it answers, so money that Razorpay already confirmed counts once, and equal parts of two guests are never mixed up. By hand it needs the UPI reference, or the card's last 4 digits and code | staff, approval for "later" above the limit | bills, day, customers |
+| `sendEbill` | `POST /bills/{id}/ebill`. Written down, not sent yet: the answer is `false`, and the screen says so | staff | messages |
+| `markUnpaid` | `POST /bills/{id}/unpaid`: marks a printed bill unpaid at day close | till, approval | bills, day |
 | no function yet | `POST /bills/{id}/take-over`: from an offline or broken till (phase 7) | till, approval | bills |
 
 Any change to a printed bill (dishes, discount, customer, service charge, split, merge) cancels its number on the server and gives a new one ([plan 4.5](plan.md#45-when-a-bill-changes-after-printing)). No endpoint needs an extra step for this.
@@ -106,10 +107,10 @@ Any change to a printed bill (dishes, discount, customer, service charge, split,
 |---|---|---|---|
 | `requestPayment` | `POST /payment-requests`. The server takes the amount from its own bill or order | staff, guest | payments |
 | `getPaymentStatus` | `GET /payment-requests/{id}`. Also asks Razorpay | staff, guest | payments |
-| `print` | `POST /prints`. If a captain or guest asked for the bill, only the first till gets the print | staff | bills |
+| `print` | `POST /prints`, then `GET /prints/{id}/file`: a PDF for the device that asked. If a captain asks for the bill, the tills see it, and whoever prints it gets the file | staff | bills |
 | no function yet | `POST /webhooks/razorpay`: signature checked, each event counted once | Razorpay | payments, bills |
 | no function yet | `POST /webhooks/whatsapp`: Meta says if a message arrived. Signature checked | Meta | messages |
-| no function yet | `GET /pay/{token}`: our small test payment page | anyone with the link | |
+| no function yet | `GET /pay/{key}`: the page behind the QR code. With Razorpay's test keys it opens their window, in automatic tests our stand-in | anyone with the link | |
 
 ## Tables, orders and waiter calls
 
@@ -173,9 +174,10 @@ The pickup website must know its restaurant. Online and on the laptop there is o
 | `getDaySummary` | `GET /day` | till with the right | day, bills |
 | `saveCashCount`, `saveCashReason` | `PUT /day/cash-count`, `/cash-reason` | till with the right | day |
 | `getCashHint` | `GET /day/cash-hint`: a bill of today with that amount, or null | till with the right | day |
+| `allowClosing` | `POST /day/allow`: a manager agrees that this person closes the day | till, approval | day |
 | `approveOpenOrders` | `POST /day/approve-open-orders` | till, approval | day |
-| `closeDay`, `openNewDay` | `POST /day/close`, `/day/open`. Closing while another till is uncounted or has unsent work needs an approval | till with the right | day, office |
-| no function yet | `POST /day/cash-out`: cash paid out, with amount, purpose and note | till | day |
+| `closeDay`, `openNewDay` | `POST /day/close`, `/day/open`. Refused while a printed bill is unpaid. Unsent work of another till counts from phase 7 | till with the right | day, office |
+| `payCashOut` | `POST /day/cash-out`: cash paid out, with amount, purpose and note | till | day |
 
 ## Back office: sign in and setup
 

@@ -39,7 +39,7 @@ A request sets the restaurant for its transaction only. Lookups that happen befo
 | **menu** | `categories`, `dishes`, `dish_sizes`, `dish_prices`, `dish_outlets`, `add_on_groups`, `add_ons`, `dish_add_on_groups`, `tax_profiles`, `tax_rates`, `menu_imports`, `menu_import_pages` | `availability_times`, `price_rules` (happy hour, combos), `dish_texts` (languages, diet tags) |
 | **floor** | `areas`, `tables`, `table_visits`, `waiter_calls` | `reservations`, `waiting_list`, positions for a drawn floor plan |
 | **orders** | `orders`, `order_lines`, `order_line_add_ons`, `order_requests`, `open_tabs` | `delivery_app_orders` (Swiggy, Zomato), `delivery_app_items` |
-| **kitchen** | `stations`, `kots`, `kot_lines` | `kitchen_screens` |
+| **kitchen** | `stations`, `kots`, `kot_orders`, `kot_lines` | `kitchen_screens` |
 | **billing** | `number_series`, `bill_numbers`, `bills`, `bill_lines`, `bill_taxes`, `bill_adjustments`, `bill_parts`, `bill_replacements`, `credit_notes`, `credit_note_lines`, `gstin_corrections` | `coupons`, `advances`, `e_invoices` |
 | **payments** | `payment_requests`, `payments`, `refunds` | `payouts`, `payout_lines` (compare with the bank) |
 | **cash** | `business_days`, `cash_counts`, `cash_count_notes` (how many ₹500 notes), `cash_movements`, `day_reports`, `day_additions` | `shifts` |
@@ -132,12 +132,14 @@ A Z report is saved as closed and never worked out again. Bills that come later 
 | Phase | Creates |
 |---|---|
 | 1 (built) | core (`commands`, `jobs`, `audit_log`), identity, restaurants, menu, floor, `kitchen.stations` |
-| 2 | orders, kitchen, billing with its number series, payments, cash, printing, and customers with dues and points. Also `events`, `webhook_inbox`, `checks`, `approvals`, `payment_accounts`, `message_templates` and `messages` |
-| 3 | `order_requests`, `table_visits` |
-| 4 | The rest of customers, `menu_imports`, `files` |
+| 2 (built) | orders, kitchen, billing with its number series, payments, cash, `print_jobs`, `messages`, and customers with dues and points. Also `webhook_inbox`, `checks` and `approvals` |
+| 3 | `order_requests`, `table_visits`, `waiter_calls`, `refunds` |
+| 4 | The rest of customers with `consents`, `menu_imports`, `files`, `credit_notes`, `gstin_corrections`, `payment_accounts`, `printers`, `station_printers`, `message_templates` |
 | 5 | stock, staff, promote |
 | 6 | ai |
-| 7 | Nothing new: `commands`, `checks` and the series of each till are already there |
+| 7 | `day_additions`. `commands`, `checks` and the series of each till are already there |
+
+**Changed while building phase 2:** `kitchen.kot_orders` is new, because one kitchen ticket belongs to two bills after a split by dish. Dishes got a product code for the tax invoice (`hsn`), and people got `buzz` for the captain's phone. `events` waits until something reads it.
 
 Each table comes with the phase that first uses it. An empty table that nothing writes to cannot be tested, and would only have to change later.
 

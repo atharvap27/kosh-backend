@@ -2,7 +2,9 @@
 
 The server for the four Kosh apps in `../kosh-frontend`: Counter, Kitchen, Back office and Guest. Python, FastAPI, PostgreSQL and Redis.
 
-**Now working (phase 1):** signing in, setting up a restaurant, pairing and removing devices, PINs, roles, menu and tables, and live updates. Bills, orders, payments and everything else follow. Those pages say "Not connected yet". There is only sample data: Kosh is not ready for real customers.
+**Now working (phases 1 and 2):** signing in, setting up a restaurant, devices, PINs, roles, menu and tables. The Counter, the kitchen and the captain's phone work for a whole evening: bills, tickets, tables, payments, split bills, customers with points and dues, PDF prints and closing the day.
+
+**Not connected yet:** guest orders, online orders and waiter calls (phase 3), and most pages of the Back office (phases 4 and 5). Those pages say "Not connected yet". There is only sample data: Kosh is not ready for real customers.
 
 ## Start it
 
@@ -32,6 +34,10 @@ The sample version of the apps still works as before, without this server, from 
 1. In the Back office, open Settings, Devices and printers, then "Pair a device". Choose Counter, Kitchen or Captain.
 2. Type the code in the Counter or Kitchen app.
 3. Choose a name and type the PIN: Sunita 1234 (Counter), Kavita 9876 (Manager, both apps), Ramesh 5678 (Kitchen), Pooja 3456 (Captain).
+
+## Prints
+
+Bills, kitchen tickets and the Z report are saved as PDF files in the Downloads folder of the browser. Chrome may ask once if Kosh may save several files: choose "Allow". E-bills and the Z report are not sent on WhatsApp yet.
 
 ## Commands
 
@@ -63,6 +69,14 @@ Kosh works on the laptop without any. For your own, copy `.env.example`, name th
 
 Not tried yet: Meta does not say whether a test number may send its own template.
 
+**Test payments with Razorpay:** no real money moves, and Kosh refuses live keys. Without keys, staff mark UPI and card payments by hand, with the reference number.
+
+1. On dashboard.razorpay.com, switch to "Test Mode". Under Account & Settings, API keys, generate a test key.
+2. On the laptop, put `KOSH_RAZORPAY_KEY_ID` and `KOSH_RAZORPAY_KEY_SECRET` into `.env`, and start Kosh again.
+3. Online, add both on Render, service `kosh-api`, under Environment. Also add `KOSH_RAZORPAY_WEBHOOK_SECRET`, a long random text of your own. In Razorpay, under Webhooks, use the same text and the address of the live apps with `/api/webhooks/razorpay`.
+
+Not tried yet with real test keys. A restaurant that you register yourself takes only cash until the page for payment settings is connected in phase 4.
+
 **Gemini** comes in phase 6. On Google's free tier, Google may read and keep what it gets, so only sample data may go there: never customer names, mobile numbers, staff pay or PINs.
 
 ## Put it online
@@ -75,7 +89,7 @@ Everything here is free. The server sleeps after 15 quiet minutes and then needs
 | Server with its worker, and Redis | Render, from `render.yaml` |
 | Apps in live mode | A second Vercel project from `kosh-frontend`, with `KOSH_MODE=live` |
 
-1. **Supabase:** open the project `kosh`. Under Database, Settings, set a new database password..
+1. **Supabase:** open the project `kosh`. Under Database, Settings, set a new database password.
 2. **On the laptop:** run `.\kosh prepare-online`. It makes the file `.env.online` and says what to fill in. Fill it in, then run the command again. It writes `.env.render` and `.env.vercel`.
 3. **Render:** choose New, Blueprint, and this repository. Render asks for four values. Three are in `.env.render`. `KOSH_ALLOWED_ORIGINS` is the address of the live apps, such as `https://kosh-live.vercel.app`.
 4. **Vercel:** in the live project, set `KOSH_MODE` to `live`, `BACKEND_URL` to the address that Render shows, and `KOSH_PROXY_SECRET` from `.env.vercel`. Then deploy.
