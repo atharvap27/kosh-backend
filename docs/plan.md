@@ -331,7 +331,7 @@ The order stays. The size changes in two places: phase 2 grows a little, and pha
 |---|---|---|---|---|
 | 1 | Foundation, sign-in, first online version | Isolation test, rights as data, list of who did what, removing devices, copy to the laptop and restore test, travel time to Singapore, Meta's test number, does it all fit into 512 MB | none yet | Large |
 | 2 (approved, online) | Counter, kitchen, floor, payments, day close | A series per till, cancel and replace, approvals per action, "Needs checking" list, commands counted per till. Trial: can a browser keep 1,500 bills? | J2, J4 | Largest |
-| 3 (built, waiting for your yes) | Guest | Limits on orders, message after 5 minutes | J7 | Medium |
+| 3 (approved, merged) | Guest | Limits on orders, message after 5 minutes | J7 | Medium |
 | 4 | Back office for the daily work | The list of who did what as a page, late bills in the day report. One more test: a refund after a complaint | J1 by typing, J6 by hand | Large |
 | 5 | The rest of the Back office | none | J5 without AI | Large |
 | 6 | AI | 95% tests, limits, quoted text | J1 by photo, J5, J6 and J8 with AI | Medium |
