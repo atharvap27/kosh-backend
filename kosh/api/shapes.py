@@ -1,5 +1,6 @@
 """What travels between the apps and the server. The names are those of the front end's types.ts."""
 
+from datetime import date
 from typing import Annotated, Literal
 from uuid import UUID
 
@@ -29,9 +30,6 @@ Paise = Annotated[int, Field(ge=0, le=100_000_000_00)]
 OptionalGstin = Annotated[str, Field(pattern=r"^([0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z])?$")]
 type GstOnFood = Literal["5%, no input credit", "18%, with input credit", "Composition scheme"]
 
-type Title = Literal["Cashier", "Manager", "Head chef", "Tandoor chef", "Captain", "Helper"]
-# An owner is no one's staff, but may agree to something at the till.
-type StaffTitle = Title | Literal["Owner"]
 type Food = Literal["veg", "non-veg", "egg"]
 type SetupStep = Literal["restaurant", "menu", "tables", "devices", "staff"]
 type PairingApp = Literal["Counter", "Kitchen", "Captain"]
@@ -148,7 +146,8 @@ class Till(Shape):
 class StaffMember(Shape):
     id: UUID
     name: str
-    role: StaffTitle
+    # Such as "Captain". An owner is no one's staff, but may agree to something at the till.
+    role: str
 
 
 class PinTry(Shape):
@@ -294,15 +293,18 @@ class SetupDevice(Shape):
 class SetupPerson(Shape):
     id: UUID
     name: str
-    role: Title
+    role: str
     mobile: str
 
 
 class PersonChange(Shape):
     name: Name
-    role: Title
+    # One of the usual ones, or a role that the owner added.
+    role: Name
     mobile: OptionalMobile
     pin: Pin | None
+    # Null keeps the outlet. A new person starts at the first one.
+    outlet: UUID | None = None
 
 
 class Setup(Shape):
@@ -313,6 +315,37 @@ class Setup(Shape):
     areas: list[SetupArea]
     devices: list[SetupDevice]
     staff: list[SetupPerson]
+
+
+class Person(SetupPerson):
+    outlet: UUID
+    joined_on: date
+    # Only for managers, and only if the owner lets them in.
+    opens_office: bool
+
+
+class OfficeAccess(Shape):
+    allowed: bool
+
+
+class OwnPin(Shape):
+    pin: Pin
+
+
+class Activity(Shape):
+    id: UUID
+    at: int
+    who: str
+    what: str
+    agreed_by: str
+    # Such as "Till 1" or "Back office".
+    place: str
+
+
+class ActivityPage(Shape):
+    lines: list[Activity]
+    # Whether there are older ones.
+    more: bool
 
 
 class QrCodeRequest(Shape):

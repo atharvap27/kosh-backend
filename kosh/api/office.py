@@ -22,7 +22,6 @@ from kosh.api.shapes import (
     PairingCode,
     PairingFor,
     Permission,
-    PersonChange,
     QrCodeRequest,
     Registration,
     RestaurantDetails,
@@ -260,21 +259,6 @@ async def add_setup_dish(context: Context, body: NewDish) -> None:
 async def remove_setup_dish(context: Context, dish: UUID) -> None:
     await menu.remove_dish(context, dish)
     context.changed("setup", "menu")
-
-
-@router.put("/people/{person}", status_code=204)
-@changes(owner)
-async def save_person(context: Context, person: UUID, body: PersonChange) -> None:
-    outlet = await restaurants.first_outlet(context)
-    await people.save_person(context, person, outlet, body.name, body.role, body.mobile, body.pin)
-    context.changed("setup", "staff", "session")
-
-
-@router.delete("/people/{person}", status_code=204)
-@changes(owner)
-async def remove_person(context: Context, person: UUID) -> None:
-    await people.remove_person(context, person)
-    context.changed("setup", "staff", "session")
 
 
 # ---------- outlets, devices and roles

@@ -1,0 +1,176 @@
+""" "Who did what": the lines of the audit log in words, for the owner."""
+
+from collections.abc import Callable, Sequence
+from datetime import datetime
+from typing import Any, Literal, NamedTuple
+from uuid import UUID
+
+from sqlalchemy import Row
+
+from kosh.core.context import Context
+from kosh.counter.prints import money
+
+type Group = Literal["dishes", "discounts", "refunds", "prices", "people", "other"]
+
+
+class Line(NamedTuple):
+    """A line of the log, with the names that its sentence needs."""
+
+    amount: int
+    before: dict[str, Any]
+    after: dict[str, Any]
+    # The number of the bill that it is about, or the name of the person.
+    bill: str
+    person: str
+    # Whether people did it to themselves, such as setting their own PIN.
+    is_self: bool
+
+
+def _because(line: Line) -> str:
+    return f". {line.after['reason']}" if line.after.get("reason") else ""
+
+
+def _dish(line: Line) -> str:
+    """ "Cancelled 1 Butter Naan, Table 7, ₹60. Ordered by mistake" """
+    said = line.after
+    cooked = (
+        {True: ", wasted", False: ", not wasted"}.get(bool(said["wasted"]), "")
+        if said.get("wasted") is not None
+        else ""
+    )
+    where = said.get("place") or f"bill {line.bill}"
+    return f"Cancelled {said['quantity']} {said['dish']}, {where}, {money(line.amount)}{cooked}{_because(line)}"
+
+
+def _check(line: Line) -> str:
+    said = {"give-back": "give it back", "keep": "keep it", "gave-back": "given back by hand"}.get(
+        line.after["answer"], "seen"
+    )
+    about = {
+        "extra-payment": "A guest paid too much", "refund-failed": "A refund did not arrive",
+        "not-allowed": "A bill became smaller after it was paid", "paid-twice": "A payment came twice",
+    }[line.after["kind"]]  # fmt: skip
+    return f"{about}, {money(line.amount)}: {said}"
+
+
+def _price(line: Line) -> str:
+    where = f" {line.after['where']}" if line.after.get("where") else ""
+    old, new = line.before.get("price"), line.after.get("price")
+    if new is None:
+        return f"{line.after['dish']} has its usual price again{where}"
+    return f"Price of {line.after['dish']}{where}, {f'{money(old)}, now ' if old is not None else ''}{money(new)}"
+
+
+SETTINGS = {
+    "name": "name", "phone": "phone", "address": "address", "fssai": "FSSAI number", "gst_registration_id": "GSTIN", "without_gstin": "GSTIN",
+    "day_ends_at": "end of the business day", "prefix": "bill numbers", "paper": "paper width", "rounding": "rounding", "hindi": "dish names in Hindi",
+    "upi_qr": "UPI QR on the bill", "customer": "customer on the bill", "service_charge": "service charge", "kitchen_prices": "kitchen copy",
+    "message": "message on the bill", "ways_to_pay": "ways to pay", "upi_id": "UPI ID", "opening_cash": "opening cash",
+    "online_charge": "charge for paying online", "later_limit": "limit for paying later", "discount_limit": "limit for discounts",
+    "z_report_to": "number for the Z report", "accountant_mobile": "accountant's number",
+}  # fmt: skip
+
+
+def _settings(line: Line) -> str:
+    names = dict.fromkeys(SETTINGS.get(name, name) for name in line.after)
+    return f"Changed in Settings: {', '.join(names)}"
+
+
+def _roles(line: Line) -> str:
+    return f"Changed what a role may do: {', '.join(line.after) or 'removed one'}"
+
+
+def _export(line: Line) -> str:
+    said = line.after
+    return f"Exported {said['what']}, {said['from']} to {said['to']}" + (
+        " for the accountant" if said["format"] == "whatsapp" else ""
+    )
+
+
+# Every action that is written down must have its words here. A test looks for those that are missing.
+WORDS: dict[str, tuple[Group, Callable[[Line], str]]] = {
+    "dish.cancelled": ("dishes", _dish),
+    "bill.cancelled": ("dishes", lambda line: f"Cancelled bill {line.bill}, {money(line.amount)}{_because(line)}"),
+    "discount.large": ("discounts", lambda line: f"{money(line.amount)} off bill {line.bill}{_because(line)}"),
+    "bill.refunded": ("refunds", lambda line: f"Refund of {money(line.amount)} on bill {line.bill}{_because(line)}"),
+    "bill.voided": ("refunds", lambda line: f"Bill {line.bill} is void, {money(line.amount)}{_because(line)}"),
+    "bill.lower": (
+        "refunds",
+        lambda line: f"Bill {line.bill} was printed again and is lower. {money(line.after['before'])}, now {money(line.after['now'])}",
+    ),
+    "bill.unpaid": ("refunds", lambda line: f"Bill {line.bill} was not paid, {money(line.amount)}{_because(line)}"),
+    "check.answered": ("refunds", _check),
+    "price.changed": ("prices", _price),
+    "gst.changed": ("prices", lambda line: "Changed the GST on food"),
+    "dish.added": ("prices", lambda line: f"New dish: {line.after['dish']}"),
+    "dish.removed": ("prices", lambda line: f"Removed the dish {line.before['dish']}"),
+    "access.given": ("people", lambda line: f"{line.person} can open the Back office"),
+    "access.taken": ("people", lambda line: f"{line.person} can no longer open the Back office"),
+    "person.added": ("people", lambda line: f"Added {line.person}, {line.after['title']}"),
+    "person.removed": ("people", lambda line: f"Removed {line.person}"),
+    "person.role": ("people", lambda line: f"{line.person} was {line.before['title']}, now {line.after['title']}"),
+    "person.pin": ("people", lambda line: "Set their own PIN" if line.is_self else f"New PIN for {line.person}"),
+    "pin.locked": ("people", lambda line: f"5 wrong PINs for {line.person}. Locked for 5 minutes"),
+    "pin.unlocked": ("people", lambda line: f"Unlocked {line.person}"),
+    "roles.changed": ("people", _roles),
+    "device.paired": ("people", lambda line: f"{line.after['name']} was connected"),
+    "device.removed": ("people", lambda line: f"{line.before['name']} was removed"),
+    "printer.added": ("people", lambda line: f"Added the printer {line.after['name']}"),
+    "printer.removed": ("people", lambda line: f"Removed the printer {line.before['name']}"),
+    "bill.printed-again": ("other", lambda line: f"Printed bill {line.bill} again, {money(line.amount)}"),
+    "account.over-limit": ("other", lambda line: f"Bill {line.bill} on account, over the limit, {money(line.amount)}"),
+    "cash.paid-out": ("other", lambda line: f"Cash paid out, {money(line.amount)}. {line.after['what_for']}"),
+    "day.open-orders": ("other", lambda line: "Closed the day while tables were eating"),
+    "day.closed": ("other", lambda line: f"Closed the day, Z report {line.after['report']}, {money(line.amount)}"),
+    "order.taken-back": (
+        "other", lambda line: f"Put order {line.after['number']} back to waiting, {money(line.amount)}",
+    ),
+    "gstin.corrected": (
+        "other", lambda line: f"GSTIN on bill {line.bill}: {line.before['gstin']}, now {line.after['gstin']}",
+    ),
+    "customer.removed": ("other", lambda line: "Deleted a customer with their number and notes"),
+    "contacts.added": ("other", lambda line: f"Added {line.after['people']} customers from a file"),
+    "offer.sent": ("other", lambda line: f"Wrote an offer to {line.after['people']} customers"),
+    "settings.changed": ("other", _settings),
+    "plan.changed": ("other", lambda line: f"Chose the plan {line.after['plan']}"),
+    "outlet.added": ("other", lambda line: f"Added the outlet {line.after['name']}"),
+    "tables.new_codes": ("other", lambda line: "Made new QR codes for the tables. The old ones stopped working"),
+    "export": ("other", _export),
+    "restaurant.registered": ("other", lambda line: "Started with Kosh"),
+}  # fmt: skip
+
+
+class Done(NamedTuple):
+    id: UUID
+    at: datetime
+    # "Kosh" if nobody did it, such as a payment that Razorpay confirmed.
+    who: str
+    what: str
+    agreed_by: str
+    # The name of the device, or null for the Back office.
+    device: str | None
+
+
+async def lines(context: Context, group: Group | None, before: UUID | None, most: int) -> list[Done]:
+    """The newest first. `before` is the last line that is shown already."""
+    actions = [action for action, (own, _) in WORDS.items() if group in (None, own)]
+    rows: Sequence[Row[Any]] = await context.tx.all(
+        "select a.id, a.at, a.action, coalesce(a.amount, 0) as amount, coalesce(a.before, '{}') as before, coalesce(a.after, '{}') as after,"
+        " a.person_id = a.subject_id as is_self, coalesce(w.name, 'Kosh') as who, coalesce(y.name, '') as agreed_by, d.name as device,"
+        " coalesce(s.name, '') as person, coalesce((select n.short from billing.bill_numbers n where n.order_id = a.subject_id"
+        "   order by n.number desc limit 1), '') as bill"
+        " from core.audit_log a left join identity.people w on w.id = a.person_id left join identity.people y on y.id = a.approver_id"
+        " left join identity.devices d on d.id = a.device_id left join identity.people s on s.id = a.subject_id"
+        " where (a.outlet_id = :outlet or a.outlet_id is null) and a.action = any(:actions)"
+        " and (cast(:before as uuid) is null or (a.at, a.id) < (select at, id from core.audit_log where id = :before))"
+        " order by a.at desc, a.id desc limit :most",
+        outlet=context.outlet, actions=actions, before=before, most=most,
+    )  # fmt: skip
+    return [
+        Done(
+            row.id, row.at, row.who,
+            WORDS[row.action][1](Line(row.amount, row.before, row.after, row.bill, row.person, bool(row.is_self))),
+            row.agreed_by if row.agreed_by != row.who else "", row.device,
+        )
+        for row in rows
+    ]  # fmt: skip

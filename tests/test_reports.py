@@ -97,7 +97,7 @@ async def test_what_sold_how_and_by_whom(place, office):
     assert people["Pooja Kale"]["minutes"] == 0
     assert (people["Sunita Pawar"]["bills"], people["Sunita Pawar"]["discounts"]) == (2, 1000)
     outlets = await office.get(f"/office/reports/outlets?{DAYS}")
-    assert (outlets[0]["totals"]["sales"], outlets[0]["bestDish"]) == (37500, "Naan")
+    assert (outlets[0]["totals"]["sales"], outlets[0]["bestDish"]) == (37500, "Dal")
 
 
 async def test_a_bill_that_came_after_closing_is_shown_below_the_report(place, office, admin):

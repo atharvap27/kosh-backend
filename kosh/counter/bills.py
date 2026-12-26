@@ -210,7 +210,7 @@ async def cancel_dish(
         orders.take_off(order, line, quantity)
         await approvals.note(
             context, "dish.cancelled", order_id, approval, amount=amount, dish=line.name, quantity=quantity, reason=reason,
-            wasted=was_wasted,
+            wasted=was_wasted, place=await long_place(context, order),
         )  # fmt: skip
     context.changed("kitchen")
 

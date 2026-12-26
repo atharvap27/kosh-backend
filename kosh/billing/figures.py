@@ -86,12 +86,12 @@ async def by_hour(context: Context, period: Period, zone: str) -> dict[int, int]
 
 
 async def dishes(context: Context, period: Period, most: int | None = None) -> Sequence[Row[Any]]:
-    """What sold, before discounts, the most sold first: `name`, `category`, `food`, `quantity` and `amount`."""
+    """What sold, before discounts, the highest sales first: `name`, `category`, `food`, `quantity` and `amount`."""
     return await context.tx.all(
         "select l.name, max(c.name) as category, max(d.food) as food, (sum(l.quantity) / 1000)::bigint as quantity, sum(l.amount)::bigint as amount"  # noqa: S608
         " from billing.bills b join billing.bill_lines l on l.bill_id = b.id"
         " join menu.dishes d on d.id = l.dish_id join menu.categories c on c.id = d.category_id"
-        f" where {COUNTED} group by 1 order by 4 desc, 1 limit :most",
+        f" where {COUNTED} group by 1 order by 5 desc, 1 limit :most",
         **period.values, most=most,
     )  # fmt: skip
 

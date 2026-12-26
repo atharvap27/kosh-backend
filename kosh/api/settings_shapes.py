@@ -6,7 +6,7 @@ from uuid import UUID
 from pydantic import Field, StringConstraints
 
 from kosh.api.bill_shapes import Bill
-from kosh.api.shapes import GstOnFood, Line, Name, OptionalGstin, OptionalMobile, Paise, Pin, Shape, Text
+from kosh.api.shapes import GstOnFood, Line, Name, OptionalGstin, OptionalMobile, Paise, Shape, Text
 
 type Days = Literal["Every day", "Monday to Thursday", "Friday to Sunday", "Monday to Friday", "Saturday and Sunday"]
 type PaymentWay = Literal["upi", "cash", "card", "online", "later"]
@@ -111,10 +111,6 @@ class PaymentPage(Shape):
     has_pin: bool
     # Whether guests can pay online at all: with Razorpay, or only as a trial.
     online: Literal["razorpay", "simulated", "none"]
-
-
-class NewPin(Shape):
-    pin: Pin
 
 
 # ---------- the plan

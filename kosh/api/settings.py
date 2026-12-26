@@ -12,6 +12,7 @@ from kosh.api import views
 from kosh.api.access import owner
 from kosh.api.convert import GST_ON_FOOD, gst_code, pdf
 from kosh.api.routing import changes, entered, reads
+from kosh.api.shapes import OwnPin
 from kosh.core import audit
 from kosh.core.context import Context
 from kosh.core.problems import refused
@@ -180,7 +181,7 @@ async def save_payment_settings(context: Context, body: shape.PaymentSettings) -
 
 @router.put("/office/pin", status_code=204)
 @changes(owner)
-async def set_own_pin(context: Context, body: shape.NewPin) -> None:
+async def set_own_pin(context: Context, body: OwnPin) -> None:
     """Needed to void a bill. At the till it also works like a manager's PIN."""
     await people.set_pin(context, context.person_id, body.pin)
     context.changed("settings", "staff", "session")
