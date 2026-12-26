@@ -60,6 +60,8 @@ create table orders.order_requests (
   prepaid boolean not null default false,
   created_at timestamptz not null default now(),
   placed_at timestamptz,
+  -- Until when the counter should answer. A paid order goes back after that.
+  answer_by timestamptz,
   answered_at timestamptz,
   -- Empty if Kosh answered by itself, because nobody did in time.
   answered_by uuid,
@@ -90,6 +92,9 @@ call core.wall_in('orders.order_requests', 'select, insert, update');
 
 -- The counter takes no orders from phones for a while.
 alter table restaurants.outlet_settings add online_paused_at timestamptz;
+-- What paying online adds, in hundredths of a percent.
+alter table restaurants.outlet_settings alter online_charge type integer;
+alter table restaurants.outlet_settings add check (online_charge <= 10000);
 
 -- Guests do not say which restaurant they mean. The code on the table, or the key on their phone, does.
 create function floor.enter_by_code(table_code text) returns uuid
@@ -132,7 +137,7 @@ end $$;
 create function orders.unanswered_requests() returns table (id uuid, restaurant_id uuid)
 language sql stable security definer set search_path = '' as $$
   select r.id, r.restaurant_id from orders.order_requests r
-  where (r.state = 'waiting' and r.prepaid and r.placed_at <= now() - interval '5 minutes')
+  where (r.state = 'waiting' and r.prepaid and r.answer_by <= now())
     or (r.state = 'draft' and r.created_at <= now() - interval '30 minutes')
   order by r.created_at limit 50
 $$;

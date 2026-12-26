@@ -1,0 +1,182 @@
+"""What a guest's own phone may ask. A phone at a table reaches that table only; on the website, its own orders only."""
+
+from uuid import UUID
+
+from fastapi import APIRouter, Request, Response
+
+from kosh.api import guest_shapes as shape
+from kosh.api import guest_views as views
+from kosh.api.access import (
+    PICKUP_COOKIE,
+    VISIT_COOKIE,
+    address_of,
+    anyone,
+    guest,
+    pickup_guest,
+    set_cookie,
+    table_guest,
+)
+from kosh.api.bill_shapes import DishChoice, PaymentState
+from kosh.api.routing import changes, entered, reads
+from kosh.core.context import Context
+from kosh.core.redis import limit
+from kosh.core.secrets import new_key
+from kosh.core.times import from_milliseconds, milliseconds
+from kosh.counter import here
+from kosh.counter.bills import Choice
+from kosh.floor import visits
+from kosh.guest import pickup, table
+from kosh.guest import restaurant as restaurant_now
+from kosh.orders import requests
+from kosh.settings import get_settings
+
+router = APIRouter(prefix="/guest")
+
+VISIT_KEEPS = 24 * 3600
+PICKUP_KEEPS = 180 * 24 * 3600
+
+
+def _choices(dishes: list[DishChoice]) -> list[Choice]:
+    return [Choice(each.code, each.size, each.add_ons, each.note, each.quantity) for each in dishes]
+
+
+# ---------- the restaurant and its menu
+@router.get("/menu")
+@reads(guest)
+async def get_guest_menu(context: Context) -> shape.GuestMenu:
+    return await views.menu(context, await here(context), "table-qr" if context.visit else "website")
+
+
+@router.get("/restaurant")
+@reads(guest)
+async def get_guest_restaurant(context: Context) -> shape.GuestRestaurant:
+    return views.restaurant(await restaurant_now(context, await here(context)))
+
+
+# ---------- at a table
+@router.post("/scan")
+async def scan_table(request: Request, response: Response, body: shape.ScannedCode) -> shape.Scanned | None:
+    """Null for a code that no table has. A few wrong ones are a mistake, many are someone who is guessing."""
+    address = address_of(request)
+    await limit(f"scan:{address}", 120, 60, "Too many tries. Wait a minute.")
+    async with entered(request, anyone) as context:
+        found = await visits.scan(context, body.code, request.cookies.get(VISIT_COOKIE, ""))
+    if found is None:
+        await limit(f"wrong-table:{address}", 20, 600, "Too many wrong codes. Ask a waiter.")
+        return None
+    visit, key = found
+    set_cookie(response, request, VISIT_COOKIE, key, VISIT_KEEPS)
+    return shape.Scanned(visit=visit)
+
+
+@router.get("/visit")
+@reads(table_guest)
+async def get_table_visit(context: Context) -> shape.TableVisit:
+    seen = await table.look(context)
+    refused = await views.guest_orders(context, [seen.refused] if seen.refused else [])
+    waiting = await views.online_orders(context, seen.waiting)
+    return shape.TableVisit(
+        table=seen.table, waiter=seen.waiter, bills=await views.guest_bills(context, seen.open), waiting=waiting,
+        refused=refused[0] if refused else None, call=views.call(seen.call) if seen.call else None,
+        placed_at=milliseconds(seen.placed_at), accepted_at=milliseconds(seen.accepted_at),
+        paid=(await views.guest_bills(context, [seen.paid]))[0] if seen.paid else None,
+    )  # fmt: skip
+
+
+@router.post("/visit/orders", status_code=204)
+@changes(table_guest)
+async def place_table_order(context: Context, body: shape.TableOrder) -> None:
+    await table.order(context, _choices(body.dishes), body.note)
+
+
+@router.post("/visit/bill-request")
+@changes(table_guest)
+async def ask_for_table_bill(context: Context, body: shape.BillWish) -> bool:
+    return await table.ask_for_bill(context, body.pay_by)
+
+
+@router.post("/visit/waiter-call", status_code=204)
+@changes(table_guest)
+async def call_waiter(context: Context, body: shape.Need) -> None:
+    await table.call_waiter(context, body.need)
+
+
+@router.delete("/visit/waiter-call", status_code=204)
+@changes(table_guest)
+async def cancel_waiter_call(context: Context) -> None:
+    await table.take_back_call(context)
+
+
+@router.post("/orders/{number}/seen", status_code=204)
+@changes(guest)
+async def note_refusal_seen(context: Context, number: str) -> None:
+    """The guest went on from an order that was refused."""
+    await requests.note_seen(context, number)
+
+
+# ---------- pickup
+@router.post("/pickup/phone", status_code=204)
+async def remember_phone(request: Request, response: Response) -> None:
+    """Gives the phone a key before its first order, so that nobody else can follow that order."""
+    await limit(f"pickup-phone:{address_of(request)}", 60, 600, "Too many tries. Wait some minutes.")
+    async with entered(request, pickup_guest) as context:
+        key = request.cookies[PICKUP_COOKIE] if context.phone else new_key()
+    set_cookie(response, request, PICKUP_COOKIE, key, PICKUP_KEEPS)
+
+
+@router.get("/pickup/orders")
+@reads(pickup_guest)
+async def get_pickup_orders(context: Context) -> list[shape.GuestOrder]:
+    """Those that are not picked up yet, newest first."""
+    found = await views.guest_orders(context, await pickup.mine(context))
+    return [each for each in found if each.bill is None or each.bill.paid_at is None]
+
+
+@router.get("/pickup/orders/{number}")
+@reads(pickup_guest)
+async def get_pickup_order(context: Context, number: str) -> shape.GuestOrder | None:
+    found = await pickup.one(context, number)
+    return (await views.guest_orders(context, [found]))[0] if found else None
+
+
+def _wish(body: shape.PickupWish) -> pickup.Wish:
+    return pickup.Wish(_choices(body.dishes), body.note, body.name, body.mobile, from_milliseconds(body.asked_for))
+
+
+@router.post("/pickup/drafts")
+@changes(pickup_guest)
+async def prepare_pickup_order(context: Context, body: shape.PickupWish) -> str:
+    """Before the guest pays online. The answer is the number of the order."""
+    return await pickup.draft(context, _wish(body))
+
+
+@router.post("/pickup/orders")
+@changes(pickup_guest)
+async def place_pickup_order(context: Context, body: shape.PickupWish) -> str:
+    """Paid at pickup. An order that is paid online places itself when the money arrives."""
+    return await pickup.order(context, _wish(body))
+
+
+@router.post("/pickup/drafts/{number}/payment-requests")
+@changes(pickup_guest)
+async def request_pickup_payment(context: Context, number: str) -> shape.PickupPayment:
+    asked = await pickup.ask_for_money(context, number)
+    checkout = shape.Checkout(
+        key=get_settings().razorpay_key_id, order_id=asked.their_order, amount=asked.amount,
+        name=(await here(context)).details.name,
+    )  # fmt: skip
+    return shape.PickupPayment(
+        id=asked.request, upi_link=asked.link, expires_at=milliseconds(asked.expires), checkout=checkout if asked.is_razorpay else None
+    )  # fmt: skip
+
+
+@router.get("/pickup/payment-requests/{request_id}")
+@reads(pickup_guest)
+async def get_pickup_payment(context: Context, request_id: UUID) -> PaymentState:
+    return PaymentState(status=await pickup.state_of(context, request_id))
+
+
+@router.post("/pickup/payment-requests/{request_id}/checkout")
+@changes(pickup_guest)
+async def finish_checkout(context: Context, request_id: UUID, body: shape.CheckoutResult) -> PaymentState:
+    return PaymentState(status=await pickup.checked_out(context, request_id, body.payment, body.signature))

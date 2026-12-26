@@ -136,6 +136,16 @@ WITHOUT_OWN_ID = {
     "/api/dishes/{code}/stock": "a code, looked up in the own menu",
     "/api/pay/{key}": "a long secret, for the guest",
     "/api/pay/{key}/{result}": "the same",
+    # test_guests.py tries these with a guest and a till of another restaurant, and with another guest's phone.
+    "/api/orders/{number}/pickup-times": "a number, looked up in the own outlet",
+    "/api/orders/{number}/accept": "the same",
+    "/api/orders/{number}/reject": "the same",
+    "/api/waiter-calls/{call}/done": "looked up in the own outlet",
+    "/api/guest/orders/{number}/seen": "looked up among the orders of this phone",
+    "/api/guest/pickup/orders/{number}": "the same",
+    "/api/guest/pickup/drafts/{number}/payment-requests": "the same",
+    "/api/guest/pickup/payment-requests/{request_id}": "the same",
+    "/api/guest/pickup/payment-requests/{request_id}/checkout": "the same",
 }
 
 
@@ -174,6 +184,7 @@ async def test_only_the_right_app_gets_in(restaurant, app, browser):
     for_strangers = {
         "/api/health", "/api/connection", "/api/device", "/api/device/pair", "/api/office/session", "/api/office/codes", "/api/office/codes/current",
         "/api/office/codes/current/again", "/api/office/registrations", "/api/webhooks/razorpay", "/api/pay/{key}", "/api/pay/{key}/{result}",
+        "/api/guest/scan",
     }  # fmt: skip
     ids = {
         "person": str(uuid.uuid4()),
@@ -184,7 +195,8 @@ async def test_only_the_right_app_gets_in(restaurant, app, browser):
         "number": 1,
         "code": 1,
     }
-    ids |= {name: str(uuid.uuid4()) for name in ("bill", "line", "customer", "request_id", "job")}
+    ids |= {name: str(uuid.uuid4()) for name in ("bill", "line", "customer", "request_id", "job", "call")}
+    wish = {"dishes": [CHOICE], "name": "x", "mobile": "9822000199", "askedFor": 1}
     bodies = {
         "/api/till/session": {"person": ids["person"], "pin": "1234"}, "/api/kitchen/session": {"person": ids["person"], "pin": "1234"},
         "/api/people/{person}/unlock": {"manager": ids["person"], "pin": "1234"}, "/api/kitchen/session/workplace": {"workplace": "display"},
@@ -200,7 +212,11 @@ async def test_only_the_right_app_gets_in(restaurant, app, browser):
         "/api/payment-requests": {"bill": ids["bill"], "mode": "upi", "amount": 1}, "/api/kitchen/tickets/{number}/reopen": {},
         "/api/kitchen/tickets/{number}/seen": {"lines": []},
         **{f"/api/kitchen/lines/{what}": {"lines": []} for what in ("ready", "not-ready", "served", "not-served")}, **BILL_PATHS,
+        "/api/orders/paused": {"paused": True}, "/api/orders/{number}/accept": {"readyAt": None}, "/api/orders/{number}/reject": WHY,
+        "/api/guest/visit/orders": {"dishes": [CHOICE]}, "/api/guest/visit/bill-request": {"payBy": "upi"}, "/api/guest/pickup/drafts": wish,
+        "/api/guest/pickup/orders": wish, "/api/guest/pickup/payment-requests/{request_id}/checkout": {"payment": "x", "signature": "x"},
     }  # fmt: skip
+    bodies["/api/guest/visit/waiter-call"] = {"need": "water"}
     questions = {
         "/api/till/approvers": "?action=discount",
         "/api/day/cash-hint": "?difference=-100",

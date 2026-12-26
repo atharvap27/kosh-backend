@@ -28,6 +28,7 @@ NEEDED_FOR = {
     "razorpay_key_id": "test payments, starts with rzp_test_",
     "razorpay_key_secret": "test payments",
     "razorpay_webhook_secret": "test payments (online only)",
+    "pickup_outlet": "the pickup website, if it is not for the demo restaurant",
     "demo_owner_mobile": "signing in to the demo restaurant",
 }
 

@@ -12,6 +12,8 @@ from kosh.core.problems import not_found
 
 USUAL_STATIONS = ["Tandoor", "Curry & fry", "Rice", "Drinks & sweets"]
 WHOLE = 1000
+# Until the kitchen has finished something today.
+USUAL_MINUTES = 20
 FINISHED_SHOWS_FOR = timedelta(minutes=30)
 
 
@@ -126,6 +128,36 @@ async def summary(context: Context, day: date) -> tuple[int, int]:
         outlet=context.outlet, day=day,
     )  # fmt: skip
     return (row.done, int(row.minutes)) if row else (0, 0)
+
+
+async def queue(context: Context) -> tuple[int, int]:
+    """Tickets that are open, and how many minutes a ticket took lately."""
+    row: Any = await context.tx.one(
+        "select count(*) filter (where finished_at is null) as open,"
+        " round(avg(extract(epoch from finished_at - sent_at)) filter (where finished_at > now() - interval '2 hours') / 60) as minutes"
+        " from kitchen.kots where outlet_id = :outlet and sent_at > now() - interval '12 hours'",
+        outlet=context.outlet,
+    )  # fmt: skip
+    return row.open, max(1, int(row.minutes)) if row.minutes is not None else USUAL_MINUTES
+
+
+async def last_sent(context: Context, order_ids: Sequence[UUID]) -> datetime | None:
+    at: datetime | None = await context.tx.value(
+        "select max(k.sent_at) from kitchen.kots k join kitchen.kot_orders o on o.kot_id = k.id where o.order_id = any(:ids)",
+        ids=list(order_ids),
+    )
+    return at
+
+
+async def has_started(context: Context, order_id: UUID, since: datetime) -> bool:
+    """Whether a dish of a ticket that went out since then is ready."""
+    return bool(
+        await context.tx.value(
+            "select exists (select from kitchen.kot_lines l join kitchen.kots k on k.id = l.kot_id"
+            " join kitchen.kot_orders o on o.kot_id = k.id where o.order_id = :order and k.sent_at >= :since and l.ready_at is not null)",
+            order=order_id, since=since - timedelta(seconds=5),
+        )
+    )  # fmt: skip
 
 
 # ---------- cooking

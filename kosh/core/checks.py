@@ -5,7 +5,7 @@ from uuid import UUID, uuid7
 
 from kosh.core.context import Context
 
-type Kind = Literal["extra-payment", "not-allowed"]
+type Kind = Literal["extra-payment", "not-allowed", "paid-twice", "refund-failed"]
 
 
 async def add(context: Context, kind: Kind, subject: UUID, amount: int) -> None:

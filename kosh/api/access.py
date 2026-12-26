@@ -8,13 +8,18 @@ from fastapi import Request, Response
 
 from kosh.core.context import Context
 from kosh.core.problems import Problem, not_allowed, signed_out
-from kosh.core.secrets import is_same
+from kosh.core.secrets import digest, is_same
+from kosh.floor import visits
+from kosh.guest.table import visit_over
 from kosh.identity import devices, owners, people
+from kosh.restaurants import enter_public
 from kosh.settings import get_settings
 
 type App = Literal["counter", "kitchen", "office", "guest"]
 APPS = ("counter", "kitchen", "office", "guest")
 CODE_COOKIE = "kosh_code"
+VISIT_COOKIE = "kosh_visit"
+PICKUP_COOKIE = "kosh_pickup"
 MONTH = 30 * 24 * 3600
 # Browsers keep cookies for at most 400 days. Each new visit of a device starts the time again.
 DEVICE_KEEPS = 400 * 24 * 3600
@@ -112,6 +117,35 @@ async def owner(request: Request, context: Context) -> None:
     await office(request, context)
     if not request.state.is_owner:
         raise not_allowed()
+
+
+def _check_guest_app(request: Request) -> None:
+    if app_of(request) != "guest":
+        raise signed_out()
+
+
+async def table_guest(request: Request, context: Context) -> None:
+    """A phone that scanned the code on a table. Its window names the visit, so an old window at home has to scan again."""
+    _check_guest_app(request)
+    key = request.cookies.get(VISIT_COOKIE, "")
+    visit = await visits.enter(context, key) if key else None
+    if visit is None or str(visit.id) != request.headers.get("X-Kosh-Visit"):
+        raise visit_over()
+    context.outlet, context.visit = visit.outlet_id, visit.id
+
+
+async def pickup_guest(request: Request, context: Context) -> None:
+    """Anyone on the pickup website. A phone that orders has a key, and sees its own orders only."""
+    _check_guest_app(request)
+    if not await enter_public(context, get_settings().pickup_outlet):
+        raise Problem(404, "no-pickup", "There is no pickup website here.")
+    key = request.cookies.get(PICKUP_COOKIE)
+    context.phone = digest(key) if key else None
+
+
+async def guest(request: Request, context: Context) -> None:
+    """At a table or on the pickup website."""
+    await (table_guest if "X-Kosh-Visit" in request.headers else pickup_guest)(request, context)
 
 
 async def check_right(context: Context, person: UUID, right: str) -> None:

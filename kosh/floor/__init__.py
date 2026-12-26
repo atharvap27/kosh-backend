@@ -120,5 +120,9 @@ async def table_codes(context: Context, outlet: UUID, *, make_new: bool) -> list
         [{"id": row.id, "code": codes[row.id]} for row in rows if row.code != codes[row.id]],
     )
     if make_new:
+        # Phones that scanned an old code have to scan the new one.
+        await context.tx.run(
+            "update floor.table_visits set ends_at = now() where outlet_id = :outlet and ends_at > now()", outlet=outlet
+        )
         await audit.note(context, "tables.new_codes", after={"tables": len(rows)})
     return [(row.name, codes[row.id]) for row in rows]

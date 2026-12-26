@@ -44,6 +44,7 @@ create table payments.refunds (
   -- Empty if Kosh did it by itself.
   person_id uuid,
   created_at timestamptz not null default now(),
+  asked_provider_at timestamptz,
   done_at timestamptz,
   unique (restaurant_id, id),
   unique (outlet_id, serial),
@@ -76,3 +77,18 @@ begin
   return new;
 end $$;
 create trigger stays_within_payment before insert or update on payments.refunds for each row execute function payments.keep_within_payment();
+
+-- For the clock: refunds that did not go out yet, or that the payment company still works on.
+create function payments.open_refunds() returns table (id uuid, restaurant_id uuid)
+language sql stable security definer set search_path = '' as $$
+  select r.id, r.restaurant_id from payments.refunds r
+  where r.state in ('waiting', 'accepted')
+    and coalesce(r.asked_provider_at, r.created_at) <= now() - case r.state when 'waiting' then interval '1 minute' else interval '30 minutes' end
+  order by r.created_at limit 50
+$$;
+revoke all on function payments.open_refunds from public;
+grant execute on function payments.open_refunds to kosh_app;
+
+-- Money that should have gone back, but did not.
+alter table core.checks drop constraint checks_kind_check;
+alter table core.checks add constraint checks_kind_check check (kind in ('extra-payment', 'missing-bill', 'different-sum', 'not-allowed', 'paid-twice', 'changed-twice', 'late', 'wrong-clock', 'device-removed', 'refund-failed'));
