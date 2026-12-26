@@ -212,6 +212,7 @@ async def note_seen(context: Context, number: str) -> None:
         " and state = 'refused' and (visit_id = :visit or guest_key_hash = :phone)",
         outlet=context.outlet, source=source, serial=serial, visit=context.visit, phone=context.phone,
     )  # fmt: skip
+    context.changed("orders")
 
 
 async def follow(context: Context, old: UUID, new: UUID) -> None:

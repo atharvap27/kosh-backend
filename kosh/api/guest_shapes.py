@@ -51,6 +51,8 @@ class GuestRestaurant(Shape):
     opens_at: int
     closes_at: int
     paused: bool
+    # Whether guests get messages about their order. Until Kosh sends them, no screen may promise one.
+    sends_updates: bool = False
     pay_online: bool
     online_charge: float
     ways: list[PayBy]
@@ -178,6 +180,7 @@ class PickupTimes(Shape):
     suggested: int
     open_tickets: int
     mains_minutes: int
+    sends_updates: bool = False
 
 
 class Acceptance(Shape):
