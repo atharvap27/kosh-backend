@@ -97,8 +97,7 @@ async def wait_until_sent(database: Database, asked: Asked, seconds: float = 12)
 async def on_its_way(context: Context, browser: str) -> tuple[str, datetime] | None:
     """The number that this browser's code went to, and when it may ask for another one."""
     row = await context.tx.one(
-        "select mobile, asked_at from identity.sign_in_codes where browser = :browser and used_at is null"
-        " order by asked_at desc limit 1",
+        "select mobile, asked_at from identity.sign_in_codes where browser = :browser and used_at is null order by asked_at desc limit 1",
         browser=digest(browser),
     )
     return (row.mobile, row.asked_at + RESEND_AFTER) if row else None

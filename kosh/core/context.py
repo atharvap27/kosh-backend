@@ -9,7 +9,9 @@ from kosh.core import jobs, live
 from kosh.core.database import Transaction
 
 # What screens can show. A change names its topics, and only screens that show them load again.
-Topic = Literal["devices", "menu", "outlets", "session", "settings", "setup", "staff", "tables"]
+Topic = Literal[
+    "bills", "customers", "day", "devices", "kitchen", "menu", "outlets", "session", "settings", "setup", "staff", "tables"
+]  # fmt: skip
 
 
 @dataclass
@@ -22,6 +24,10 @@ class Context:
     person: UUID | None = None
     user: UUID | None = None
     device: UUID | None = None
+    # What the device is for: Counter, Kitchen or Captain.
+    app: str | None = None
+    # A manager's yes that came with this request.
+    approval: UUID | None = None
     _topics: set[Topic] = field(default_factory=set)
     _jobs: list[tuple[UUID, str]] = field(default_factory=list)
 
@@ -30,6 +36,23 @@ class Context:
         if self.restaurant is None:
             raise RuntimeError("Nobody has said which restaurant this is for")
         return self.restaurant
+
+    @property
+    def outlet_id(self) -> UUID:
+        if self.outlet is None:
+            raise RuntimeError("Nobody has said which outlet this is for")
+        return self.outlet
+
+    @property
+    def person_id(self) -> UUID:
+        if self.person is None:
+            raise RuntimeError("Nobody is signed in")
+        return self.person
+
+    @property
+    def till(self) -> UUID | None:
+        """The device, if it is a till. Captains use the server's bill numbers and a till's drawer."""
+        return self.device if self.app == "Counter" else None
 
     def changed(self, *topics: Topic) -> None:
         self._topics.update(topics)

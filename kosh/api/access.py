@@ -1,5 +1,6 @@
 """Who is asking. Each app has its own cookie, and says its name, so signing in to one never mixes with another."""
 
+from contextlib import suppress
 from typing import Literal
 from uuid import UUID
 
@@ -67,6 +68,8 @@ async def device(request: Request, context: Context) -> None:
     row = await devices.enter(context, key, request.headers.get("X-Kosh-Session", "")) if key else None
     if row is None or app not in ("counter", "kitchen"):
         raise Problem(401, "not-paired", "This device is not connected to a restaurant.")
+    with suppress(KeyError, ValueError):
+        context.approval = UUID(request.headers["X-Kosh-Approval"])
     request.state.device_name = row.name
     request.state.session = row.session_id
 
@@ -76,6 +79,23 @@ async def staff(request: Request, context: Context) -> None:
     await device(request, context)
     if context.person is None:
         raise signed_out()
+
+
+async def biller(request: Request, context: Context) -> None:
+    """Whoever may take orders and bill, at the till or on a captain's phone."""
+    await staff(request, context)
+    await check_right(context, context.person_id, "bill.make")
+
+
+async def till(request: Request, context: Context) -> None:
+    await biller(request, context)
+    if context.till is None:
+        raise not_allowed()
+
+
+async def cook(request: Request, context: Context) -> None:
+    await staff(request, context)
+    await check_right(context, context.person_id, "dish.ready")
 
 
 async def office(request: Request, context: Context) -> None:

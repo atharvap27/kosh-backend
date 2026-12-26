@@ -1,10 +1,36 @@
-"""The kitchen. Phase 1 only has its stations."""
+"""The kitchen: its stations, and a ticket (KOT) for each order that was sent."""
 
-from uuid import uuid7
+from collections.abc import Sequence
+from datetime import date, datetime, timedelta
+from typing import Any, NamedTuple
+from uuid import UUID, uuid7
+
+from sqlalchemy import Row
 
 from kosh.core.context import Context
+from kosh.core.problems import not_found
 
 USUAL_STATIONS = ["Tandoor", "Curry & fry", "Rice", "Drinks & sweets"]
+WHOLE = 1000
+FINISHED_SHOWS_FOR = timedelta(minutes=30)
+
+
+class Sent(NamedTuple):
+    """One dish on its way to the kitchen."""
+
+    dish_id: UUID
+    code: int
+    name: str
+    station: str
+    quantity: int
+    details: str
+
+
+class Marked(NamedTuple):
+    """What a cook just marked: these dishes of these orders."""
+
+    orders: list[UUID]
+    dishes: set[UUID]
 
 
 async def add_usual_stations(context: Context) -> None:
@@ -14,4 +40,262 @@ async def add_usual_stations(context: Context) -> None:
             {"id": uuid7(), "restaurant": context.restaurant_id, "name": name, "position": position}
             for position, name in enumerate(USUAL_STATIONS)
         ],
+    )
+
+
+# ---------- sending
+async def send(
+    context: Context,
+    order_id: UUID,
+    dishes: Sequence[Sent],
+    *,
+    day: date,
+    kind: str,
+    place: str,
+    asked_by: str,
+    serve: str | None,
+    promised_at: datetime | None,
+) -> int:
+    """The answer is the number of the KOT. Numbers run on without a gap at each outlet."""
+    await context.tx.run("select pg_advisory_xact_lock(hashtextextended(:id, 6))", id=str(context.outlet))
+    kot, same = uuid7(), {"restaurant": context.restaurant_id}
+    number: int = await context.tx.value(
+        "insert into kitchen.kots (id, restaurant_id, outlet_id, number, business_day, kind, place, asked_by, serve,"
+        " is_second, sent_by, promised_at) values (:id, :restaurant, :outlet,"
+        " (select coalesce(max(number), 0) + 1 from kitchen.kots where outlet_id = :outlet),"
+        " :day, :kind, :place, :asked_by, :serve, exists (select from kitchen.kots k join kitchen.kot_orders o on o.kot_id = k.id"
+        " where o.order_id = :order and k.finished_at is null), :person, :promised) returning number",
+        **same, id=kot, outlet=context.outlet, day=day, kind=kind, place=place, asked_by=asked_by, serve=serve,
+        order=order_id, person=context.person, promised=promised_at,
+    )  # fmt: skip
+    await context.tx.run(
+        "insert into kitchen.kot_orders values (:restaurant, :kot, :order)", **same, kot=kot, order=order_id
+    )
+    await context.tx.run_each(
+        "insert into kitchen.kot_lines (id, restaurant_id, kot_id, position, dish_id, code, name, station, quantity, details)"
+        " values (:id, :restaurant, :kot, :position, :dish_id, :code, :name, :station, :quantity * 1000, :details)",
+        [
+            {**dish._asdict(), **same, "id": uuid7(), "kot": kot, "position": position}
+            for position, dish in enumerate(dishes)
+        ],
+    )
+    return number
+
+
+# ---------- the screen
+SHOWN = (
+    "select k.*, p.name as changed_by_name,"
+    " (select array_agg(o.order_id) from kitchen.kot_orders o where o.kot_id = k.id) as orders,"
+    " (select jsonb_agg(jsonb_build_object('id', l.id, 'code', l.code, 'name', l.name, 'station', l.station,"
+    "   'quantity', l.quantity / 1000, 'details', l.details, 'ready_at', round(extract(epoch from l.ready_at) * 1000),"
+    "   'cancelled', l.cancelled_at is not null) order by l.position, l.cancelled_at)"
+    "   from kitchen.kot_lines l where l.kot_id = k.id and l.seen_at is null) as lines"
+    " from kitchen.kots k left join identity.people p on p.id = k.changed_by"
+)
+
+
+async def tickets(context: Context) -> list[Row[Any]]:
+    """Those still open, and those finished in the last half hour, oldest first."""
+    rows = await context.tx.all(
+        f"{SHOWN} where k.outlet_id = :outlet and (k.finished_at is null or k.finished_at > :since) order by k.sent_at, k.number",
+        outlet=context.outlet, since=datetime.now().astimezone() - FINISHED_SHOWS_FOR,
+    )  # fmt: skip
+    return [row for row in rows if row.lines]
+
+
+async def ticket(context: Context, number: int) -> Row[Any] | None:
+    row = await context.tx.one(
+        f"{SHOWN} where k.outlet_id = :outlet and k.number = :number", outlet=context.outlet, number=number
+    )
+    return row if row and row.lines else None
+
+
+async def ticket_by_id(context: Context, kot: UUID) -> Row[Any]:
+    row = await context.tx.one(f"{SHOWN} where k.id = :id", id=kot)
+    if row is None:
+        raise not_found("This ticket")
+    return row
+
+
+async def summary(context: Context, day: date) -> tuple[int, int]:
+    """Tickets finished on a day, and how many minutes they took on average."""
+    row = await context.tx.one(
+        "select count(*) as done, coalesce(round(avg(extract(epoch from finished_at - sent_at)) / 60), 0) as minutes"
+        " from kitchen.kots k where outlet_id = :outlet and business_day = :day and finished_at is not null"
+        " and exists (select from kitchen.kot_lines l where l.kot_id = k.id and l.ready_at is not null)",
+        outlet=context.outlet, day=day,
+    )  # fmt: skip
+    return (row.done, int(row.minutes)) if row else (0, 0)
+
+
+# ---------- cooking
+async def _lock(context: Context, numbers: Sequence[int]) -> dict[int, UUID]:
+    rows = await context.tx.all(
+        "select id, number from kitchen.kots where outlet_id = :outlet and number = any(:numbers) order by id for update",
+        outlet=context.outlet, numbers=list(numbers),
+    )  # fmt: skip
+    if len(rows) < len(set(numbers)):
+        raise not_found("This ticket")
+    return {row.number: row.id for row in rows}
+
+
+async def mark(context: Context, lines: Sequence[tuple[int, UUID]], at: datetime, *, ready: bool) -> list[Marked]:
+    """A ticket finishes by itself once all its dishes are ready and every cancelled one was seen."""
+    kots, marked = await _lock(context, [number for number, _ in lines]), []
+    for number, kot in kots.items():
+        rows = await context.tx.all(
+            "update kitchen.kot_lines set ready_at = :at, ready_by = :person where kot_id = :kot and id = any(:ids)"
+            " and cancelled_at is null returning dish_id",
+            at=at if ready else None, person=context.person if ready else None, kot=kot,
+            ids=[line for each, line in lines if each == number],
+        )  # fmt: skip
+        if ready:
+            await _finish(context, kot, at)
+        else:
+            await context.tx.run("update kitchen.kots set finished_at = null where id = :id", id=kot)
+        marked.append(Marked(await _orders_of(context, kot), {row.dish_id for row in rows}))
+    return marked
+
+
+async def _finish(context: Context, kot: UUID, at: datetime) -> None:
+    await context.tx.run(
+        "update kitchen.kots set finished_at = :at where id = :id and finished_at is null and not exists (select from"
+        " kitchen.kot_lines where kot_id = :id and seen_at is null and (cancelled_at is not null or ready_at is null))",
+        at=at, id=kot,
+    )  # fmt: skip
+
+
+async def _orders_of(context: Context, kot: UUID) -> list[UUID]:
+    rows = await context.tx.all(
+        "select order_id from kitchen.kot_orders where kot_id = :kot order by order_id", kot=kot
+    )
+    return [row.order_id for row in rows]
+
+
+async def orders_of(context: Context, numbers: Sequence[int]) -> list[UUID]:
+    rows = await context.tx.all(
+        "select distinct o.order_id from kitchen.kot_orders o join kitchen.kots k on k.id = o.kot_id"
+        " where k.outlet_id = :outlet and k.number = any(:numbers)",
+        outlet=context.outlet, numbers=list(numbers),
+    )  # fmt: skip
+    return [row.order_id for row in rows]
+
+
+async def reopen(context: Context, number: int, at: datetime) -> list[Marked]:
+    """Puts a finished ticket back. The dishes that finished it wait again."""
+    kot = (await _lock(context, [number]))[number]
+    rows = await context.tx.all(
+        "select l.id from kitchen.kot_lines l join kitchen.kots k on k.id = l.kot_id where k.id = :kot and l.ready_at = k.finished_at",
+        kot=kot,
+    )
+    return await mark(context, [(number, row.id) for row in rows], at, ready=False) if rows else []
+
+
+async def seen(context: Context, number: int, lines: Sequence[UUID], at: datetime) -> None:
+    kot = (await _lock(context, [number]))[number]
+    await context.tx.run(
+        "update kitchen.kot_lines set seen_at = :at where kot_id = :kot and id = any(:ids) and cancelled_at is not null",
+        at=at, kot=kot, ids=list(lines),
+    )  # fmt: skip
+    await _finish(context, kot, at)
+
+
+async def still_waiting(context: Context, order_id: UUID) -> set[UUID]:
+    """Dishes that the kitchen still has to finish for an order."""
+    rows = await context.tx.all(
+        "select distinct l.dish_id from kitchen.kot_lines l join kitchen.kots k on k.id = l.kot_id"
+        " join kitchen.kot_orders o on o.kot_id = k.id where o.order_id = :order and k.finished_at is null"
+        " and l.ready_at is null and l.cancelled_at is null",
+        order=order_id,
+    )
+    return {row.dish_id for row in rows}
+
+
+# ---------- changes that come from the bill
+class Cancelled(NamedTuple):
+    reason: str
+    was_wasted: bool | None
+    approval: UUID | None
+
+
+async def cancel(context: Context, order_id: UUID, dish_id: UUID, details: str, quantity: int, why: Cancelled) -> None:
+    """The newest tickets first, and dishes that are not cooked yet before ready ones."""
+    rows = await context.tx.all(
+        "select l.id, l.kot_id, l.quantity / 1000 as quantity from kitchen.kot_lines l join kitchen.kots k on k.id = l.kot_id"
+        " join kitchen.kot_orders o on o.kot_id = k.id where o.order_id = :order and l.dish_id = :dish and l.cancelled_at is null"
+        " order by k.finished_at is null desc, l.details = :details desc, l.ready_at is null desc, k.number desc for update of l, k",
+        order=order_id, dish=dish_id, details=details,
+    )  # fmt: skip
+    left = quantity
+    for row in rows:
+        if left <= 0:
+            break
+        taken = min(left, row.quantity)
+        line = row.id if taken == row.quantity else await _split_line(context, row.id, taken)
+        await _mark_cancelled(context, [line], [row.kot_id], why)
+        left -= taken
+
+
+async def _split_line(context: Context, line: UUID, quantity: int) -> UUID:
+    part = uuid7()
+    await context.tx.run(
+        "insert into kitchen.kot_lines (id, restaurant_id, kot_id, position, dish_id, code, name, station, quantity, details, ready_at, ready_by)"
+        " select :part, restaurant_id, kot_id, position, dish_id, code, name, station, :quantity * 1000, details, ready_at, ready_by"
+        " from kitchen.kot_lines where id = :line",
+        part=part, quantity=quantity, line=line,
+    )  # fmt: skip
+    await context.tx.run(
+        "update kitchen.kot_lines set quantity = quantity - :quantity * 1000 where id = :line",
+        quantity=quantity,
+        line=line,
+    )
+    return part
+
+
+async def _mark_cancelled(context: Context, lines: Sequence[UUID], kots: Sequence[UUID], why: Cancelled) -> None:
+    await context.tx.run(
+        "update kitchen.kot_lines set cancelled_at = now(), cancelled_by = :person, cancel_reason = :reason,"
+        " was_wasted = :wasted, approval_id = :approval where id = any(:ids)",
+        person=context.person, reason=why.reason, wasted=why.was_wasted, approval=why.approval, ids=list(lines),
+    )  # fmt: skip
+    # The ticket says who changed it, and why.
+    await context.tx.run(
+        "update kitchen.kots set changed_at = now(), changed_by = :person, change_reason = :reason where id = any(:ids)",
+        person=context.person, reason=why.reason, ids=list(kots),
+    )  # fmt: skip
+
+
+async def cancel_all(context: Context, order_id: UUID, why: Cancelled) -> None:
+    rows = await context.tx.all(
+        "select l.id, l.kot_id from kitchen.kot_lines l join kitchen.kots k on k.id = l.kot_id"
+        " join kitchen.kot_orders o on o.kot_id = k.id where o.order_id = :order and k.finished_at is null"
+        " and l.cancelled_at is null for update of l, k",
+        order=order_id,
+    )
+    await _mark_cancelled(context, [row.id for row in rows], [row.kot_id for row in rows], why)
+
+
+async def follow(context: Context, order_id: UUID, place: str, into: UUID | None = None) -> None:
+    """Tickets go with the guests to another table, or to another bill."""
+    await context.tx.run(
+        "update kitchen.kots set place = :place where id in (select kot_id from kitchen.kot_orders where order_id = :order)",
+        place=place, order=order_id,
+    )  # fmt: skip
+    if into:
+        await share(context, order_id, into)
+        await context.tx.run("delete from kitchen.kot_orders where order_id = :order", order=order_id)
+
+
+async def share(context: Context, order_id: UUID, other: UUID) -> None:
+    """After a split, both bills belong to the tickets."""
+    await context.tx.run(
+        "insert into kitchen.kot_orders select restaurant_id, kot_id, :other from kitchen.kot_orders where order_id = :order"
+        " on conflict do nothing",
+        other=other, order=order_id,
+    )  # fmt: skip
+
+
+async def was_sent(context: Context, order_id: UUID) -> bool:
+    return bool(
+        await context.tx.value("select exists (select from kitchen.kot_orders where order_id = :id)", id=order_id)
     )

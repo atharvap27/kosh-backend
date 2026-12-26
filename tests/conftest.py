@@ -17,6 +17,7 @@ os.environ |= {
     "KOSH_SECRET_KEY": "test",
     "KOSH_MESSAGES": "console",
     "KOSH_ALLOWED_ORIGINS": "http://kosh.test",
+    "KOSH_SIMULATED_PAYMENTS": "true",
 }
 
 import httpx  # noqa: E402
@@ -201,3 +202,84 @@ async def other_restaurant(browser: Callable[[str], Browser], phones: Phones) ->
     restaurant = Restaurant(browser, phones)
     await restaurant.register("Other Kitchen")
     return restaurant
+
+
+class Place:
+    """An open restaurant: a till with a cashier, a phone with a captain, a kitchen screen and three dishes."""
+
+    def __init__(self, restaurant, admin):
+        self.restaurant = restaurant
+        self.admin = admin
+
+    async def open(self):
+        r, office = self.restaurant, self.restaurant.office
+        self.dishes = {}
+        for name, price in (("Dal", 20000), ("Naan", 5000), ("Lassi", 8000)):
+            await office.do(
+                "POST",
+                "/setup/dishes",
+                {"id": str(uuid.uuid4()), "name": name, "category": "Food", "price": price, "food": "veg"},
+            )
+        details = (await office.get("/setup"))["details"]
+        await office.do(
+            "PUT",
+            "/setup/details",
+            details | {"gstin": "27ABCDE1234F1Z5", "noGstin": False, "address": "1 MG Road, Pune"},
+        )
+        await office.do("PUT", "/setup/areas", [{"id": str(uuid.uuid4()), "name": "Hall", "letter": "T", "tables": 6}])
+        # The page for this comes with the Back office.
+        outlet = (await office.get("/office/outlets"))["current"]["id"]
+        await self.admin(
+            "update restaurants.outlet_settings set ways_to_pay = '{upi,cash,card,later}', upi_id = 'test@upi',"
+            f" opening_cash = 200000, later_limit = 100000 where outlet_id = '{outlet}'"
+        )
+        self.manager = await r.add_person("Manager", "9876", "Kavita Joshi")
+        self.cashier = await r.add_person("Cashier", "1234", "Sunita Pawar")
+        self.captain = await r.add_person("Captain", "3456", "Pooja Kale")
+        chef = await r.add_person("Head chef", "5678", "Ramesh Yadav")
+        self.till, self.phone, self.kitchen = await r.pair(), await r.pair("Captain"), await r.pair("Kitchen")
+        assert (await self.till.sign_in(self.cashier, "1234"))["status"] == "ok"
+        assert (await self.phone.sign_in(self.captain, "3456", "kitchen"))["status"] == "ok"
+        assert (await self.kitchen.sign_in(chef, "5678", "kitchen"))["status"] == "ok"
+        self.dishes = {dish["name"]: dish["code"] for dish in await self.till.get("/menu")}
+        return self
+
+    async def start(self, *dishes, device=None):
+        device = device or self.till
+        first, *others = dishes or ("Dal",)
+        bill = await device.do(
+            "POST", "/bills", {"id": str(uuid.uuid4()), "kind": "takeaway", "first": {"code": self.dishes[first]}}
+        )
+        for name in others:
+            bill = await device.do("POST", f"/bills/{bill['id']}/lines", {"code": self.dishes[name]})
+        return bill
+
+    async def seat(self, table="T1", *dishes):
+        seating = {"id": str(uuid.uuid4()), "guests": 2, "captain": None, "customer": None}
+        bill = await self.phone.do("POST", f"/tables/{table}/seat", seating)
+        for name in dishes:
+            bill = await self.phone.do("POST", f"/bills/{bill['id']}/lines", {"code": self.dishes[name]})
+        return bill
+
+    async def agree(self, action, subject=None, amount=0, device=None):
+        """The manager types the PIN at the till."""
+        body = {"person": self.manager, "pin": "9876", "action": action, "subject": subject, "amount": amount}
+        return {"X-Kosh-Approval": (await (device or self.till).do("POST", "/approvals", body))["approval"]}
+
+    async def pay(self, bill, amount, mode="cash", **proof):
+        return await self.till.do(
+            "POST", f"/bills/{bill['id']}/payments", {"mode": mode, "amount": amount, "proof": proof}
+        )
+
+    async def paper(self, bill):
+        return await self.till.do("POST", "/prints", {"kind": "bill", "bill": bill["id"]})
+
+
+@pytest.fixture
+async def place(restaurant, admin):
+    return await Place(restaurant, admin).open()
+
+
+async def problem(answer, code="refused"):
+    assert answer.json()["code"] == code, answer.text
+    return answer.json()

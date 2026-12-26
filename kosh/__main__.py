@@ -25,6 +25,9 @@ NEEDED_FOR = {
     "meta_token": "WhatsApp",
     "meta_phone_number_id": "WhatsApp",
     "meta_code_template": "WhatsApp",
+    "razorpay_key_id": "test payments, starts with rzp_test_",
+    "razorpay_key_secret": "test payments",
+    "razorpay_webhook_secret": "test payments (online only)",
     "demo_owner_mobile": "signing in to the demo restaurant",
 }
 
@@ -41,7 +44,7 @@ def check_settings() -> None:
         for each in error.errors(include_input=False, include_url=False, include_context=False):
             print("  problem:", ".".join(str(part) for part in each["loc"]), each["msg"])
         sys.exit(1)
-    print(f"\n  Place: {settings.place}. Messages: {settings.messages}.")
+    print(f"\n  Place: {settings.place}. Messages: {settings.messages}. Payments: {settings.payments}.")
     if settings.sample_data_only:
         print("  Only sample data may be in this database.")
 

@@ -1,5 +1,7 @@
 """Restaurants, their outlets, and what the owner decided for them."""
 
+import re
+import string
 from datetime import time
 from typing import Any
 from uuid import UUID, uuid7
@@ -63,6 +65,49 @@ async def details(context: Context, outlet: UUID) -> Row[Any]:
     if row is None:
         raise not_found("This outlet")
     return row
+
+
+async def for_bills(context: Context, outlet: UUID) -> Row[Any]:
+    """What a bill needs to know: who sells, how it is numbered and rounded, and when the day ends."""
+    find = (
+        "select r.name, r.gst_on_food, o.name as outlet, o.phone, o.address, o.fssai, o.without_gstin, o.time_zone, o.day_ends_at,"
+        " coalesce(g.gstin, '') as gstin, coalesce(g.legal_name, '') as legal_name, b.prefix, b.rounding, b.paper, b.hindi,"
+        " b.upi_qr, b.customer, b.service_charge, b.kitchen_prices, b.message, s.upi_id, s.ways_to_pay, s.opening_cash,"
+        " s.later_limit, s.discount_limit, s.z_report_to"
+        " from restaurants.outlets o join restaurants.restaurants r on r.id = o.restaurant_id"
+        " join restaurants.bill_settings b on b.outlet_id = o.id join restaurants.outlet_settings s on s.outlet_id = o.id"
+        " left join restaurants.gst_registrations g on g.id = o.gst_registration_id where o.id = :outlet"
+    )
+    row = await context.tx.one(find, outlet=outlet)
+    if row is None:
+        raise not_found("This outlet")
+    if row.prefix:
+        return row
+    await _fill_in_prefix(context, outlet, f"{row.name} {row.outlet}")
+    return await for_bills(context, outlet)
+
+
+async def _fill_in_prefix(context: Context, outlet: UUID, name: str) -> None:
+    """Two outlets may share a GSTIN, so each needs its own beginning for its bill numbers."""
+    await context.tx.run("select pg_advisory_xact_lock(hashtextextended(:id, 7))", id=str(context.restaurant_id))
+    taken = {row.prefix.split("/")[0] for row in await context.tx.all("select prefix from restaurants.bill_settings")}
+    letters = [word[0] for word in re.findall("[A-Z]+", name.upper())] or ["K"]
+    first = letters[0]
+    choices = [first + second for second in [*letters[1:], *string.ascii_uppercase]]
+    prefix = next(choice for choice in choices if choice not in taken)
+    # Kosh moves the year on by itself.
+    await context.tx.run(
+        "update restaurants.bill_settings set prefix = :prefix where outlet_id = :outlet and prefix = ''",
+        prefix=f"{prefix}/26-27/", outlet=outlet,
+    )  # fmt: skip
+
+
+async def hours(context: Context, outlet: UUID) -> list[tuple[time, time]]:
+    """When it opens and closes. A closing time before the opening time is after midnight."""
+    rows = await context.tx.all(
+        "select opens, closes from restaurants.opening_hours where outlet_id = :outlet", outlet=outlet
+    )
+    return [(row.opens, row.closes) for row in rows]
 
 
 def charges_gst(row: Row[Any]) -> bool:

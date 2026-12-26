@@ -40,6 +40,13 @@ class Settings(BaseSettings):
     meta_code_template: str = ""
     meta_language: str = "en"
 
+    # Razorpay, only in test mode. Without a key, the QR code goes to the outlet's own UPI ID and staff mark payments by hand.
+    razorpay_key_id: str = ""
+    razorpay_key_secret: SecretStr | None = None
+    razorpay_webhook_secret: SecretStr | None = None
+    # A stand-in that never moves money. Only for tests and for trying things on the laptop.
+    simulated_payments: bool = False
+
     # Signs in to the demo restaurant. Use your own number to get its codes on WhatsApp.
     demo_owner_mobile: str = "9822000101"
 
@@ -55,7 +62,19 @@ class Settings(BaseSettings):
             raise ValueError("KOSH_MESSAGES=console writes sign-in codes to the log. That is only for sample data")
         if self.messages == "meta" and not (self.meta_token and self.meta_phone_number_id and self.meta_code_template):
             raise ValueError("KOSH_MESSAGES=meta also needs KOSH_META_TOKEN, _PHONE_NUMBER_ID and _CODE_TEMPLATE")
+        if self.razorpay_key_id and not self.razorpay_key_id.startswith("rzp_test_"):
+            raise ValueError(
+                "KOSH_RAZORPAY_KEY_ID must be a test key: it starts with rzp_test_. Live money comes later"
+            )
+        if self.razorpay_key_id and not self.razorpay_key_secret:
+            raise ValueError("KOSH_RAZORPAY_KEY_SECRET is missing")
+        if self.simulated_payments and self.place == "online":
+            raise ValueError("KOSH_SIMULATED_PAYMENTS says that money came when nobody paid. It is only for the laptop")
         return self
+
+    @property
+    def payments(self) -> Literal["razorpay", "simulated", "none"]:
+        return "razorpay" if self.razorpay_key_id else "simulated" if self.simulated_payments else "none"
 
     @property
     def origins(self) -> list[str]:

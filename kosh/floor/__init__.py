@@ -8,6 +8,7 @@ from sqlalchemy import Row
 
 from kosh.core import audit
 from kosh.core.context import Context
+from kosh.core.problems import not_found
 from kosh.core.secrets import letter_code
 
 CODE_LENGTH = 10
@@ -22,8 +23,7 @@ class Area(NamedTuple):
 
 async def areas(context: Context, outlet: UUID) -> list[Area]:
     rows = await context.tx.all(
-        "select id, name, letter, table_count from floor.areas where outlet_id = :outlet and archived_at is null"
-        " order by position",
+        "select id, name, letter, table_count from floor.areas where outlet_id = :outlet and archived_at is null order by position",
         outlet=outlet,
     )
     return [Area(row.id, row.name, row.letter, row.table_count) for row in rows]
@@ -35,6 +35,22 @@ async def tables(context: Context, outlet: UUID) -> Sequence[Row[Any]]:
         " where t.outlet_id = :outlet and t.archived_at is null order by a.position, t.number",
         outlet=outlet,
     )
+
+
+async def table(context: Context, outlet: UUID, name: str) -> UUID:
+    found: UUID | None = await context.tx.value(
+        "select id from floor.tables where outlet_id = :outlet and name = :name and archived_at is null",
+        outlet=outlet,
+        name=name,
+    )
+    if found is None:
+        raise not_found("This table")
+    return found
+
+
+async def names(context: Context, tables: Sequence[UUID]) -> dict[UUID, str]:
+    rows = await context.tx.all("select id, name from floor.tables where id = any(:ids)", ids=list(tables))
+    return {row.id: row.name for row in rows}
 
 
 async def save_areas(context: Context, outlet: UUID, wanted: Sequence[Area]) -> None:

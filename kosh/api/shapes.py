@@ -183,12 +183,21 @@ class ChosenWorkplace(Shape):
     workplace: Workplace
 
 
+class Points(Shape):
+    paise_for_point: int
+    per_rupee: int
+    # Points can be used from this many on.
+    least: int
+
+
 class CounterSettings(Shape):
     ways: list[Literal["upi", "cash", "card"]]
     later_limit: int | None
     discount_limit: int
     service_charge: int
     sends_z_report: bool
+    # Null if this restaurant gives no points.
+    points: Points | None
 
 
 class Rights(Shape):
@@ -198,6 +207,7 @@ class Rights(Shape):
     small_discount: bool
     large_discount: bool
     close_day: bool
+    void: bool
     mark_ready: bool
     mark_out: bool
 

@@ -13,6 +13,9 @@ log = structlog.get_logger("kosh")
 class Problem(Exception):
     """`detail` is shown to the person, so it is a plain sentence. `code` is for the app."""
 
+    # What else the app needs to know, such as what a manager has to agree to.
+    more: dict[str, object] | None = None
+
     def __init__(self, status: int, code: str, detail: str) -> None:
         super().__init__(detail)
         self.status = status
@@ -41,13 +44,13 @@ def too_many(detail: str) -> Problem:
     return Problem(429, "too-many", detail)
 
 
-def _answer(status: int, code: str, detail: str) -> JSONResponse:
-    content = {"status": status, "code": code, "detail": detail}
+def _answer(status: int, code: str, detail: str, more: dict[str, object] | None = None) -> JSONResponse:
+    content = {"status": status, "code": code, "detail": detail, **(more or {})}
     return JSONResponse(content, status, media_type="application/problem+json")
 
 
 def answer_to(problem: Problem) -> JSONResponse:
-    return _answer(problem.status, problem.code, problem.detail)
+    return _answer(problem.status, problem.code, problem.detail, problem.more)
 
 
 async def _problem(_: Request, error: Exception) -> JSONResponse:

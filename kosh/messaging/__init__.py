@@ -1,10 +1,13 @@
 """Messages to phones. `console` writes them to the server's log, `meta` sends them with WhatsApp's own service."""
 
 import sys
+from typing import Literal
+from uuid import UUID, uuid7
 
 import httpx
 import structlog
 
+from kosh.core.context import Context
 from kosh.settings import get_settings
 
 log = structlog.get_logger("kosh")
@@ -12,6 +15,17 @@ log = structlog.get_logger("kosh")
 
 class MessageNotSent(Exception):
     pass
+
+
+async def write_down(
+    context: Context, kind: Literal["e-bill", "z-report"], subject: UUID, mobile: str, text: str
+) -> None:
+    """Nothing is sent yet: WhatsApp needs an approved text for each kind of message first. So the apps must not say "sent"."""
+    await context.tx.run(
+        "insert into messaging.messages (id, restaurant_id, outlet_id, kind, subject_id, mobile, text, state, done_at)"
+        " values (:id, :restaurant, :outlet, :kind, :subject, :mobile, :text, 'only written down', now())",
+        id=uuid7(), restaurant=context.restaurant_id, outlet=context.outlet, kind=kind, subject=subject, mobile=mobile, text=text,
+    )  # fmt: skip
 
 
 async def send_code(mobile: str, code: str, minutes: int) -> None:

@@ -84,7 +84,7 @@ async def enter(context: Context, key: str, window: str) -> Row[Any] | None:
     )
     if row:
         context.restaurant, context.outlet = row.restaurant_id, row.outlet_id
-        context.device, context.person = row.device_id, row.person_id
+        context.device, context.person, context.app = row.device_id, row.person_id, row.app
     return row
 
 
@@ -94,6 +94,21 @@ async def devices_at(context: Context, outlet: UUID) -> Sequence[Row[Any]]:
         " where outlet_id = :outlet and removed_at is null order by paired_at",
         outlet=outlet,
     )
+
+
+async def names(context: Context, devices: Sequence[UUID]) -> dict[UUID, str]:
+    rows = await context.tx.all("select id, name from identity.devices where id = any(:ids)", ids=list(devices))
+    return {row.id: row.name for row in rows}
+
+
+async def busiest_till(context: Context) -> UUID | None:
+    """The till that was seen last. A captain brings cash there."""
+    till: UUID | None = await context.tx.value(
+        "select id from identity.devices where outlet_id = :outlet and app = 'Counter' and removed_at is null"
+        " order by last_seen_at desc limit 1",
+        outlet=context.outlet,
+    )
+    return till
 
 
 async def remove(context: Context, device: UUID, outlet: UUID) -> None:

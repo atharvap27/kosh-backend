@@ -8,6 +8,7 @@ from celery import Celery
 from kosh.core import jobs
 from kosh.core.database import Database
 from kosh.core.logs import set_up_logs
+from kosh.counter import paying
 from kosh.identity import codes
 from kosh.settings import get_settings
 
@@ -27,6 +28,11 @@ celery.conf.update(
             "schedule": 10,
             "options": {"queue": "urgent", "expires": 9},
         },
+        "waiting payments": {
+            "task": "kosh.look_at_payments",
+            "schedule": 30,
+            "options": {"queue": "urgent", "expires": 25},
+        },
         "old codes": {"task": "kosh.forget_old", "schedule": 6 * 3600, "options": {"queue": "normal"}},
     },
 )
@@ -45,6 +51,11 @@ def run_job(job: str) -> None:
 @celery.task(name="kosh.hand_over_forgotten")
 def hand_over_forgotten() -> None:
     asyncio.run(jobs.hand_over_forgotten(_database()))
+
+
+@celery.task(name="kosh.look_at_payments")
+def look_at_payments() -> None:
+    asyncio.run(paying.look_at_waiting(_database()))
 
 
 @celery.task(name="kosh.forget_old")

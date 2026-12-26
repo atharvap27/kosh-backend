@@ -6,7 +6,7 @@ from contextlib import asynccontextmanager
 from fastapi import APIRouter, FastAPI, Request, Response
 from fastapi.routing import APIRoute
 
-from kosh.api import devices, live, office
+from kosh.api import bills, day, devices, kitchen, live, office, payments
 from kosh.api.access import address_of, way_of
 from kosh.core.database import Database
 from kosh.core.live import LiveChannel
@@ -45,7 +45,7 @@ def create_app() -> FastAPI:
     install_problem_answers(app)
 
     api = APIRouter(prefix="/api")
-    for part in (devices, office, live):
+    for part in (devices, bills, kitchen, payments, day, office, live):
         api.include_router(part.router)
 
     @api.get("/health")

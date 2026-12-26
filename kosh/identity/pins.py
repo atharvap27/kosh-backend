@@ -134,6 +134,11 @@ async def last_signed_in(context: Context) -> Row[Any] | None:
     )
 
 
+async def signed_in_at(context: Context, session: UUID) -> datetime:
+    at: datetime = await context.tx.value("select created_at from identity.sessions where id = :id", id=session)
+    return at
+
+
 async def lock_window(context: Context, session: UUID) -> None:
     await context.tx.run(
         "update identity.sessions set locked_at = now() where id = :id and locked_at is null", id=session
@@ -146,8 +151,7 @@ async def choose_workplace(context: Context, session: UUID, workplace: str) -> N
 
 async def session_at(context: Context, session: UUID) -> Row[Any] | None:
     return await context.tx.one(
-        "select p.id, p.name, p.title, s.workplace from identity.sessions s join identity.people p on p.id = s.person_id"
-        " where s.id = :id",
+        "select p.id, p.name, p.title, s.workplace from identity.sessions s join identity.people p on p.id = s.person_id where s.id = :id",
         id=session,
     )
 
