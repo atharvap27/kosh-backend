@@ -93,9 +93,12 @@ async def test_the_demo_restaurant_loads_once(database):
     async with database.transaction(demo_id("restaurant")) as tx:
         counts = await tx.one(
             "select (select count(*) from menu.dishes) as dishes, (select count(*) from floor.tables) as tables,"
-            " (select count(*) from identity.people) as people, (select sum(seats) from floor.tables) as seats"
+            " (select count(*) from identity.people) as people, (select sum(seats) from floor.tables) as seats,"
+            " (select count(*) from customers.customers) as customers,"
+            " (select sum(points) from customers.points_entries) as points"
         )
-    assert tuple(counts)[:3] == (42, 16, 14)
+    assert (counts.dishes, counts.tables, counts.people) == (42, 16, 14)
+    assert (counts.customers, counts.points) == (6, 792)
 
 
 async def test_the_demo_menu_is_the_sample_menu(database):

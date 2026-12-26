@@ -15,7 +15,10 @@ services:
     environment:
       # Lets each test say that it comes from its own address, so limits do not hit all of them together.
       KOSH_PROXY_SECRET: only-for-tests
+      KOSH_SIMULATED_PAYMENTS: "true"
     ports: !override
       - "127.0.0.1:5190:8000"
   worker:
     env_file: !override [local.env]
+    environment:
+      KOSH_SIMULATED_PAYMENTS: "true"

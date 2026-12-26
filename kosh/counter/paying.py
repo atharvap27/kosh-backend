@@ -29,13 +29,22 @@ async def left_to_pay(context: Context, order: Order) -> int:
 
 
 async def record(
-    context: Context, order_id: UUID, method: Method, amount: int, part_id: UUID | None, proof: Proof
+    context: Context,
+    order_id: UUID,
+    method: Method,
+    amount: int,
+    part_id: UUID | None,
+    proof: Proof,
+    request_id: UUID | None = None,
 ) -> None:
     """Money that a person says came in. The bill completes by itself once it is fully paid."""
     order = await orders.lock(context, order_id, also_closed=True)
     outlet = await here(context)
-    # Razorpay may have told the server already. Then this is the same money, not more of it.
-    if method in ("upi", "online") and await payments.confirmed_unseen(context, order_id, method, amount):
+    request = await payments.request_of(context, request_id) if request_id else None
+    if request and (request.order_id, request.mode, request.amount) != (order_id, method, amount):
+        raise refused("This payment was asked for something else. Look at the bill again.")
+    if request and (request.state == "received" or await payments.is_answered(context, request.id, order_id)):
+        # The server heard it from Razorpay, or someone marked it. This is the same money, not more of it.
         context.changed("bills")
         return
     if order.state != "open":
@@ -52,7 +61,7 @@ async def record(
         payment = await payments.add(
             context, method=method, amount=amount, day=outlet.day, order=order_id, customer=order.customer_id,
             from_name=part.from_name if part else None, proof=proof, approval=approval,
-            drawer=await _drawer(context) if method == "cash" else None,
+            drawer=await _drawer(context) if method == "cash" else None, request=request_id,
         )  # fmt: skip
         if method == "later" and order.customer_id:
             await customers.owe(context, order.customer_id, order_id, payment, amount, outlet.day)

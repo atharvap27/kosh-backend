@@ -38,9 +38,28 @@ async def test_the_guest_pays_on_the_test_page(place, browser):
     done = await place.till.get(f"/bills/{bill['id']}")
     assert done["paidAt"] and [(each["mode"], each["amount"]) for each in done["payments"]] == [("upi", 21000)]
     # The till's screen says it too, and the page is opened again.
-    await place.pay(bill, 21000, "upi")
+    await place.pay(bill, 21000, "upi", request)
     await guest.ask("POST", f"{path}/received")
     assert len((await place.till.get(f"/bills/{bill['id']}"))["payments"]) == 1
+
+
+async def test_equal_parts_are_never_taken_for_each_other(place, browser):
+    """The first guest's money reaches the server before the till knows it. The second guest pays the same amount."""
+    bill = await place.start("Dal", "Dal")
+    first = await ask_for(place, bill, 14000)
+    await browser("guest").ask("POST", first["upiLink"].removeprefix("/api") + "/received")
+    second = await ask_for(place, bill, 14000)
+    for _ in range(2):
+        after = await place.pay(bill, 14000, "upi", second, reference="412345678901")
+        assert [each["amount"] for each in after["payments"]] == [14000, 14000]
+    await problem(
+        await place.till.ask(
+            "POST", f"/bills/{bill['id']}/payments", {"mode": "upi", "amount": 100, "request": first["id"]}
+        )
+    )
+    # The bank confirms the second guest a little later.
+    await browser("guest").ask("POST", second["upiLink"].removeprefix("/api") + "/received")
+    assert len((await place.till.get(f"/bills/{bill['id']}"))["payments"]) == 2
 
 
 async def test_marked_by_hand_and_then_confirmed_is_one_payment(place, browser):

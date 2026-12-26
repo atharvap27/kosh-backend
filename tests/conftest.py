@@ -266,10 +266,9 @@ class Place:
         body = {"person": self.manager, "pin": "9876", "action": action, "subject": subject, "amount": amount}
         return {"X-Kosh-Approval": (await (device or self.till).do("POST", "/approvals", body))["approval"]}
 
-    async def pay(self, bill, amount, mode="cash", **proof):
-        return await self.till.do(
-            "POST", f"/bills/{bill['id']}/payments", {"mode": mode, "amount": amount, "proof": proof}
-        )
+    async def pay(self, bill, amount, mode="cash", request=None, **proof):
+        body = {"mode": mode, "amount": amount, "proof": proof, "request": request and request["id"]}
+        return await self.till.do("POST", f"/bills/{bill['id']}/payments", body)
 
     async def paper(self, bill):
         return await self.till.do("POST", "/prints", {"kind": "bill", "bill": bill["id"]})

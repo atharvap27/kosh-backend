@@ -15,7 +15,8 @@ from kosh.core.problems import Problem, answer_to, install_problem_answers
 from kosh.core.redis import close_redis, limit, redis_answers
 from kosh.settings import get_settings
 
-MOST_IN_A_MINUTE = 600
+# A whole restaurant shares one address, and each device asks again after every change.
+MOST_IN_A_MINUTE = 1200
 
 
 @asynccontextmanager

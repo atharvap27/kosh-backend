@@ -1,4 +1,5 @@
-"""Loads Tadka House, the sample restaurant of the front end, from tadka.json. Loading it again changes nothing.
+"""Loads Tadka House, the sample restaurant of the front end, from tadka.json. Loading it again changes nothing,
+except that a restaurant from before there were customers gets them.
 
 `pnpm --filter @kosh/shared demo` in kosh-frontend writes tadka.json from the sample files.
 """
@@ -30,9 +31,13 @@ async def load(settings: Settings) -> str:
     try:
         async with database.transaction(demo_id("restaurant")) as tx:
             context = Context(tx, restaurant=demo_id("restaurant"))
-            if await tx.value("select 1 from restaurants.restaurants"):
+            is_new = not await tx.value("select 1 from restaurants.restaurants")
+            if is_new:
+                await _load(context, data, settings.demo_owner_mobile)
+            if not await tx.value("select 1 from customers.customers"):
+                await _load_customers(context, data)
+            if not is_new:
                 return "The demo restaurant is already there."
-            await _load(context, data, settings.demo_owner_mobile)
     finally:
         await database.close()
     return "The demo restaurant Tadka House is ready."
@@ -108,6 +113,35 @@ async def _load_outlet(context: Context, outlet: dict[str, Any]) -> None:
             for area in outlet["areas"]
             for number, seats in enumerate(area["seats"], 1)
         ],
+    )
+
+
+async def _load_customers(context: Context, data: dict[str, Any]) -> None:
+    tx, restaurant, loyalty = context.tx, context.restaurant_id, data["loyalty"]
+    await tx.run(
+        "insert into customers.loyalty_programs (restaurant_id, is_on, paise_for_point, points_for_rupee, least_points)"
+        " values (:restaurant, :on, :paise, :points, :least) on conflict do nothing",
+        restaurant=restaurant, on=loyalty["on"], paise=loyalty["rupeesForPoint"] * 100,
+        points=loyalty["pointsForRupee"], least=loyalty["leastPoints"],
+    )  # fmt: skip
+    customers = [
+        {
+            **each,
+            "id": demo_id("customer", each["mobile"]),
+            "entry": demo_id("points", each["mobile"]),
+            "restaurant": restaurant,
+        }
+        for each in data["customers"]
+    ]
+    await tx.run_each(
+        "insert into customers.customers (id, restaurant_id, mobile, name, likes, visits, last_visit_at)"
+        " values (:id, :restaurant, :mobile, :name, :likes, :visits, now() - make_interval(days => :daysAgo))",
+        customers,
+    )
+    await tx.run_each(
+        "insert into customers.points_entries (id, restaurant_id, customer_id, points, kind)"
+        " values (:entry, :restaurant, :id, :points, 'correction')",
+        customers,
     )
 
 

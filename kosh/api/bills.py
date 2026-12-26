@@ -309,7 +309,7 @@ async def set_parts(context: Context, bill: UUID, body: shape.Parts) -> shape.Bi
 @router.post("/bills/{bill}/payments")
 @changes(biller)
 async def record_payment(context: Context, bill: UUID, body: shape.ReceivedMoney) -> shape.Bill:
-    await paying.record(context, bill, body.mode, body.amount, body.part_id, _proof(body.proof))
+    await paying.record(context, bill, body.mode, body.amount, body.part_id, _proof(body.proof), body.request)
     return await views.bill(context, bill)
 
 

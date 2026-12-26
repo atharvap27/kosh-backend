@@ -56,8 +56,6 @@ create table payments.payments (
   drawer_id uuid,
   approval_id uuid,
   confirmed_at timestamptz,
-  -- A screen has shown it as received.
-  seen_at timestamptz,
   unique (restaurant_id, id),
   check ((purpose = 'bill') = (order_id is not null)),
   check (purpose = 'bill' or customer_id is not null),
@@ -76,7 +74,7 @@ call core.wall_in('payments.payments', 'select, insert, update');
 create function payments.keep_payment() returns trigger language plpgsql as $$
 declare
   -- A payment marked by hand may later be confirmed by the payment company.
-  moves text[] := '{provider,provider_payment_id,request_id,confirmed_at,seen_at}';
+  moves text[] := '{provider,provider_payment_id,request_id,confirmed_at}';
 begin
   if to_jsonb(new) - moves <> to_jsonb(old) - moves then
     raise exception 'A payment never changes';

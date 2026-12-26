@@ -244,6 +244,8 @@ class ReceivedMoney(Shape):
     amount: Paise
     part_id: UUID | None = None
     proof: ProofShape = ProofShape()
+    # The payment request that this money answers.
+    request: UUID | None = None
 
 
 class SendTo(Shape):

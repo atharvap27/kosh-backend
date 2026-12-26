@@ -46,18 +46,18 @@ async def add(
     provider_payment: str | None = None,
 ) -> UUID:
     """Money for a bill, or without an order money for old dues."""
-    payment, proof, is_confirmed = uuid7(), proof or Proof(), provider != "by-hand"
+    payment, proof = uuid7(), proof or Proof()
     await context.tx.run(
         "insert into payments.payments (id, restaurant_id, outlet_id, purpose, order_id, customer_id, method, provider,"
         " provider_payment_id, request_id, amount, extra, business_day, from_name, reference, card_last4, approval_code,"
-        " person_id, device_id, drawer_id, approval_id, confirmed_at, seen_at) values (:id, :restaurant, :outlet, :purpose,"
+        " person_id, device_id, drawer_id, approval_id, confirmed_at) values (:id, :restaurant, :outlet, :purpose,"
         " :order, :customer, :method, :provider, :provider_payment, :request, :amount, :extra, :day, :from_name, :reference,"
-        " :card_last4, :approval_code, :person, :device, :drawer, :approval, :confirmed, :seen)",
+        " :card_last4, :approval_code, :person, :device, :drawer, :approval, :confirmed)",
         id=payment, restaurant=context.restaurant_id, outlet=context.outlet, purpose="bill" if order else "dues",
         order=order, customer=customer, method=method, provider=provider, provider_payment=provider_payment,
         request=request, amount=amount, extra=extra, day=day, from_name=from_name, **vars(proof), person=context.person,
         device=context.device, drawer=drawer if method == "cash" else None, approval=approval,
-        confirmed=now() if is_confirmed else None, seen=None if is_confirmed else now(),
+        confirmed=now() if provider != "by-hand" else None,
     )  # fmt: skip
     return payment
 
@@ -72,16 +72,6 @@ async def of_orders(context: Context, orders: Sequence[UUID]) -> dict[UUID, list
     ):
         payments[row.order_id].append(row)
     return payments
-
-
-async def confirmed_unseen(context: Context, order: UUID, method: str, amount: int) -> UUID | None:
-    """The server records money by itself. A screen that now says "record this payment" means the same money."""
-    found: UUID | None = await context.tx.value(
-        "update payments.payments set seen_at = now() where id = (select id from payments.payments where order_id = :order"
-        " and method = :method and amount = :amount and seen_at is null order by at limit 1) returning id",
-        order=order, method=method, amount=amount,
-    )  # fmt: skip
-    return found
 
 
 # ---------- asking for money
@@ -146,12 +136,23 @@ async def note_state(
     )
 
 
+async def is_answered(context: Context, request: UUID, order: UUID) -> bool:
+    """Whether money for this request is on the bill already, confirmed or marked by hand."""
+    return bool(
+        await context.tx.value(
+            "select exists (select from payments.payments where order_id = :order and request_id = :request)",
+            order=order,
+            request=request,
+        )
+    )
+
+
 async def marked_by_hand(context: Context, request: Row[Any]) -> UUID | None:
     """A payment that someone already marked as paid while this request was waiting."""
     found: UUID | None = await context.tx.value(
         "select id from payments.payments where order_id = :order and method = :method and amount = :amount"
-        " and provider = 'by-hand' and at >= :since order by at limit 1",
-        order=request.order_id, method=request.mode, amount=request.amount, since=request.created_at,
+        " and provider = 'by-hand' and at >= :since order by request_id is distinct from :request, at limit 1",
+        order=request.order_id, method=request.mode, amount=request.amount, since=request.created_at, request=request.id,
     )  # fmt: skip
     return found
 
