@@ -75,7 +75,7 @@ Everything here is free. The server sleeps after 15 quiet minutes and then needs
 | Server with its worker, and Redis | Render, from `render.yaml` |
 | Apps in live mode | A second Vercel project from `kosh-frontend`, with `KOSH_MODE=live` |
 
-1. **Supabase:** open the project `kosh`. Under Database, Settings, set a new database password. Use only letters and digits.
+1. **Supabase:** open the project `kosh`. Under Database, Settings, set a new database password..
 2. **On the laptop:** run `.\kosh prepare-online`. It makes the file `.env.online` and says what to fill in. Fill it in, then run the command again. It writes `.env.render` and `.env.vercel`.
 3. **Render:** choose New, Blueprint, and this repository. Render asks for four values. Three are in `.env.render`. `KOSH_ALLOWED_ORIGINS` is the address of the live apps, such as `https://kosh-live.vercel.app`.
 4. **Vercel:** in the live project, set `KOSH_MODE` to `live`, `BACKEND_URL` to the address that Render shows, and `KOSH_PROXY_SECRET` from `.env.vercel`. Then deploy.
