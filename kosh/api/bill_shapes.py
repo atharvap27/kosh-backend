@@ -96,8 +96,11 @@ class NewPart(Shape):
     amount: Annotated[int, Field(gt=0)]
 
 
-class Part(NewPart):
+class Part(Shape):
     id: UUID
+    from_: Annotated[str | None, Field(alias="from")]
+    mode: PayBy
+    amount: int
 
 
 class BillRules(Shape):
@@ -110,7 +113,7 @@ class BillRules(Shape):
 class Asked(Shape):
     at: int
     by: str | None
-    pay_by: PayBy | None = None
+    pay_by: PayBy | None
 
 
 class Held(Shape):
@@ -378,8 +381,6 @@ class Shift(Shape):
     tables: int
     sales: int
     dishes: int
-    # The next shift comes with the roster.
-    next: None = None
     buzz: bool
 
 
@@ -395,10 +396,18 @@ class ModeTotal(Shape):
     provider_amount: int
 
 
+class ModeAmounts(Shape):
+    upi: int
+    cash: int
+    card: int
+    online: int
+    later: int
+
+
 class PartPayments(Shape):
-    on_open_bills: dict[PaymentMode, int]
-    on_earlier_days: dict[PaymentMode, int]
-    old_dues: dict[PaymentMode, int]
+    on_open_bills: ModeAmounts
+    on_earlier_days: ModeAmounts
+    old_dues: ModeAmounts
 
 
 class BillCount(Shape):

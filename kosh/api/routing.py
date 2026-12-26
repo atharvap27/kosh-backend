@@ -53,11 +53,14 @@ def changes(enter: Enter) -> Callable[[Endpoint], Endpoint]:
         command = _command_id(request)
         asked = keyed_digest("command", request.method, request.url.path, (await request.body()).hex())
         async with entered(request, enter) as context:
+            context.command = command
             before = await commands.answered_before(context, command, asked, _count(request))
             if before is not None:
+                request.state.changed = ["everything"]
                 return Response(status_code=204) if before.content is None else JSONResponse(before.content)
             result = await work(context)
             await commands.save_answer(context, command, jsonable_encoder(result))
+        request.state.changed = context.topics
         return result
 
     return _endpoint(answer)

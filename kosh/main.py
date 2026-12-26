@@ -71,6 +71,10 @@ def create_app() -> FastAPI:
         except Problem as problem:
             return answer_to(problem)
         response = await call_next(request)
+        # Which topics this change was about, so that the app loads only those again.
+        changed = getattr(request.state, "changed", None)
+        if changed is not None:
+            response.headers["X-Kosh-Changed"] = ",".join(changed)
         response.headers["Cache-Control"] = "no-store"
         response.headers["X-Content-Type-Options"] = "nosniff"
         return response

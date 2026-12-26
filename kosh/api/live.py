@@ -3,6 +3,7 @@
 import asyncio
 import contextlib
 import json
+from dataclasses import asdict
 
 from fastapi import APIRouter, Request, WebSocket, WebSocketDisconnect
 
@@ -11,7 +12,7 @@ from kosh.api.routing import entered
 from kosh.api.shapes import LiveTicket
 from kosh.core.context import Context
 from kosh.core.database import Database
-from kosh.core.live import LiveChannel, Ticket, new_ticket, use_ticket
+from kosh.core.live import LiveChannel, News, Ticket, new_ticket, use_ticket
 from kosh.core.problems import Problem
 from kosh.core.redis import RedisProblem
 from kosh.identity import devices, owners
@@ -81,13 +82,13 @@ def _is_our_address(socket: WebSocket) -> bool:
     return origin in get_settings().origins or origin.split("://")[-1] == socket.headers.get("Host")
 
 
-async def _send_news(socket: WebSocket, news: asyncio.Queue[list[str]]) -> None:
+async def _send_news(socket: WebSocket, news: asyncio.Queue[News]) -> None:
     while True:
         try:
-            topics = await asyncio.wait_for(news.get(), SAYS_HELLO_EVERY)
+            latest = await asyncio.wait_for(news.get(), SAYS_HELLO_EVERY)
         except TimeoutError:
-            topics = []
-        await socket.send_text(json.dumps({"topics": topics}))
+            latest = News([])
+        await socket.send_text(json.dumps(asdict(latest)))
 
 
 async def _until_closed(socket: WebSocket) -> None:

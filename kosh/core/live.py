@@ -4,7 +4,7 @@ import asyncio
 import contextlib
 import json
 from collections.abc import Sequence
-from dataclasses import dataclass, field
+from dataclasses import asdict, dataclass, field
 from uuid import UUID
 
 import structlog
@@ -24,11 +24,19 @@ def _channel() -> str:
     return f"kosh:live:{get_settings().place}"
 
 
-async def tell(restaurant: UUID, topics: Sequence[str]) -> None:
+async def tell(restaurant: UUID, topics: Sequence[str], command: UUID | None) -> None:
+    """`command` is the change behind this news. The app that made it knows already."""
+    news = News(list(topics), str(command) if command else None)
     try:
-        await redis().publish(_channel(), json.dumps({"restaurant": str(restaurant), "topics": list(topics)}))
+        await redis().publish(_channel(), json.dumps({"restaurant": str(restaurant), **asdict(news)}))
     except RedisProblem as error:
         log.warning("live news not sent", reason=type(error).__name__)
+
+
+@dataclass(frozen=True)
+class News:
+    topics: list[str]
+    command: str | None = None
 
 
 @dataclass(eq=False)
@@ -36,7 +44,7 @@ class Listener:
     """One open socket."""
 
     restaurant: UUID
-    news: asyncio.Queue[list[str]] = field(default_factory=lambda: asyncio.Queue(MOST_WAITING))
+    news: asyncio.Queue[News] = field(default_factory=lambda: asyncio.Queue(MOST_WAITING))
 
 
 class LiveChannel:
@@ -61,12 +69,12 @@ class LiveChannel:
     def leave(self, listener: Listener) -> None:
         self._listeners.discard(listener)
 
-    def _pass_on(self, restaurant: str | None, topics: list[str]) -> None:
+    def _pass_on(self, restaurant: str | None, news: News) -> None:
         for listener in self._listeners:
             if restaurant in (None, str(listener.restaurant)):
                 # A socket that is this far behind loads everything again anyway.
                 with contextlib.suppress(asyncio.QueueFull):
-                    listener.news.put_nowait(topics)
+                    listener.news.put_nowait(news)
 
     async def _listen(self) -> None:
         was_down = False
@@ -75,13 +83,13 @@ class LiveChannel:
                 async with redis().pubsub() as news:
                     await news.subscribe(_channel())
                     if was_down:
-                        self._pass_on(None, ["everything"])
+                        self._pass_on(None, News(["everything"]))
                         was_down = False
                     while True:
                         message = await news.get_message(ignore_subscribe_messages=True, timeout=20)
                         if message:
                             content = json.loads(message["data"])
-                            self._pass_on(content["restaurant"], content["topics"])
+                            self._pass_on(content["restaurant"], News(content["topics"], content["command"]))
             except RedisProblem as error:
                 if not was_down:
                     log.warning("live channel waits for Redis", reason=type(error).__name__)
