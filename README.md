@@ -77,7 +77,11 @@ Not tried yet: Meta does not say whether a test number may send its own template
 
 **To pay as the guest:** online, scan the QR code with a phone. On the laptop, press Windows + Shift + S, select the QR code, and open `open-payment.cmd`. It opens the payment page. Press "Pay with Razorpay (test)", type any 10-digit number, choose Netbanking and a bank, then "Success" or "Failure". Do not use a real card or your UPI app.
 
-On the laptop this works with real test keys. The webhook, which is only for online, is not tried yet. A restaurant that you register yourself takes only cash until the page for payment settings is connected in phase 4.
+This works with real test keys, on the laptop and online, with the webhook.
+
+**To order as a guest at a table:** in the Back office, open `/office/#/setup/tables` and press "Download QR codes". Online, scan a code with a phone. On the laptop, copy one code with Windows + Shift + S and open `open-payment.cmd`. For pickup, open `/guest/`. The sample restaurant takes orders during its opening hours.
+
+A restaurant that you register yourself takes only cash until the page for payment settings is connected in phase 4.
 
 **Gemini** comes in phase 6. On Google's free tier, Google may read and keep what it gets, so only sample data may go there: never customer names, mobile numbers, staff pay or PINs.
 
