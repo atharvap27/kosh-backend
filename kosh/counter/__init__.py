@@ -46,10 +46,13 @@ class Here:
         return self.at.astimezone(ZoneInfo(self.zone)).date()
 
     @property
+    def opening_day(self) -> date:
+        """Whose opening hours count now. At 1 am it is still the evening before, also after the day was closed."""
+        return cash.day_at(self.at, self.zone, self.day_ends)
+
+    @property
     def ends_at(self) -> datetime:
-        return cash.start_of(cash.day_at(self.at, self.zone, self.day_ends), self.zone, self.day_ends) + timedelta(
-            days=1
-        )
+        return cash.start_of(self.opening_day, self.zone, self.day_ends) + timedelta(days=1)
 
     def series(self, till: UUID | None) -> Series:
         return Series(self.outlet, till, self.details.prefix, financial_year(self.calendar_day))

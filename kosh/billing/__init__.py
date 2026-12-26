@@ -468,6 +468,23 @@ async def often_with(context: Context, dish: UUID, most: int) -> list[UUID]:
     return [row.dish_id for row in rows]
 
 
+async def goes_together(context: Context, outlet: UUID) -> dict[UUID, list[UUID]]:
+    """For each dish, others that guests lately had with it. For a whole menu at once, so it looks at the last 300 bills only."""
+    rows = await context.tx.all(
+        "with lately as (select id from billing.bills where outlet_id = :outlet and state in ('paid', 'on-account')"
+        " order by business_day desc, id desc limit 300),"
+        " lines as (select distinct l.bill_id, l.dish_id from billing.bill_lines l join lately on lately.id = l.bill_id)"
+        " select one.dish_id, other.dish_id as with_id from lines one join lines other"
+        " on other.bill_id = one.bill_id and other.dish_id <> one.dish_id"
+        " group by 1, 2 having count(*) >= 3 order by one.dish_id, count(*) desc, other.dish_id",
+        outlet=outlet,
+    )
+    together: dict[UUID, list[UUID]] = {}
+    for row in rows:
+        together.setdefault(row.dish_id, []).append(row.with_id)
+    return together
+
+
 async def cancelled_on(context: Context, outlet: UUID, day: date) -> tuple[int, int]:
     """Printed bills that were cancelled without a new one."""
     row = await context.tx.one(

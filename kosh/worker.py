@@ -8,8 +8,9 @@ from celery import Celery
 from kosh.core import jobs
 from kosh.core.database import Database
 from kosh.core.logs import set_up_logs
-from kosh.counter import paying
+from kosh.counter import online, paying
 from kosh.identity import codes
+from kosh.payments import refunds
 from kosh.settings import get_settings
 
 set_up_logs()
@@ -32,6 +33,16 @@ celery.conf.update(
             "task": "kosh.look_at_payments",
             "schedule": 30,
             "options": {"queue": "urgent", "expires": 25},
+        },
+        "unanswered orders": {
+            "task": "kosh.look_at_orders",
+            "schedule": 20,
+            "options": {"queue": "urgent", "expires": 15},
+        },
+        "refunds on their way": {
+            "task": "kosh.look_at_refunds",
+            "schedule": 60,
+            "options": {"queue": "normal", "expires": 50},
         },
         "old codes": {"task": "kosh.forget_old", "schedule": 6 * 3600, "options": {"queue": "normal"}},
     },
@@ -56,6 +67,16 @@ def hand_over_forgotten() -> None:
 @celery.task(name="kosh.look_at_payments")
 def look_at_payments() -> None:
     asyncio.run(paying.look_at_waiting(_database()))
+
+
+@celery.task(name="kosh.look_at_orders")
+def look_at_orders() -> None:
+    asyncio.run(online.give_up(_database()))
+
+
+@celery.task(name="kosh.look_at_refunds")
+def look_at_refunds() -> None:
+    asyncio.run(refunds.look_at_open(_database()))
 
 
 @celery.task(name="kosh.forget_old")

@@ -9,7 +9,8 @@ from kosh.core.database import Transaction
 
 # What screens can show. A change names its topics, and only screens that show them load again.
 Topic = Literal[
-    "bills", "customers", "day", "devices", "kitchen", "menu", "outlets", "session", "settings", "setup", "staff", "tables"
+    "bills", "customers", "day", "devices", "kitchen", "menu", "orders", "outlets", "session", "settings", "setup", "staff",
+    "tables", "waiter",
 ]  # fmt: skip
 
 
@@ -25,6 +26,9 @@ class Context:
     device: UUID | None = None
     # What the device is for: Counter, Kitchen or Captain.
     app: str | None = None
+    # A guest's phone: its visit at a table, or the digest of its key on the pickup website.
+    visit: UUID | None = None
+    phone: bytes | None = None
     # A manager's yes that came with this request.
     approval: UUID | None = None
     # The ID of the change that is being made.

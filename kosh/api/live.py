@@ -7,14 +7,15 @@ from dataclasses import asdict
 
 from fastapi import APIRouter, Request, WebSocket, WebSocketDisconnect
 
-from kosh.api.access import app_of, device, office
+from kosh.api.access import address_of, app_of, device, guest, office
 from kosh.api.routing import entered
 from kosh.api.shapes import LiveTicket
 from kosh.core.context import Context
 from kosh.core.database import Database
 from kosh.core.live import LiveChannel, News, Ticket, new_ticket, use_ticket
 from kosh.core.problems import Problem
-from kosh.core.redis import RedisProblem
+from kosh.core.redis import RedisProblem, limit
+from kosh.floor import visits
 from kosh.identity import devices, owners
 from kosh.settings import get_settings
 
@@ -24,13 +25,19 @@ SAYS_HELLO_EVERY = 4
 CHECKS_ACCESS_EVERY = 30
 WAITS_FOR_TICKET = 5
 NO_ACCESS = 4401
+# What a guest's screen shows. The news says only that something changed, never what.
+FOR_GUESTS = {"everything", "menu", "settings", "orders", "bills", "tables", "kitchen", "waiter"}
+ENTER = {"counter": device, "kitchen": device, "office": office, "guest": guest}
 
 
 @router.post("/live/ticket")
 async def get_live_ticket(request: Request) -> LiveTicket:
-    async with entered(request, office if app_of(request) == "office" else device) as context:
-        session = request.state.session if app_of(request) == "office" else None
-        ticket = Ticket(context.restaurant_id, context.device, session)
+    app = app_of(request)
+    if app == "guest":
+        await limit(f"guest-ticket:{address_of(request)}", 120, 60, "Too many tries. Wait a minute.")
+    async with entered(request, ENTER[app]) as context:
+        session = request.state.session if app == "office" else None
+        ticket = Ticket(context.restaurant_id, context.device, session, context.visit)
     try:
         return LiveTicket(ticket=await new_ticket(ticket), url=get_settings().live_url)
     except RedisProblem:
@@ -55,7 +62,7 @@ async def live(socket: WebSocket) -> None:
     channel: LiveChannel = socket.app.state.live
     listener = channel.join(ticket.restaurant)
     tasks = [
-        asyncio.create_task(_send_news(socket, listener.news)),
+        asyncio.create_task(_send_news(socket, listener.news, FOR_GUESTS if ticket.is_guest else None)),
         asyncio.create_task(_until_closed(socket)),
         asyncio.create_task(_until_no_access(socket.app.state.database, ticket)),
     ]
@@ -82,12 +89,14 @@ def _is_our_address(socket: WebSocket) -> bool:
     return origin in get_settings().origins or origin.split("://")[-1] == socket.headers.get("Host")
 
 
-async def _send_news(socket: WebSocket, news: asyncio.Queue[News]) -> None:
+async def _send_news(socket: WebSocket, news: asyncio.Queue[News], only: set[str] | None) -> None:
     while True:
         try:
             latest = await asyncio.wait_for(news.get(), SAYS_HELLO_EVERY)
         except TimeoutError:
             latest = News([])
+        if only is not None:
+            latest = News([topic for topic in latest.topics if topic in only], latest.command)
         await socket.send_text(json.dumps(asdict(latest)))
 
 
@@ -98,12 +107,14 @@ async def _until_closed(socket: WebSocket) -> None:
 
 
 async def _until_no_access(database: Database, ticket: Ticket) -> None:
-    """Ends when the device was removed or the owner signed out. Also keeps the device "online" in the Back office."""
+    """Ends when the device was removed, the owner signed out or the guests left. Also keeps the device "online" in the Back office."""
     while True:
         await asyncio.sleep(CHECKS_ACCESS_EVERY)
         async with database.transaction(ticket.restaurant) as tx:
             context = Context(tx, restaurant=ticket.restaurant)
             if ticket.device and not await devices.still_works(context, ticket.device):
+                return
+            if ticket.visit and not await visits.visit(context, ticket.visit):
                 return
             if ticket.session and not await owners.is_open(context, ticket.session):
                 return

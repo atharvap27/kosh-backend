@@ -379,6 +379,13 @@ async def at_table(context: Context, table: UUID, *, lock: bool = False) -> list
     return await _load(context, "table_id = :table and state = 'open' order by opened_at, id", lock=lock, table=table)
 
 
+async def finished_at(context: Context, table: UUID, since: datetime) -> list[Order]:
+    """Bills of this table that were paid since then, oldest first."""
+    return await _load(
+        context, "table_id = :table and state = 'closed' and closed_at >= :since order by closed_at, id", table=table, since=since
+    )  # fmt: skip
+
+
 # ---------- tabs of a till
 async def tabs(context: Context) -> list[UUID]:
     """Newest first."""

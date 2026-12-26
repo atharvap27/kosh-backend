@@ -2,9 +2,9 @@
 
 The server for the four Kosh apps in `../kosh-frontend`: Counter, Kitchen, Back office and Guest. Python, FastAPI, PostgreSQL and Redis.
 
-**Now working (phases 1 and 2):** signing in, setting up a restaurant, devices, PINs, roles, menu and tables. The Counter, the kitchen and the captain's phone work for a whole evening: bills, tickets, tables, payments, split bills, customers with points and dues, PDF prints and closing the day.
+**Now working (phases 1 to 3):** signing in, setting up a restaurant, devices, PINs, roles, menu and tables. The Counter, the kitchen and the captain's phone work for a whole evening: bills, tickets, tables, payments, split bills, customers with points and dues, PDF prints and closing the day. Guests order from their own phones: at the table with the QR code, or for pickup with payment in Razorpay's test window. They can call a waiter, and money for a refused order goes back by itself.
 
-**Not connected yet:** guest orders, online orders and waiter calls (phase 3), and most pages of the Back office (phases 4 and 5). Those pages say "Not connected yet". There is only sample data: Kosh is not ready for real customers.
+**Not connected yet:** most pages of the Back office (phases 4 and 5), and WhatsApp messages: Kosh writes them down but sends none, and no screen says that it did. Those pages say "Not connected yet". There is only sample data: Kosh is not ready for real customers.
 
 ## Start it
 
@@ -77,7 +77,11 @@ Not tried yet: Meta does not say whether a test number may send its own template
 
 **To pay as the guest:** online, scan the QR code with a phone. On the laptop, press Windows + Shift + S, select the QR code, and open `open-payment.cmd`. It opens the payment page. Press "Pay with Razorpay (test)", type any 10-digit number, choose Netbanking and a bank, then "Success" or "Failure". Do not use a real card or your UPI app.
 
-On the laptop this works with real test keys. The webhook, which is only for online, is not tried yet. A restaurant that you register yourself takes only cash until the page for payment settings is connected in phase 4.
+This works with real test keys, on the laptop and online, with the webhook.
+
+**To order as a guest at a table:** in the Back office, open `/office/#/setup/tables` and press "Download QR codes". Online, scan a code with a phone. On the laptop, copy one code with Windows + Shift + S and open `open-payment.cmd`. For pickup, open `/guest/`. The sample restaurant takes orders during its opening hours.
+
+A restaurant that you register yourself takes only cash until the page for payment settings is connected in phase 4.
 
 **Gemini** comes in phase 6. On Google's free tier, Google may read and keep what it gets, so only sample data may go there: never customer names, mobile numbers, staff pay or PINs.
 
@@ -116,7 +120,7 @@ While `KOSH_MESSAGES` is `console`, sign-in codes are in the log on Render. Anyo
     uv run pytest -n 4                # needs the database and Redis from the line above, and makes databases of its own
     uv run ruff check . && uv run ruff format --check . && uv run mypy kosh migrations
     pnpm --filter @kosh/shared test:live     # in kosh-frontend: the real apps against a server of their own
-    pnpm --filter @kosh/shared test:razorpay # in kosh-frontend: one payment through Razorpay's own test window, needs the test keys in .env
+    pnpm --filter @kosh/shared test:razorpay # in kosh-frontend: payments and a refund through Razorpay's own test window, needs the test keys in .env
     pnpm --filter @kosh/shared api           # in kosh-frontend: new types after the API changed, needs the running server
 
 - `/api/connection` says how the server sees you: through Vercel (`proxy`), with a wrong secret, or directly, and whether Redis answers.

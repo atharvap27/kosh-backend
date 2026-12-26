@@ -2,6 +2,7 @@
 
 from functools import lru_cache
 from typing import Literal, Self
+from uuid import UUID
 
 from pydantic import SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -46,6 +47,9 @@ class Settings(BaseSettings):
     razorpay_webhook_secret: SecretStr | None = None
     # A stand-in that never moves money. Only for tests and for trying things on the laptop.
     simulated_payments: bool = False
+
+    # The outlet that the pickup website sells for. Without a value it is the first outlet of the demo restaurant.
+    pickup_outlet: UUID = UUID("3266a22d-942e-517f-a66f-b41f68875703")
 
     # Signs in to the demo restaurant. Use your own number to get its codes on WhatsApp.
     demo_owner_mobile: str = "9822000101"

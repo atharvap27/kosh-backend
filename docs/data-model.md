@@ -141,6 +141,8 @@ A Z report is saved as closed and never worked out again. Bills that come later 
 
 **Changed while building phase 2:** `kitchen.kot_orders` is new, because one kitchen ticket belongs to two bills after a split by dish. Dishes got a product code for the tax invoice (`hsn`), and people got `buzz` for the captain's phone. `events` waits until something reads it.
 
+**Changed while building phase 3:** a payment or a payment request can now belong to an order that has no bill yet (`order_request_id`), because pickup guests pay before the counter accepts. The bill is added once, when the counter accepts. The database itself refuses a refund that is larger than what came in, however many people press at once.
+
 Each table comes with the phase that first uses it. An empty table that nothing writes to cannot be tested, and would only have to change later.
 
 **Tests that run on every change:** every table with `restaurant_id` has its wall; each module writes only to its own schema; every migration runs on an empty database and on one with data; the sums in section 7 agree with each other.

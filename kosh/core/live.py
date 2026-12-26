@@ -102,8 +102,14 @@ class Ticket:
     """Lets one browser open one socket. Browsers cannot send cookies or headers to the server's own address."""
 
     restaurant: UUID
-    device: UUID | None
-    session: UUID | None
+    device: UUID | None = None
+    session: UUID | None = None
+    # A guest's phone. At a table it is a visit, and the channel ends with it.
+    visit: UUID | None = None
+
+    @property
+    def is_guest(self) -> bool:
+        return self.device is None and self.session is None
 
 
 async def new_ticket(ticket: Ticket) -> str:
@@ -118,4 +124,4 @@ async def use_ticket(key: str) -> Ticket | None:
     if not text:
         return None
     content = {name: UUID(value) for name, value in json.loads(text).items()}
-    return Ticket(content["restaurant"], content.get("device"), content.get("session"))
+    return Ticket(**content)

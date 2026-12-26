@@ -2,7 +2,7 @@
 
 import re
 import string
-from datetime import time
+from datetime import datetime, time
 from typing import Any
 from uuid import UUID, uuid7
 
@@ -179,6 +179,33 @@ async def counter_settings(context: Context, outlet: UUID) -> Row[Any]:
     if row is None:
         raise not_found("This outlet")
     return row
+
+
+async def online_settings(context: Context, outlet: UUID) -> Row[Any]:
+    """What guests need to know about ordering and paying on their own phones."""
+    row = await context.tx.one(
+        "select ways_to_pay, online_charge, online_paused_at from restaurants.outlet_settings where outlet_id = :outlet",
+        outlet=outlet,
+    )
+    if row is None:
+        raise not_found("This outlet")
+    return row
+
+
+async def pause_online_orders(context: Context, outlet: UUID, at: datetime | None) -> None:
+    await context.tx.run(
+        "update restaurants.outlet_settings set online_paused_at = :at where outlet_id = :outlet", outlet=outlet, at=at
+    )
+
+
+async def enter_public(context: Context, outlet: UUID) -> bool:
+    """The outlet of the pickup website. Anyone may look at its menu."""
+    found = await context.tx.value("select restaurants.enter_by_outlet(:outlet)", outlet=outlet)
+    if found is None:
+        return False
+    context.restaurant = UUID(await context.tx.value("select current_setting('kosh.restaurant')"))
+    context.outlet = found
+    return True
 
 
 # ---------- setup

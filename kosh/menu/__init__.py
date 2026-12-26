@@ -2,7 +2,7 @@
 
 from collections.abc import Sequence
 from datetime import datetime
-from typing import Any
+from typing import Any, Literal
 from uuid import UUID, uuid7
 
 from sqlalchemy import Row
@@ -14,6 +14,8 @@ from kosh.menu.letters import letters_for
 # Whole percent. Half of it is CGST and half SGST.
 GST_RATES = {"5%": 5, "18%": 18, "40%": 40, "No GST": 0}
 FIRST_CODE = 101
+# Where guests order themselves. Without one it is the counter or a captain.
+type Channel = Literal["table-qr", "website"]
 
 
 def food_rate(gst_on_food: str) -> str:
@@ -129,15 +131,23 @@ async def set_out(context: Context, outlet: UUID, code: int, since: datetime | N
         raise not_found("This dish")
 
 
-async def sold_dish(context: Context, outlet: UUID, code: int, time_zone: str, *, with_gst: bool) -> Row[Any] | None:
-    rows = await sold_now(context, outlet, time_zone, with_gst=with_gst, code=code)
+async def sold_dish(
+    context: Context, outlet: UUID, code: int, time_zone: str, *, with_gst: bool, channel: Channel | None = None
+) -> Row[Any] | None:
+    rows = await sold_now(context, outlet, time_zone, with_gst=with_gst, code=code, channel=channel)
     return rows[0] if rows else None
 
 
 async def sold_now(
-    context: Context, outlet: UUID, time_zone: str, *, with_gst: bool, code: int | None = None
+    context: Context,
+    outlet: UUID,
+    time_zone: str,
+    *,
+    with_gst: bool,
+    code: int | None = None,
+    channel: Channel | None = None,
 ) -> Sequence[Row[Any]]:
-    """What the counter, the captains and the kitchen can order now, in menu order. With a code, only that dish."""
+    """What the counter and the captains, or guests on a channel, can order now, in menu order. With a code, only that dish."""
     return await context.tx.all(
         """
         with price as (
@@ -150,7 +160,8 @@ async def sold_now(
           where kind in ('cgst', 'sgst') and starts_on <= current_date and coalesce(ends_on >= current_date, true)
           group by tax_profile_id
         )
-        select d.id, d.code, d.letters, d.name, d.name_hindi, d.hsn, c.name as category, d.food, s.name as station, d.is_popular,
+        select d.id, d.code, d.letters, d.name, d.name_hindi, d.hsn, c.name as category,
+          c.name_hindi as category_hindi, d.description, d.description_hindi, d.food, s.name as station, d.is_popular,
           case when :with_gst then coalesce(rate.rate, 0) else 0 end as gst,
           (select price from price where price.dish_id = d.id and price.size_id is null) as price,
           case when coalesce(o.out_until > now(), true) then o.out_since end as out_since,
@@ -165,10 +176,12 @@ async def sold_now(
         join kitchen.stations s on s.id = d.station_id
         left join rate on rate.tax_profile_id = d.tax_profile_id
         left join menu.dish_outlets o on o.dish_id = d.id and o.outlet_id = :outlet
-        where d.archived_at is null and (cast(:code as integer) is null or d.code = :code) and coalesce(o.is_sold, true) and d.sold_on && '{dine-in,takeaway}'
-          and (d.sold_from is null or (extract(hour from now() at time zone :zone) >= d.sold_from
-            and extract(hour from now() at time zone :zone) < d.sold_to))
+        where d.archived_at is null and (cast(:code as integer) is null or d.code = :code) and coalesce(o.is_sold, true) and d.sold_on && :channels
+          and (d.sold_from is null or extract(hour from now() at time zone :zone) >= d.sold_from
+            and extract(hour from now() at time zone :zone) < d.sold_to
+            -- "Until 26" is 2 am.
+            or extract(hour from now() at time zone :zone) + 24 < d.sold_to)
         order by c.position, d.code
         """,
-        outlet=outlet, zone=time_zone, with_gst=with_gst, code=code,
+        outlet=outlet, zone=time_zone, with_gst=with_gst, code=code, channels=[channel] if channel else ["dine-in", "takeaway"],
     )  # fmt: skip

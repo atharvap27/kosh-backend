@@ -12,8 +12,9 @@ from kosh.core.database import Database
 from kosh.core.jobs import job
 from kosh.core.problems import not_found, refused
 from kosh.core.times import milliseconds, now
-from kosh.counter import Here, here
+from kosh.counter import Here, here, online
 from kosh.counter.bills import check_lower_total, issue, send_lines, totals_of
+from kosh.floor import visits
 from kosh.identity import approvals, devices
 from kosh.orders import Order
 from kosh.payments import Method, Proof, gateway
@@ -54,7 +55,8 @@ async def record(
         raise refused("This is more than what is left to pay. Look at the bill again.")
     if not order.lines:
         raise refused("This bill has no dishes yet.")
-    _check_proof(method, proof)
+    # "Hand over, already paid": the money came earlier.
+    _check_proof(method, proof, is_nothing=amount == 0)
     approval = await _on_account(context, order, amount, outlet) if method == "later" else None
     part = await _part(context, order_id, part_id, method, amount)
     if amount:
@@ -69,13 +71,13 @@ async def record(
     await _finish_if_paid(context, order, outlet, left - amount)
 
 
-def _check_proof(method: Method, proof: Proof) -> None:
+def _check_proof(method: Method, proof: Proof, *, is_nothing: bool = False) -> None:
     """Money that no machine confirmed needs something to compare with the bank."""
     if method == "upi" and not proof.reference:
         raise refused("Type the 12-digit UPI reference from the guest's phone.")
     if method == "card" and not (proof.card_last4 and proof.approval_code):
         raise refused("Type the last 4 digits of the card and the approval code from the slip.")
-    if method == "online":
+    if method == "online" and not is_nothing:
         raise refused("Online payments are recorded by themselves.")
 
 
@@ -130,9 +132,16 @@ async def _finish_if_paid(context: Context, order: Order, outlet: Here, left: in
         await customers.visited(context, order.customer_id, order.id, earned, order.points_used)
         context.changed("customers")
     orders.close(context, order, "closed", outlet.at)
+    await _leave(context, order)
+    await billing.save_parts(context, order.id, [])
+
+
+async def _leave(context: Context, order: Order) -> None:
+    """The order is closed. Once nothing else is open at its table, the guests' phones stop too."""
     await orders.save(context, order)
     await orders.hide_tab(context, order.id)
-    await billing.save_parts(context, order.id, [])
+    if order.table_id and not await orders.at_table(context, order.table_id):
+        await visits.paid(context, order.table_id)
 
 
 async def mark_unpaid(context: Context, order_id: UUID, reason: str) -> None:
@@ -147,8 +156,7 @@ async def mark_unpaid(context: Context, order_id: UUID, reason: str) -> None:
     await cash.ensure_day(context, outlet.outlet, outlet.day)
     await billing.finish(context, bill.id, "unpaid", outlet.day, reason, approval)
     orders.close(context, order, "closed", outlet.at, reason)
-    await orders.save(context, order)
-    await orders.hide_tab(context, order_id)
+    await _leave(context, order)
     context.changed("bills", "day")
 
 
@@ -228,6 +236,9 @@ async def receive(context: Context, request_id: UUID, their_payment: str) -> Non
     request = await payments.request_of(context, request_id)
     if request is None:
         raise not_found("This payment")
+    if request.order_request_id:
+        await online.money_came(context, request, their_payment)
+        return
     order = await orders.lock_any(context, request.order_id)
     if await payments.is_known(context, their_payment):
         return

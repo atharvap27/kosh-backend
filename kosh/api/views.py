@@ -95,7 +95,7 @@ def _bill(
         id=order.id, number=number, kind=order.kind, table_id=_get(tables, order.table_id), moved_from=_get(tables, order.moved_from_id),
         token=order.token, part=order.part, guests=order.guests, captain=_get(names, order.captain_id),
         customer=customer(guest) if guest else None, company=company, ready_at=milliseconds(order.ready_at),
-        lines=[_line(line) for line in order.lines],
+        lines=[bill_line(line) for line in order.lines],
         discount=shape.Discount(kind=order.discount_kind, value=value, reason=order.discount_reason or "") if order.discount_kind else None,
         points_used=order.points_used,
         rules=shape.BillRules(
@@ -115,7 +115,7 @@ def _get(names: dict[UUID, str], key: UUID | None) -> str | None:
     return names.get(key) if key else None
 
 
-def _line(line: orders.Line) -> shape.BillLine:
+def bill_line(line: orders.Line) -> shape.BillLine:
     return shape.BillLine(
         id=line.id, code=line.code, name=line.name, size=line.size, note=line.note, quantity=line.quantity, unit_price=line.unit_price,
         gst=line.gst_rate / 100, kitchen=line.kitchen, ready_at=milliseconds(line.ready_at),
