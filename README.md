@@ -2,9 +2,9 @@
 
 The server for the four Kosh apps in `../kosh-frontend`: Counter, Kitchen, Back office and Guest. Python, FastAPI, PostgreSQL and Redis.
 
-**Now working (phases 1 and 2):** signing in, setting up a restaurant, devices, PINs, roles, menu and tables. The Counter, the kitchen and the captain's phone work for a whole evening: bills, tickets, tables, payments, split bills, customers with points and dues, PDF prints and closing the day.
+**Now working (phases 1 to 3):** signing in, setting up a restaurant, devices, PINs, roles, menu and tables. The Counter, the kitchen and the captain's phone work for a whole evening: bills, tickets, tables, payments, split bills, customers with points and dues, PDF prints and closing the day. Guests order from their own phones: at the table with the QR code, or for pickup with payment in Razorpay's test window. They can call a waiter, and money for a refused order goes back by itself.
 
-**Not connected yet:** guest orders, online orders and waiter calls (phase 3), and most pages of the Back office (phases 4 and 5). Those pages say "Not connected yet". There is only sample data: Kosh is not ready for real customers.
+**Not connected yet:** most pages of the Back office (phases 4 and 5), and WhatsApp messages: Kosh writes them down but sends none, and no screen says that it did. Those pages say "Not connected yet". There is only sample data: Kosh is not ready for real customers.
 
 ## Start it
 
@@ -116,7 +116,7 @@ While `KOSH_MESSAGES` is `console`, sign-in codes are in the log on Render. Anyo
     uv run pytest -n 4                # needs the database and Redis from the line above, and makes databases of its own
     uv run ruff check . && uv run ruff format --check . && uv run mypy kosh migrations
     pnpm --filter @kosh/shared test:live     # in kosh-frontend: the real apps against a server of their own
-    pnpm --filter @kosh/shared test:razorpay # in kosh-frontend: one payment through Razorpay's own test window, needs the test keys in .env
+    pnpm --filter @kosh/shared test:razorpay # in kosh-frontend: payments and a refund through Razorpay's own test window, needs the test keys in .env
     pnpm --filter @kosh/shared api           # in kosh-frontend: new types after the API changed, needs the running server
 
 - `/api/connection` says how the server sees you: through Vercel (`proxy`), with a wrong secret, or directly, and whether Redis answers.

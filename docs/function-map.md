@@ -105,8 +105,8 @@ Any change to a printed bill (dishes, discount, customer, service charge, split,
 
 | Function | Endpoint | Who | Topic |
 |---|---|---|---|
-| `requestPayment` | `POST /payment-requests`. The server takes the amount from its own bill or order | staff, guest | payments |
-| `getPaymentStatus` | `GET /payment-requests/{id}`. Also asks Razorpay | staff, guest | payments |
+| `requestPayment` | `POST /payment-requests`. The server takes the amount from its own bill | staff | payments |
+| `getPaymentStatus` | `GET /payment-requests/{id}`. Also asks Razorpay | staff | payments |
 | `print` | `POST /prints`, then `GET /prints/{id}/file`: a PDF for the device that asked. If a captain asks for the bill, the tills see it, and whoever prints it gets the file | staff | bills |
 | no function yet | `POST /webhooks/razorpay`: signature checked, each event counted once | Razorpay | payments, bills |
 | no function yet | `POST /webhooks/whatsapp`: Meta says if a message arrived. Signature checked | Meta | messages |
@@ -134,17 +134,22 @@ Any change to a printed bill (dishes, discount, customer, service charge, split,
 
 | Function | Endpoint | Who | Topic |
 |---|---|---|---|
-| `findTable` | `POST /guest/tables/{code}`: opens a guest visit for that table | anyone, limited tries | none |
-| `getGuestMenu` | `GET /guest/menu?place=` | guest | menu |
-| `getGuestRestaurant` | `GET /guest/restaurant?place=` | guest | settings, orders |
+| `findTable` | `POST /guest/scan`: opens a guest visit for that table. The code is not part of the address, so it is in no log | anyone, limited tries | none |
+| `getGuestMenu` | `GET /guest/menu`: of the table's visit, or of the pickup restaurant | guest | menu |
+| `getGuestRestaurant` | `GET /guest/restaurant` | guest | settings, orders |
 | `getTableVisit` | `GET /guest/visit` | guest | visit |
 | `placeTableOrder` | `POST /guest/visit/orders` | guest | orders, visit |
 | `askForBill` | `POST /guest/visit/bill-request` | guest | bills, visit |
 | `callWaiter`, `cancelWaiterCall` | `POST` and `DELETE /guest/visit/waiter-call` | guest | waiter |
+| no function yet | `POST /guest/pickup/phone`: gives the phone its key before the first order | anyone, limited tries | none |
 | `checkPickupOrder` | `POST /guest/pickup/drafts`: the server's own total and a reserved number | guest | none |
 | `placePickupOrder` | `POST /guest/pickup/orders`: "paid" comes from the payment, not from the phone | guest | orders |
+| `requestPayment`, in the Guest app | `POST /guest/pickup/drafts/{id}/payment-requests` | guest | none |
+| `getPaymentStatus`, in the Guest app | `GET /guest/pickup/payment-requests/{id}`. Also asks Razorpay | guest | orders |
+| `payInCheckout` (new) | Opens Razorpay's window, then `POST /guest/pickup/payment-requests/{id}/checkout`: the server checks the signature and asks Razorpay itself | guest | orders |
 | `getPickupOrders`, `getPickupOrder` | `GET /guest/pickup/orders`, `/{id}` | guest | orders |
-| `getPhone`, `savePhone`, `getCart`, `addToCart`, `setCartQuantity`, `setCartNote`, `takeOrderBack` | Stays in the app, with prices from `getGuestMenu`. The order sends the cart, and the server prices it again | | |
+| `getPhone`, `savePhone`, `getCart`, `addToCart`, `setCartQuantity`, `setCartNote`, `takeOrderBack` | Stays in the app, with prices from `getGuestMenu`. The order sends the cart, and the server prices it again. `takeOrderBack` also tells the server that the guest saw the answer: `POST /guest/orders/{id}/seen` | guest | orders |
+| `whyNotPlaced` (new) | Stays in the app: which sentence to show | | |
 | `isAnotherDay`, `PICKUP` | Stays in the app | | |
 
 The pickup website must know its restaurant. Online and on the laptop there is one public pickup restaurant, named in the settings. Addresses for several restaurants come with real customers.

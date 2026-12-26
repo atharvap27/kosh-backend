@@ -22,7 +22,7 @@ Everything that I add to your finished screens, one picture each. The plan is in
 1. **Company address (picture 4).** I added a field for it, because GST law asks for it on a bill to a registered company ([Rule 46](https://taxinformation.cbic.gov.in/content/html/tax_repository/gst/rules/cgst_rules/active/chapter6/rule46_v1.00.html)).
 2. **The owner's PIN also works at the till (pictures 2 and 7).** So the owner can agree when no manager is there.
 3. **The date of a missing bill (picture 9).** The question also asks for it, because it decides the GST month.
-4. **Refund "within 24 hours" (picture 12).** This promise is on your screen today. As far as I know, a normal Razorpay refund takes 5 to 7 working days. I check it in phase 3 and then correct the text with you.
+4. **Refund "within 24 hours" (picture 12).** This promise is on your screen today. As far as I know, a normal Razorpay refund takes 5 to 7 working days. I checked it: that is right. With your yes the screen now says "usually within 5 to 7 working days".
 5. **A bill marked "unpaid" needs a manager's PIN (picture 17).** Otherwise someone could keep the cash and say that the guest ran away.
 6. **"Who did what" is a new tab under Staff (picture 20).** Only the owner sees it.
 

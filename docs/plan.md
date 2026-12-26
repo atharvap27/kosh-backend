@@ -192,7 +192,7 @@ A captain can add dishes to a printed bill. The new bill is then printed at the 
 - **"Mark as paid" first, Razorpay later:** the payment changes from "by hand" to "confirmed by Razorpay". It is still one payment.
 - **Money after the bill is already paid or cancelled:** saved as an extra payment, shown under "Needs you" on the dashboard, and refunded once you agree.
 - **A pickup guest pays and closes the page:** the server prepared the order before asking for money, so it places the order itself.
-- **Nobody accepts a paid pickup order,** for example because the restaurant is offline: after 5 minutes the money goes back by itself, and the guest sees the refund page that exists today, with a new reason.
+- **Nobody accepts a paid pickup order,** for example because the restaurant is offline: after 5 minutes the money goes back by itself, and the guest sees the refund page that exists today, with a new reason. If the order came while the restaurant was closed, the counter has until 10 minutes after opening.
 
 ## 5. Hosting and monthly cost
 
@@ -310,6 +310,15 @@ From your PRD, adjusted to our hosting. A phase is not finished until its target
 | Order shows in the kitchen | 2 s | 0.5 s |
 | Three dishes ordered and sent | 10 s | 0.8 s, typed by a script |
 
+**Measured in phase 3,** in the same way, with the laptop slowed down to the speed of an ordinary Android phone. The middle one of five openings counts:
+
+| Target | Allowed | Measured |
+|---|---|---|
+| Guest menu opens on 4G | 3 s | 2.3 s |
+| The same on a weak 4G connection | no target | about 3 s |
+
+This is without the time that a sleeping server needs to wake up, and with drawn pictures instead of photos. Dish photos come in phase 4 and are measured again then.
+
 **The trial with 1,500 bills: yes, a browser can keep them.** Each bill was saved in about 3 ms, all 1,500 needed 6 MB, and all were there after the browser was closed and opened again. Two things are left for phase 7. The browser did not promise to keep the data when the disk is full, and a real power cut was not tried.
 
 A last one needs people, not tests: a new cashier takes 10 orders alone after 30 minutes of explanation. Please try this with someone in phase 8.
@@ -321,8 +330,8 @@ The order stays. The size changes in two places: phase 2 grows a little, and pha
 | Phase | What | New since the first plan | Journeys at the end | Size |
 |---|---|---|---|---|
 | 1 | Foundation, sign-in, first online version | Isolation test, rights as data, list of who did what, removing devices, copy to the laptop and restore test, travel time to Singapore, Meta's test number, does it all fit into 512 MB | none yet | Large |
-| 2 (built, waiting for your yes) | Counter, kitchen, floor, payments, day close | A series per till, cancel and replace, approvals per action, "Needs checking" list, commands counted per till. Trial: can a browser keep 1,500 bills? | J2, J4 | Largest |
-| 3 | Guest | Limits on orders, message after 5 minutes | J7 | Medium |
+| 2 (approved, online) | Counter, kitchen, floor, payments, day close | A series per till, cancel and replace, approvals per action, "Needs checking" list, commands counted per till. Trial: can a browser keep 1,500 bills? | J2, J4 | Largest |
+| 3 (built, waiting for your yes) | Guest | Limits on orders, message after 5 minutes | J7 | Medium |
 | 4 | Back office for the daily work | The list of who did what as a page, late bills in the day report. One more test: a refund after a complaint | J1 by typing, J6 by hand | Large |
 | 5 | The rest of the Back office | none | J5 without AI | Large |
 | 6 | AI | 95% tests, limits, quoted text | J1 by photo, J5, J6 and J8 with AI | Medium |
