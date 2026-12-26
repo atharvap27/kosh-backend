@@ -23,6 +23,18 @@ async def test_a_change_that_is_sent_twice_happens_once(restaurant):
     assert other.status_code == 409, "the same key for something else"
 
 
+async def test_a_change_says_what_it_was_about(app, restaurant, database):
+    """The app then loads only that again, and skips the live news about its own change."""
+    from tests.test_walls import _restaurant_id
+
+    listener, key = app.state.live.join(await _restaurant_id(database, restaurant)), uuid.uuid4()
+    first, again = [await restaurant.office.ask("POST", "/pairing-code", key=key) for _ in range(2)]
+    assert first.headers["X-Kosh-Changed"] == "devices"
+    assert again.headers["X-Kosh-Changed"] == "everything"
+    assert (await asyncio.wait_for(listener.news.get(), 2)).command == str(key)
+    app.state.live.leave(listener)
+
+
 async def test_a_change_needs_a_key(restaurant):
     answer = await restaurant.office.http.post("/pairing-code")
     assert (answer.status_code, answer.json()["code"]) == (400, "no-key")
@@ -57,7 +69,7 @@ async def test_a_change_tells_only_its_own_restaurant(app, restaurant, other_res
     while not other.news.empty():
         other.news.get_nowait()
     await restaurant.add_person("Cashier", "1234")
-    assert await asyncio.wait_for(mine.news.get(), 2) == ["session", "setup", "staff"]
+    assert (await asyncio.wait_for(mine.news.get(), 2)).topics == ["session", "setup", "staff"]
     await asyncio.sleep(0.1)
     assert other.news.empty()
     channel.leave(mine)
@@ -117,6 +129,8 @@ async def test_wrong_input_never_repeats_what_was_typed(restaurant):
         {"KOSH_DATABASE_URL": "postgresql://a:laptop-only-app@x/y"},
         {"KOSH_SAMPLE_DATA_ONLY": "false"},
         {"KOSH_ALLOWED_ORIGINS": ""},
+        {"KOSH_SIMULATED_PAYMENTS": "true"},
+        {"KOSH_RAZORPAY_KEY_ID": "rzp_live_1", "KOSH_RAZORPAY_KEY_SECRET": "s"},
     ],
 )
 def test_unsafe_settings_do_not_start_online(monkeypatch, change):
@@ -129,6 +143,7 @@ def test_unsafe_settings_do_not_start_online(monkeypatch, change):
         "KOSH_ALLOWED_ORIGINS": "https://kosh.example", "KOSH_SAMPLE_DATA_ONLY": "true",
     }  # fmt: skip
     monkeypatch.delenv("KOSH_MIGRATE_DATABASE_URL")
+    monkeypatch.delenv("KOSH_SIMULATED_PAYMENTS")
     for name, value in good.items():
         monkeypatch.setenv(name, value)
     Settings()

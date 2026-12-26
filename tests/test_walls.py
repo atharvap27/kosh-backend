@@ -6,7 +6,10 @@ import pytest
 from fastapi.routing import APIRoute, iter_route_contexts
 from sqlalchemy.exc import DBAPIError, ProgrammingError
 
-OURS = ("core", "restaurants", "identity", "kitchen", "menu", "floor", "messaging")
+from tests.conftest import Place
+
+OURS = ("core", "restaurants", "identity", "kitchen", "menu", "floor", "messaging",
+        "customers", "orders", "billing", "payments", "cash", "printing")  # fmt: skip
 # Tables without a restaurant, and why.
 WITHOUT_RESTAURANT = {
     "restaurants.plans": "the same for everyone",
@@ -104,32 +107,111 @@ async def test_the_api_does_not_find_things_of_others(restaurant, other_restaura
     # Nothing happened over there.
     assert (await their_till.sign_in(cashier, "1234"))["session"]["staff"]["name"] == "Other Cashier"
     assert len((await other_restaurant.office.get("/setup"))["dishes"]) == 1
-    # A new address with an ID in it must be tried here too.
+    # A new address with an ID in it must be tried here, or in the next test.
     with_id = {route.path for route in _routes(app) if "{" in route.path}
-    assert with_id == set(tried)
+    assert with_id == set(tried) | set(BILL_PATHS) | set(WITHOUT_OWN_ID)
+
+
+CHOICE = {"code": 1}
+WHY = {"reason": "x"}
+MONEY = {"mode": "cash", "amount": 100}
+# What each address needs, for the methods that send something.
+BILL_PATHS = {
+    "/api/bills/{bill}": {}, "/api/till/tabs/{bill}": {}, "/api/bills/{bill}/suggestion": {}, "/api/bills/{bill}/hint": {},
+    "/api/bills/{bill}/lines": CHOICE, "/api/bills/{bill}/lines/{line}": CHOICE, "/api/bills/{bill}/lines/{line}/quantity": {"quantity": 0},
+    "/api/bills/{bill}/lines/{line}/cancel": WHY | {"quantity": 1, "wasted": False}, "/api/bills/{bill}/customer": {"customer": None},
+    "/api/bills/{bill}/discount": {"discount": None}, "/api/bills/{bill}/service-charge": {"percent": 0}, "/api/bills/{bill}/place": {"table": None},
+    "/api/bills/{bill}/hold": WHY, "/api/bills/{bill}/resume": {}, "/api/bills/{bill}/cancel": WHY, "/api/bills/{bill}/kots": {},
+    "/api/bills/{bill}/split": {"groups": []}, "/api/bills/{bill}/merge": {"bill": str(uuid.uuid4())}, "/api/bills/{bill}/bill-request": {},
+    "/api/bills/{bill}/parts": {"parts": []}, "/api/bills/{bill}/payments": MONEY, "/api/bills/{bill}/unpaid": WHY,
+    "/api/bills/{bill}/ebill": {"mobile": "9822000199"}, "/api/till/customers/{customer}/dues": {},
+    "/api/till/customers/{customer}/dues/payments": MONEY, "/api/payment-requests/{request_id}": {}, "/api/prints/{job}/file": {},
+}  # fmt: skip
+WITHOUT_OWN_ID = {
+    "/api/tables/{table}/seat": "a name such as T1, looked up in the own outlet",
+    "/api/tables/{table}/move": "the same",
+    "/api/kots/{number}": "a number, looked up in the own outlet",
+    "/api/kitchen/tickets/{number}/reopen": "the same",
+    "/api/kitchen/tickets/{number}/seen": "the same",
+    "/api/dishes/{code}/stock": "a code, looked up in the own menu",
+    "/api/pay/{key}": "a long secret, for the guest",
+    "/api/pay/{key}/{result}": "the same",
+}
+
+
+async def test_bills_of_others_are_not_found(place, other_restaurant, app, admin):
+    theirs = await Place(other_restaurant, admin).open()
+    bill = await theirs.start("Dal")
+    person = await theirs.till.do("POST", "/till/customers", {"mobile": "9822000199", "name": "Rohan"})
+    asked = await theirs.till.do("POST", "/payment-requests", {"bill": bill["id"], "mode": "upi", "amount": 100})
+    ids = {"bill": bill["id"], "line": bill["lines"][0]["id"], "customer": person["id"], "request_id": asked["id"]}
+    ids["job"] = (await theirs.paper(bill))["id"]
+    before = await theirs.till.get(f"/bills/{bill['id']}")
+    for route in _routes(app):
+        if route.path not in BILL_PATHS:
+            continue
+        for method in route.methods:
+            path = route.path.removeprefix("/api").format(**ids)
+            body = None if method in ("GET", "DELETE") else BILL_PATHS[route.path]
+            answer = await place.till.ask(method, path, body)
+            nothing = answer.is_success and answer.json() in (None, [])
+            assert answer.status_code == 404 or nothing, (method, route.path, answer.status_code, answer.text)
+    mine = await place.start("Dal")
+    for path, body in (
+        (f"/bills/{mine['id']}/merge", {"bill": bill["id"]}),
+        ("/payment-requests", {"bill": bill["id"], "mode": "upi", "amount": 100}),
+        ("/prints", {"kind": "bill", "bill": bill["id"]}),
+    ):
+        assert (await place.till.ask("POST", path, body)).status_code == 404, path
+    customer = {"customer": person["id"]}
+    assert (await place.till.ask("PUT", f"/bills/{mine['id']}/customer", customer)).status_code == 404
+    assert await place.till.do("POST", "/till/customers/find", {"mobile": "9822000199"}) is None
+    assert await theirs.till.get(f"/bills/{bill['id']}") == before
 
 
 async def test_only_the_right_app_gets_in(restaurant, app, browser):
     """Every address refuses a stranger, except those that are for strangers."""
     for_strangers = {
         "/api/health", "/api/connection", "/api/device", "/api/device/pair", "/api/office/session", "/api/office/codes", "/api/office/codes/current",
-        "/api/office/codes/current/again", "/api/office/registrations",
+        "/api/office/codes/current/again", "/api/office/registrations", "/api/webhooks/razorpay", "/api/pay/{key}", "/api/pay/{key}/{result}",
     }  # fmt: skip
-    ids = {"person": str(uuid.uuid4()), "device": str(uuid.uuid4()), "dish": str(uuid.uuid4()), "step": "menu"}
+    ids = {
+        "person": str(uuid.uuid4()),
+        "device": str(uuid.uuid4()),
+        "dish": str(uuid.uuid4()),
+        "step": "menu",
+        "table": "T1",
+        "number": 1,
+        "code": 1,
+    }
+    ids |= {name: str(uuid.uuid4()) for name in ("bill", "line", "customer", "request_id", "job")}
     bodies = {
         "/api/till/session": {"person": ids["person"], "pin": "1234"}, "/api/kitchen/session": {"person": ids["person"], "pin": "1234"},
         "/api/people/{person}/unlock": {"manager": ids["person"], "pin": "1234"}, "/api/kitchen/session/workplace": {"workplace": "display"},
         "/api/setup/areas": [], "/api/setup/dishes": {"id": ids["dish"], "name": "x", "category": "x", "price": 1, "food": "veg"},
         "/api/people/{person}": {"name": "x", "role": "Cashier", "mobile": "", "pin": "1234"}, "/api/office/outlets/chosen": {"id": ids["dish"]},
         "/api/pairing-code/app": {"app": "Counter"}, "/api/office/roles": {"names": [], "permissions": []}, "/api/tables/qr-codes": {},
-        "/api/setup/details": (await restaurant.office.get("/setup"))["details"] | {"name": "x"},
+        "/api/setup/details": (await restaurant.office.get("/setup"))["details"] | {"name": "x"}, "/api/prints": {"kind": "z-report", "number": 1},
+        "/api/tables/{table}/seat": {"id": ids["bill"], "guests": 1}, "/api/tables/{table}/move": {"table": "T2"},
+        "/api/dishes/{code}/stock": {"inStock": True}, "/api/bills": {"id": ids["bill"], "kind": "takeaway", "first": None},
+        "/api/till/customers/find": {"mobile": "9822000199"}, "/api/till/customers": {"mobile": "9822000199", "name": "x"},
+        "/api/approvals": {"person": ids["person"], "pin": "1234", "action": "discount"}, "/api/captain/buzz": {"buzz": True},
+        "/api/day/cash-count": {"value": 100, "pieces": 1}, "/api/day/cash-reason": WHY, "/api/day/cash-out": {"amount": 1, "whatFor": "x"},
+        "/api/payment-requests": {"bill": ids["bill"], "mode": "upi", "amount": 1}, "/api/kitchen/tickets/{number}/reopen": {},
+        "/api/kitchen/tickets/{number}/seen": {"lines": []},
+        **{f"/api/kitchen/lines/{what}": {"lines": []} for what in ("ready", "not-ready", "served", "not-served")}, **BILL_PATHS,
     }  # fmt: skip
+    questions = {
+        "/api/till/approvers": "?action=discount",
+        "/api/day/cash-hint": "?difference=-100",
+        "/api/bills": "?state=open",
+    }
     for route in _routes(app):
         if route.path in for_strangers:
             continue
         for method in route.methods:
             for name in ("counter", "office"):
-                path = route.path.removeprefix("/api").format(**ids)
+                path = route.path.removeprefix("/api").format(**ids) + questions.get(route.path, "")
                 answer = await browser(name).ask(method, path, bodies.get(route.path))
                 assert answer.status_code == 401, (method, route.path, answer.status_code, answer.text)
 

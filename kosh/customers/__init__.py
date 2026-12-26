@@ -1,0 +1,131 @@
+"""Guests whom the restaurant knows by their mobile number: visits, points, and bills that they pay later."""
+
+from collections.abc import Sequence
+from datetime import date, datetime
+from typing import Any, NamedTuple
+from uuid import UUID, uuid7
+
+from sqlalchemy import Row
+
+from kosh.core.context import Context
+from kosh.core.problems import not_found, refused
+
+SHOWN = (
+    "select c.id, c.mobile, c.name, c.likes, c.visits, c.last_visit_at,"
+    " (select coalesce(sum(p.points), 0) from customers.points_entries p where p.customer_id = c.id) as points"
+    " from customers.customers c where c.archived_at is null"
+)
+
+
+class Loyalty(NamedTuple):
+    is_on: bool
+    paise_for_point: int
+    points_for_rupee: int
+    least_points: int
+
+
+class Due(NamedTuple):
+    order: UUID
+    at: datetime
+    amount: int
+
+
+async def find(context: Context, mobile: str) -> Row[Any] | None:
+    return await context.tx.one(f"{SHOWN} and c.mobile = :mobile", mobile=mobile)
+
+
+async def by_ids(context: Context, ids: Sequence[UUID]) -> dict[UUID, Row[Any]]:
+    """Also those who were removed since, because old bills still point to them."""
+    rows = await context.tx.all(f"{SHOWN.replace('c.archived_at is null', 'c.id = any(:ids)')}", ids=list(ids))
+    return {row.id: row for row in rows}
+
+
+async def get(context: Context, customer: UUID, *, lock: bool = False) -> Row[Any]:
+    if lock:
+        # Points and dues are added up while nobody else can add to them.
+        await context.tx.run("select 1 from customers.customers where id = :id for update", id=customer)
+    row = (await by_ids(context, [customer])).get(customer)
+    if row is None:
+        raise not_found("This customer")
+    return row
+
+
+async def add(context: Context, mobile: str, name: str) -> Row[Any]:
+    """Someone who is already known stays as they are."""
+    await context.tx.run(
+        "insert into customers.customers (id, restaurant_id, mobile, name) values (:id, :restaurant, :mobile, :name)"
+        " on conflict (restaurant_id, mobile) where archived_at is null do nothing",
+        id=uuid7(), restaurant=context.restaurant_id, mobile=mobile, name=name or "Guest",
+    )  # fmt: skip
+    row = await find(context, mobile)
+    if row is None:
+        raise RuntimeError("The customer was just added")
+    return row
+
+
+async def visited(context: Context, customer: UUID, order: UUID, points_earned: int, points_used: int) -> None:
+    await context.tx.run(
+        "update customers.customers set visits = visits + 1, last_visit_at = now() where id = :id", id=customer
+    )
+    await context.tx.run_each(
+        "insert into customers.points_entries (id, restaurant_id, customer_id, points, kind, order_id)"
+        " values (:id, :restaurant, :customer, :points, :kind, :order)",
+        [
+            {"id": uuid7(), "restaurant": context.restaurant_id, "customer": customer, "points": points, "kind": kind, "order": order}
+            for kind, points in (("earned", points_earned), ("used", -points_used))
+            if points
+        ],
+    )  # fmt: skip
+
+
+async def loyalty(context: Context) -> Loyalty:
+    row = await context.tx.one(
+        "select is_on, paise_for_point, points_for_rupee, least_points from customers.loyalty_programs"
+    )
+    return (
+        Loyalty(row.is_on, row.paise_for_point, row.points_for_rupee, row.least_points)
+        if row
+        else Loyalty(False, 10_000, 4, 0)
+    )
+
+
+# ---------- paying later
+async def dues(context: Context, customer: UUID) -> list[Due]:
+    """Bills that this customer has not paid yet, oldest first."""
+    rows = await context.tx.all(
+        "select order_id, min(at) as at, sum(amount)::bigint as amount from customers.due_entries where customer_id = :id"
+        " group by order_id having sum(amount) > 0 order by min(at), order_id",
+        id=customer,
+    )
+    return [Due(row.order_id, row.at, row.amount) for row in rows]
+
+
+async def owe(context: Context, customer: UUID, order: UUID, payment: UUID, amount: int, day: date) -> None:
+    await _add_entries(context, customer, payment, day, [(order, amount)])
+
+
+async def pay_dues(context: Context, customer: UUID, payment: UUID, amount: int, day: date) -> None:
+    """The oldest bill is paid first."""
+    left, entries = amount, []
+    for due in await dues(context, customer):
+        part = min(due.amount, left)
+        if part:
+            entries.append((due.order, -part))
+            left -= part
+    if left:
+        raise refused("This is more than the customer owes.")
+    await _add_entries(context, customer, payment, day, entries)
+
+
+async def _add_entries(
+    context: Context, customer: UUID, payment: UUID, day: date, entries: Sequence[tuple[UUID, int]]
+) -> None:
+    await context.tx.run_each(
+        "insert into customers.due_entries (id, restaurant_id, outlet_id, customer_id, order_id, payment_id, amount, business_day)"
+        " values (:id, :restaurant, :outlet, :customer, :order, :payment, :amount, :day)",
+        [
+            {"id": uuid7(), "restaurant": context.restaurant_id, "outlet": context.outlet, "customer": customer, "order": order,
+             "payment": payment, "amount": amount, "day": day}
+            for order, amount in entries
+        ],
+    )  # fmt: skip

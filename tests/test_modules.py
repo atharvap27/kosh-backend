@@ -5,7 +5,8 @@ import re
 from pathlib import Path
 
 KOSH = Path(__file__).parent.parent / "kosh"
-MODULES = {"core", "restaurants", "identity", "kitchen", "menu", "floor", "messaging"}
+MODULES = {"core", "restaurants", "identity", "kitchen", "menu", "floor", "messaging"} | {
+    "customers", "orders", "billing", "payments", "cash", "printing", "counter"}  # fmt: skip
 CHANGES = re.compile(r"\b(?:insert into|update|delete from)\s+([a-z_]+)\.[a-z_]+", re.IGNORECASE)
 
 

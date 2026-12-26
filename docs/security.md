@@ -77,7 +77,7 @@ It covers: cancelled dishes, discounts above the limit, printed bills that were 
 | Text on a screen that runs as code | All text is shown as plain text, and a strict content policy |
 | A dangerous file | Size and type checks. Files are read, never run |
 | A key in Git or in a log | A check before each push. Logs hide keys, codes, PINs and mobile numbers |
-| Too many requests | 600 a minute per person, 300 per unknown address. A till that catches up after an outage has its own, higher limit |
+| Too many requests | Now 1,200 a minute per internet address, because all devices of a restaurant share one. Limits per person, and a higher one for a till that catches up after an outage, come in phase 7 |
 
 These limits are settings. We check them again after the first load test.
 

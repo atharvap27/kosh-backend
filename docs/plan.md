@@ -242,7 +242,7 @@ You said yes to all five fields. How they look: [new-screens.md](new-screens.md)
 
 ### 6.3 Outside services
 
-10. **Razorpay test IDs may not show.** Razorpay ended typing in a UPI ID on 28 February 2026, with exceptions. Its test page still describes `success@razorpay`, but I could not confirm that Checkout still offers it. If not, we use Razorpay's test cards in the same window. I will find out first thing in phase 2.
+10. **Razorpay test IDs may not show.** Razorpay ended typing in a UPI ID on 28 February 2026, with exceptions. Its test page still describes `success@razorpay`, but I could not confirm that Checkout still offers it. If not, we use Razorpay's test cards in the same window. Found out on 26 December 2026: the window has no field for a UPI ID, only a QR code. Netbanking is the easy way to test. It leads to a demo bank with the buttons "Success" and "Failure", and both work with Kosh.
 11. **In test mode, cancelling a Razorpay payment counts as success.** So a cancelled payment can only be tested with our stand-in.
 12. **Razorpay orders cannot be cancelled**, as far as I found. That is why late payments need the rule in 4.9.
 13. **WhatsApp goes through Meta's official service**, as you decided. OpenWA is out.
@@ -299,6 +299,19 @@ From your PRD, adjusted to our hosting. A phase is not finished until its target
 | Back after a broken database | 4 hours | The same test | Yes, once there are backups |
 | 1,000 outlets | 5 bills a minute each | Phase 8 tests 20 outlets | **Not proven.** The design allows it. This hosting plan does not |
 
+**Measured in phase 2,** on the laptop, with the real apps against a real server:
+
+| Target | Allowed | Measured |
+|---|---|---|
+| Counter opens | 5 s | 0.3 s |
+| Add a dish | 0.1 s | 0.05 s |
+| Search a dish | 0.15 s | under 0.01 s |
+| Bill saved as PDF | 2 s | 0.5 s |
+| Order shows in the kitchen | 2 s | 0.5 s |
+| Three dishes ordered and sent | 10 s | 0.8 s, typed by a script |
+
+**The trial with 1,500 bills: yes, a browser can keep them.** Each bill was saved in about 3 ms, all 1,500 needed 6 MB, and all were there after the browser was closed and opened again. Two things are left for phase 7. The browser did not promise to keep the data when the disk is full, and a real power cut was not tried.
+
 A last one needs people, not tests: a new cashier takes 10 orders alone after 30 minutes of explanation. Please try this with someone in phase 8.
 
 ## 8. The phases
@@ -308,7 +321,7 @@ The order stays. The size changes in two places: phase 2 grows a little, and pha
 | Phase | What | New since the first plan | Journeys at the end | Size |
 |---|---|---|---|---|
 | 1 | Foundation, sign-in, first online version | Isolation test, rights as data, list of who did what, removing devices, copy to the laptop and restore test, travel time to Singapore, Meta's test number, does it all fit into 512 MB | none yet | Large |
-| 2 | Counter, kitchen, floor, payments, day close | A series per till, cancel and replace, approvals per action, "Needs checking" list, commands counted per till. Trial: can a browser keep 1,500 bills? | J2, J4 | Largest |
+| 2 (built, waiting for your yes) | Counter, kitchen, floor, payments, day close | A series per till, cancel and replace, approvals per action, "Needs checking" list, commands counted per till. Trial: can a browser keep 1,500 bills? | J2, J4 | Largest |
 | 3 | Guest | Limits on orders, message after 5 minutes | J7 | Medium |
 | 4 | Back office for the daily work | The list of who did what as a page, late bills in the day report. One more test: a refund after a complaint | J1 by typing, J6 by hand | Large |
 | 5 | The rest of the Back office | none | J5 without AI | Large |

@@ -53,11 +53,14 @@ def changes(enter: Enter) -> Callable[[Endpoint], Endpoint]:
         command = _command_id(request)
         asked = keyed_digest("command", request.method, request.url.path, (await request.body()).hex())
         async with entered(request, enter) as context:
-            before = await commands.answered_before(context, command, asked)
+            context.command = command
+            before = await commands.answered_before(context, command, asked, _count(request))
             if before is not None:
+                request.state.changed = ["everything"]
                 return Response(status_code=204) if before.content is None else JSONResponse(before.content)
             result = await work(context)
             await commands.save_answer(context, command, jsonable_encoder(result))
+        request.state.changed = context.topics
         return result
 
     return _endpoint(answer)
@@ -68,6 +71,12 @@ def _command_id(request: Request) -> UUID:
         return UUID(request.headers["Idempotency-Key"])
     except KeyError, ValueError:
         raise Problem(400, "no-key", "This change came without its Idempotency-Key.") from None
+
+
+def _count(request: Request) -> int | None:
+    """Each device counts its changes, so that a missing one can be noticed later."""
+    text = request.headers.get("X-Kosh-Count", "")
+    return int(text) if text.isdecimal() and len(text) < 16 and int(text) > 0 else None
 
 
 def _endpoint(answer: Callable[..., Awaitable[Any]]) -> Callable[[Endpoint], Endpoint]:

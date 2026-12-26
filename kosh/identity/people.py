@@ -130,6 +130,20 @@ async def people_at(context: Context, outlet: UUID, right: str | None = None) ->
     )  # fmt: skip
 
 
+async def names(context: Context, people: Sequence[UUID]) -> dict[UUID, str]:
+    """Also of those who left."""
+    rows = await context.tx.all("select id, name from identity.people where id = any(:ids)", ids=list(people))
+    return {row.id: row.name for row in rows}
+
+
+async def wants_buzz(context: Context, person: UUID) -> bool:
+    return bool(await context.tx.value("select buzz from identity.people where id = :id", id=person))
+
+
+async def set_buzz(context: Context, person: UUID, buzz: bool) -> None:
+    await context.tx.run("update identity.people set buzz = :buzz where id = :id", id=person, buzz=buzz)
+
+
 async def save_person(
     context: Context, person: UUID, outlet: UUID, name: str, title: str, mobile: str, pin: str | None
 ) -> None:
@@ -178,8 +192,7 @@ async def save_person(
 async def remove_person(context: Context, person: UUID) -> None:
     """The name stays for old bills. They are signed out everywhere at once."""
     gone = await context.tx.run(
-        "update identity.people set archived_at = now(), pin_hash = null, version = version + 1"
-        " where id = :id and archived_at is null",
+        "update identity.people set archived_at = now(), pin_hash = null, version = version + 1 where id = :id and archived_at is null",
         id=person,
     )
     if not gone:

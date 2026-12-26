@@ -13,12 +13,12 @@ class Answer(NamedTuple):
     content: Any
 
 
-async def answered_before(context: Context, command: UUID, request: bytes) -> Answer | None:
-    """The saved answer, or None if this is new. Waits if the same command is running right now."""
+async def answered_before(context: Context, command: UUID, request: bytes, number: int | None) -> Answer | None:
+    """The saved answer, or None if this is new. Waits if the same command is running right now. `number` is the device's own count."""
     is_new = await context.tx.run(
-        "insert into core.commands (restaurant_id, id, request) values (:restaurant, :id, :request)"
+        "insert into core.commands (restaurant_id, id, request, device_id, number) values (:restaurant, :id, :request, :device, :number)"
         " on conflict do nothing",
-        restaurant=context.restaurant_id, id=command, request=request,
+        restaurant=context.restaurant_id, id=command, request=request, device=context.device, number=number,
     )  # fmt: skip
     if is_new:
         return None

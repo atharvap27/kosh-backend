@@ -6,7 +6,7 @@ from contextlib import asynccontextmanager
 from fastapi import APIRouter, FastAPI, Request, Response
 from fastapi.routing import APIRoute
 
-from kosh.api import devices, live, office
+from kosh.api import bills, day, devices, kitchen, live, office, payments
 from kosh.api.access import address_of, way_of
 from kosh.core.database import Database
 from kosh.core.live import LiveChannel
@@ -15,7 +15,8 @@ from kosh.core.problems import Problem, answer_to, install_problem_answers
 from kosh.core.redis import close_redis, limit, redis_answers
 from kosh.settings import get_settings
 
-MOST_IN_A_MINUTE = 600
+# A whole restaurant shares one address, and each device asks again after every change.
+MOST_IN_A_MINUTE = 1200
 
 
 @asynccontextmanager
@@ -45,7 +46,7 @@ def create_app() -> FastAPI:
     install_problem_answers(app)
 
     api = APIRouter(prefix="/api")
-    for part in (devices, office, live):
+    for part in (devices, bills, kitchen, payments, day, office, live):
         api.include_router(part.router)
 
     @api.get("/health")
@@ -71,6 +72,10 @@ def create_app() -> FastAPI:
         except Problem as problem:
             return answer_to(problem)
         response = await call_next(request)
+        # Which topics this change was about, so that the app loads only those again.
+        changed = getattr(request.state, "changed", None)
+        if changed is not None:
+            response.headers["X-Kosh-Changed"] = ",".join(changed)
         response.headers["Cache-Control"] = "no-store"
         response.headers["X-Content-Type-Options"] = "nosniff"
         return response

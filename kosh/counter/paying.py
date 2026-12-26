@@ -1,0 +1,273 @@
+"""Taking money for a bill, and what happens once it is fully paid."""
+
+from uuid import UUID
+
+import structlog
+
+from kosh import billing, cash, customers, orders, payments
+from kosh.billing import Part
+from kosh.core import checks
+from kosh.core.context import Context
+from kosh.core.database import Database
+from kosh.core.jobs import job
+from kosh.core.problems import not_found, refused
+from kosh.core.times import milliseconds, now
+from kosh.counter import Here, here
+from kosh.counter.bills import check_lower_total, issue, send_lines, totals_of
+from kosh.identity import approvals, devices
+from kosh.orders import Order
+from kosh.payments import Method, Proof, gateway
+
+log = structlog.get_logger("kosh")
+
+
+async def left_to_pay(context: Context, order: Order) -> int:
+    """What a printed bill still needs, or this order as it is now."""
+    bill = await billing.current_bill(context, order.id)
+    total: int = bill.total if bill else totals_of(order).total
+    return max(0, total - sum(row.counted for row in (await payments.of_orders(context, [order.id]))[order.id]))
+
+
+async def record(
+    context: Context,
+    order_id: UUID,
+    method: Method,
+    amount: int,
+    part_id: UUID | None,
+    proof: Proof,
+    request_id: UUID | None = None,
+) -> None:
+    """Money that a person says came in. The bill completes by itself once it is fully paid."""
+    order = await orders.lock(context, order_id, also_closed=True)
+    outlet = await here(context)
+    request = await payments.request_of(context, request_id) if request_id else None
+    if request and (request.order_id, request.mode, request.amount) != (order_id, method, amount):
+        raise refused("This payment was asked for something else. Look at the bill again.")
+    if request and (request.state == "received" or await payments.is_answered(context, request.id, order_id)):
+        # The server heard it from Razorpay, or someone marked it. This is the same money, not more of it.
+        context.changed("bills")
+        return
+    if order.state != "open":
+        raise refused("This bill is already paid.")
+    left = await left_to_pay(context, order)
+    if amount > left:
+        raise refused("This is more than what is left to pay. Look at the bill again.")
+    if not order.lines:
+        raise refused("This bill has no dishes yet.")
+    _check_proof(method, proof)
+    approval = await _on_account(context, order, amount, outlet) if method == "later" else None
+    part = await _part(context, order_id, part_id, method, amount)
+    if amount:
+        payment = await payments.add(
+            context, method=method, amount=amount, day=outlet.day, order=order_id, customer=order.customer_id,
+            from_name=part.from_name if part else None, proof=proof, approval=approval,
+            drawer=await _drawer(context) if method == "cash" else None, request=request_id,
+        )  # fmt: skip
+        if method == "later" and order.customer_id:
+            await customers.owe(context, order.customer_id, order_id, payment, amount, outlet.day)
+            context.changed("customers")
+    await _finish_if_paid(context, order, outlet, left - amount)
+
+
+def _check_proof(method: Method, proof: Proof) -> None:
+    """Money that no machine confirmed needs something to compare with the bank."""
+    if method == "upi" and not proof.reference:
+        raise refused("Type the 12-digit UPI reference from the guest's phone.")
+    if method == "card" and not (proof.card_last4 and proof.approval_code):
+        raise refused("Type the last 4 digits of the card and the approval code from the slip.")
+    if method == "online":
+        raise refused("Online payments are recorded by themselves.")
+
+
+async def _drawer(context: Context) -> UUID:
+    till = context.till or await devices.busiest_till(context)
+    if till is None:
+        raise refused("There is no till to keep this cash. Connect one in the Back office first.")
+    return till
+
+
+async def _on_account(context: Context, order: Order, amount: int, outlet: Here) -> UUID | None:
+    if "later" not in outlet.details.ways_to_pay:
+        raise refused("Nobody can pay later here. The owner can switch it on.")
+    if order.customer_id is None:
+        raise refused("Add the customer to the bill first.")
+    await customers.get(context, order.customer_id, lock=True)
+    owed = sum(due.amount for due in await customers.dues(context, order.customer_id)) + amount
+    if owed <= outlet.details.later_limit:
+        return None
+    approval = await approvals.need(context, "over-limit", order.id, amount)
+    await approvals.note(context, "account.over-limit", order.id, approval, amount=amount, owes=owed)
+    return approval
+
+
+async def _part(context: Context, order_id: UUID, part_id: UUID | None, method: str, amount: int) -> Part | None:
+    """The planned part that this money is for. It is done now."""
+    planned = (await billing.parts_of(context, [order_id]))[order_id]
+    if part_id:
+        part = next((each for each in planned if each.id == part_id), None)
+    else:
+        part = next((each for each in planned if (each.mode, each.amount) == (method, amount)), None)
+    if part:
+        await billing.drop_part(context, part.id)
+    return part
+
+
+async def _finish_if_paid(context: Context, order: Order, outlet: Here, left: int) -> None:
+    context.changed("bills", "day")
+    await cash.ensure_day(context, outlet.outlet, outlet.day)
+    if left > 0:
+        return
+    await send_lines(context, order, outlet)
+    bill = await billing.current_bill(context, order.id)
+    bill_id = bill.id if bill else await issue(context, order, outlet)
+    paid = (await payments.of_orders(context, [order.id]))[order.id]
+    await billing.finish(
+        context, bill_id, "on-account" if any(row.method == "later" for row in paid) else "paid", outlet.day
+    )
+    if order.customer_id:
+        loyalty = await customers.loyalty(context)
+        earned = totals_of(order).total // loyalty.paise_for_point if loyalty.is_on else 0
+        await customers.visited(context, order.customer_id, order.id, earned, order.points_used)
+        context.changed("customers")
+    orders.close(context, order, "closed", outlet.at)
+    await orders.save(context, order)
+    await orders.hide_tab(context, order.id)
+    await billing.save_parts(context, order.id, [])
+
+
+async def mark_unpaid(context: Context, order_id: UUID, reason: str) -> None:
+    """The guest left without paying. The sale and its GST count all the same."""
+    order = await orders.lock(context, order_id)
+    bill = await billing.current_bill(context, order_id)
+    if bill is None:
+        raise refused("Only a printed bill can be marked as not paid. Cancel this one instead.")
+    outlet, left = await here(context), await left_to_pay(context, order)
+    approval = await approvals.need(context, "unpaid", order_id, left)
+    await approvals.note(context, "bill.unpaid", order_id, approval, amount=left, reason=reason)
+    await cash.ensure_day(context, outlet.outlet, outlet.day)
+    await billing.finish(context, bill.id, "unpaid", outlet.day, reason, approval)
+    orders.close(context, order, "closed", outlet.at, reason)
+    await orders.save(context, order)
+    await orders.hide_tab(context, order_id)
+    context.changed("bills", "day")
+
+
+async def save_parts(context: Context, order_id: UUID, parts: list[Part]) -> None:
+    order = await orders.lock(context, order_id)
+    if parts and sum(part.amount for part in parts) != await left_to_pay(context, order):
+        raise refused("The parts do not add up to what is left to pay. Split the bill again.")
+    await billing.save_parts(context, order_id, parts)
+    context.changed("bills")
+
+
+async def pay_dues(context: Context, customer: UUID, method: Method, amount: int, proof: Proof) -> None:
+    """Money for old bills. It is not a new sale."""
+    _check_proof(method, proof)
+    await customers.get(context, customer, lock=True)
+    outlet = await here(context)
+    await cash.ensure_day(context, outlet.outlet, outlet.day)
+    payment = await payments.add(
+        context, method=method, amount=amount, day=outlet.day, customer=customer, proof=proof,
+        drawer=await _drawer(context) if method == "cash" else None,
+    )  # fmt: skip
+    await customers.pay_dues(context, customer, payment, amount, outlet.day)
+    context.changed("customers", "day")
+
+
+# ---------- payments through Razorpay
+async def ask(context: Context, order_id: UUID, mode: str, amount: int) -> tuple[UUID, str, int]:
+    """The answer is the request, the link for the QR code, and when it ends. "/api/pay/…" is our own payment page."""
+    order, outlet = await orders.lock(context, order_id), await here(context)
+    if not 0 < amount <= await left_to_pay(context, order):
+        raise refused("The bill changed. Look at the amount again.")
+    if mode not in outlet.details.ways_to_pay:
+        raise refused("This restaurant does not take this kind of payment.")
+    if await billing.current_bill(context, order_id) is None:
+        # Before the guest pays, not after.
+        await check_lower_total(context, order)
+    number = await billing.number_of(context, order_id)
+    note = f"Bill {number.short}" if number else "Bill"
+    request, key, expires = await payments.ask(context, order_id, "card" if mode == "card" else "upi", amount, note)
+    if gateway.name() == "none" or mode == "card":
+        name = "".join(letter if letter.isalnum() else "%20" for letter in outlet.details.name)
+        link = (
+            f"upi://pay?pa={outlet.details.upi_id}&pn={name}&am={amount / 100:.2f}&cu=INR&tn={note.replace(' ', '%20')}"
+        )
+    else:
+        link = f"/api/pay/{key}"
+    return request, link, milliseconds(expires)
+
+
+async def state_of(context: Context, request_id: UUID, *, at_once: bool = False) -> str:
+    """Webhooks cannot reach a laptop and may get lost, so this also asks the payment company. `at_once` when there is news."""
+    request = await payments.request_of(context, request_id, lock=True)
+    if request is None:
+        raise not_found("This payment")
+    if request.state == "received" or (request.state == "expired" and not at_once):
+        return str(request.state)
+    is_over = request.expires_at <= now()
+    recently = request.asked_provider_at and (now() - request.asked_provider_at).total_seconds() < 2
+    if request.provider != "none" and (at_once or is_over or not recently):
+        try:
+            answer = await gateway.look(request.provider_order_id, request.amount)
+        except gateway.NotReachable:
+            return "waiting" if not is_over else "expired"
+        if answer.state == "received":
+            await receive(context, request_id, answer.their_payment)
+            return "received"
+        await payments.note_state(context, request_id, "expired" if is_over else answer.state)
+        return "expired" if is_over else answer.state
+    if is_over:
+        await payments.note_state(context, request_id, "expired")
+        return "expired"
+    return str(request.state)
+
+
+async def receive(context: Context, request_id: UUID, their_payment: str) -> None:
+    """Razorpay confirmed this money. It counts once, however often and however late we hear it."""
+    request = await payments.request_of(context, request_id)
+    if request is None:
+        raise not_found("This payment")
+    order = await orders.lock_any(context, request.order_id)
+    if await payments.is_known(context, their_payment):
+        return
+    await payments.note_state(context, request_id, "received")
+    by_hand = await payments.marked_by_hand(context, request)
+    if by_hand:
+        await payments.confirm(context, by_hand, request, their_payment)
+        context.changed("bills", "day")
+        return
+    outlet = await here(context)
+    left = await left_to_pay(context, order) if order.state == "open" else 0
+    extra = max(0, request.amount - left)
+    part = await _part(context, order.id, None, request.mode, request.amount)
+    payment = await payments.add(
+        context, method="upi", amount=request.amount, extra=extra, day=outlet.day, order=order.id, customer=order.customer_id,
+        from_name=part.from_name if part else None, request=request_id, provider=request.provider, provider_payment=their_payment,
+    )  # fmt: skip
+    if extra:
+        log.warning("extra payment", payment=str(payment))
+        await checks.add(context, "extra-payment", payment, extra)
+        context.changed("day")
+    if order.state == "open" and request.amount > extra:
+        await _finish_if_paid(context, order, outlet, left - (request.amount - extra))
+
+
+@job("payments.look")
+async def look(database: Database, restaurant: UUID | None, details: dict[str, str]) -> None:
+    async with database.transaction(restaurant) as tx:
+        context, request = Context(tx, restaurant=restaurant), UUID(details["request"])
+        row = await payments.request_of(context, request)
+        if row is None:
+            return
+        context.outlet = row.outlet_id
+        await state_of(context, request, at_once=True)
+    await context.after_saving()
+
+
+async def look_at_waiting(database: Database) -> None:
+    """For the clock, when no screen asks and no webhook comes."""
+    async with database.transaction() as tx:
+        waiting = await payments.waiting(tx)
+    for request, restaurant in waiting:
+        await look(database, restaurant, {"request": str(request)})

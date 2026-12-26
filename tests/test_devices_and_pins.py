@@ -129,6 +129,7 @@ async def test_rights_follow_the_roles_table(restaurant):
         "bill": True,
         "small-discount": False,
         "large-discount": False,
+        "void": False,
         "close-day": False,
         "mark-ready": False,
         "mark-out": False,
