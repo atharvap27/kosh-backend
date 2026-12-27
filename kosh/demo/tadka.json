@@ -211,50 +211,101 @@
   {
    "name": "Neha Deshmukh",
    "mobile": "9822000147",
-   "note": "Dal Makhani, less spicy",
+   "note": "Less spicy. Likes a table near the window.",
+   "birthday": "19 May",
    "visits": 14,
    "daysAgo": 12,
+   "since": "2025-03-08",
+   "agreed": true,
    "points": 320
   },
   {
    "name": "Vikram Salvi",
    "mobile": "9822000151",
    "note": "",
-   "visits": 6,
-   "daysAgo": 21,
+   "birthday": "2 August",
+   "visits": 22,
+   "daysAgo": 0,
+   "since": "2024-11-16",
+   "agreed": true,
    "points": 140
-  },
-  {
-   "name": "Anjali Bhatt",
-   "mobile": "9822000158",
-   "note": "Paneer Tikka",
-   "visits": 11,
-   "daysAgo": 9,
-   "points": 208
-  },
-  {
-   "name": "Sameer Joshi",
-   "mobile": "9822000171",
-   "note": "",
-   "visits": 3,
-   "daysAgo": 30,
-   "points": 40
-  },
-  {
-   "name": "Rohan Mehta",
-   "mobile": "9823000182",
-   "note": "",
-   "visits": 4,
-   "daysAgo": 16,
-   "points": 60
   },
   {
    "name": "Farah Khan",
    "mobile": "9819000164",
    "note": "",
-   "visits": 2,
-   "daysAgo": 40,
+   "birthday": null,
+   "visits": 9,
+   "daysAgo": 0,
+   "since": "2025-06-21",
+   "agreed": true,
    "points": 24
+  },
+  {
+   "name": "Rohan Mehta",
+   "mobile": "9823000182",
+   "note": "",
+   "birthday": null,
+   "visits": 3,
+   "daysAgo": 0,
+   "since": "2026-12-03",
+   "agreed": true,
+   "points": 60
+  },
+  {
+   "name": "Anjali Bhatt",
+   "mobile": "9822000158",
+   "note": "Comes with family. Needs a high chair.",
+   "birthday": "30 January",
+   "visits": 11,
+   "daysAgo": 0,
+   "since": "2025-01-12",
+   "agreed": false,
+   "points": 208
+  },
+  {
+   "name": "Prakash Iyer",
+   "mobile": "9822000163",
+   "note": "",
+   "birthday": null,
+   "visits": 6,
+   "daysAgo": 0,
+   "since": "2026-02-14",
+   "agreed": true,
+   "points": 54
+  },
+  {
+   "name": "Sameer Joshi",
+   "mobile": "9822000171",
+   "note": "",
+   "birthday": null,
+   "visits": 4,
+   "daysAgo": 5,
+   "since": "2026-05-02",
+   "agreed": true,
+   "points": 40
+  },
+  {
+   "name": "Leela Nair",
+   "mobile": "9822000175",
+   "note": "No garlic",
+   "birthday": "14 January",
+   "visits": 18,
+   "daysAgo": 52,
+   "since": "2025-02-20",
+   "agreed": true,
+   "points": 234
+  },
+  {
+   "name": "Gurpreet Arora",
+   "mobile": "9822000179",
+   "note": "",
+   "birthday": null,
+   "visits": 12,
+   "daysAgo": 59,
+   "since": "2025-08-30",
+   "agreed": false,
+   "points": 198
   }
  ],
  "categories": [

@@ -2,7 +2,7 @@
 
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
-from datetime import date
+from datetime import date, datetime
 from typing import Any, Literal
 from uuid import UUID, uuid7
 
@@ -86,8 +86,9 @@ async def issue(
     day: date,
     reason: str,
     approval: UUID | None = None,
+    at: datetime | None = None,
 ) -> CreditNote:
-    """Takes `amount` off the bill, with its share of each tax. All credit notes of a bill together never take more tax than it had."""
+    """Takes `amount` off the bill, now or `at`, with its share of each tax. All credit notes of a bill together never take more tax than it had."""
     before = await given_back(context, bill.id)
     if not 0 < amount <= bill.total - before:
         raise refused("This is more than what is left of the bill.")
@@ -100,11 +101,11 @@ async def issue(
     cgst, sgst, round_off = share(bill.cgst), share(bill.sgst), share(bill.round_off)
     note, taken = uuid7(), await take_number(context, series, "credit-note")
     await context.tx.run(
-        "insert into billing.credit_notes (id, restaurant_id, outlet_id, bill_id, kind, series_id, number, text, short, issued_on,"
+        "insert into billing.credit_notes (id, restaurant_id, outlet_id, bill_id, kind, series_id, number, text, short, issued_at, issued_on,"
         " business_day, reason, person_id, approval_id, taxable, cgst, sgst, round_off, total)"
-        " values (:id, :restaurant, :outlet, :bill, :kind, :series, :number, :text, :short, :issued_on,"
+        " values (:id, :restaurant, :outlet, :bill, :kind, :series, :number, :text, :short, coalesce(cast(:at as timestamptz), now()), :issued_on,"
         " :day, :reason, :person, :approval, :taxable, :cgst, :sgst, :round_off, :total)",
-        id=note, restaurant=context.restaurant_id, outlet=bill.outlet_id, bill=bill.id, kind=kind, **taken, issued_on=issued_on,
+        id=note, restaurant=context.restaurant_id, outlet=bill.outlet_id, bill=bill.id, kind=kind, **taken, issued_on=issued_on, at=at,
         day=day, reason=reason, person=context.person_id, approval=approval, cgst=cgst, sgst=sgst, round_off=round_off,
         taxable=amount - cgst - sgst - round_off, total=amount,
     )  # fmt: skip

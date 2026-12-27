@@ -74,7 +74,7 @@ def database_ready() -> None:
         runner.run(make())
     migrate()
     with asyncio.Runner() as runner:
-        runner.run(load(get_settings()))
+        runner.run(load(get_settings(), with_history=False))
 
 
 @pytest.fixture(scope="session")

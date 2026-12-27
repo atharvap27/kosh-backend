@@ -86,26 +86,55 @@ async def test_one_mobile_number_for_one_person(restaurant):
 
 
 async def test_the_demo_restaurant_loads_once(database):
-    from kosh.demo.load import demo_id, load
+    """The test database starts without past sales, like a demo restaurant from before there were any."""
+    from kosh import billing, customers
+    from kosh.core.context import Context
+    from kosh.counter import here
+    from kosh.demo.ids import demo_id
+    from kosh.demo.load import load
     from kosh.settings import get_settings
 
-    assert await load(get_settings()) == "The demo restaurant is already there."
+    counting = (
+        "select (select count(*) from menu.dishes) as dishes, (select count(*) from floor.tables) as tables,"
+        " (select count(*) from identity.people) as people, (select count(*) from customers.customers) as customers,"
+        " (select sum(points) from customers.points_entries) as points, (select count(*) from billing.bills) as bills,"
+        " (select count(*) from billing.credit_notes) as credit_notes, (select count(*) from cash.day_reports) as reports"
+    )
+    for _ in range(2):
+        assert await load(get_settings()) == "The demo restaurant is already there."
+        async with database.transaction(demo_id("restaurant")) as tx:
+            counts = await tx.one(counting)
+        assert (counts.dishes, counts.tables, counts.people) == (42, 16, 15)
+        assert (counts.customers, counts.points, counts.reports) == (9, 1278, 62)
+        # Up to six days at the end of the file are too late, so that weekdays fit.
+        assert 9000 < counts.bills <= 10180 and 80 < counts.credit_notes < 130
+
     async with database.transaction(demo_id("restaurant")) as tx:
-        counts = await tx.one(
-            "select (select count(*) from menu.dishes) as dishes, (select count(*) from floor.tables) as tables,"
-            " (select count(*) from identity.people) as people, (select sum(seats) from floor.tables) as seats,"
-            " (select count(*) from customers.customers) as customers,"
-            " (select sum(points) from customers.points_entries) as points"
-        )
-    assert (counts.dishes, counts.tables, counts.people) == (42, 16, 15)
-    assert (counts.customers, counts.points) == (6, 792)
+        context = Context(tx, restaurant=demo_id("restaurant"), outlet=demo_id("outlet", "main"))
+        today = await here(context)
+        days = await tx.all("select day, sum(total)::bigint as total from billing.sales_entries where outlet_id = :id group by 1 order by 1", id=context.outlet)  # fmt: skip
+        assert today.day == today.opening_day and (today.day - days[-1].day).days == 1 and len(days) >= 91
+        # Saturdays are the best days.
+        sums = {weekday: sum(row.total for row in days[-91:] if row.day.weekday() == weekday) for weekday in range(7)}
+        assert max(sums, key=sums.__getitem__) == 5
+        reports = {row.day: row.sales for row in await tx.all("select day, sales from cash.day_reports where outlet_id = :id", id=context.outlet)}  # fmt: skip
+        assert reports == {row.day: row.total for row in days[-31:]}
+        groups = {
+            row.name: row.group_name
+            for row in await customers.people.everyone(context, "Asia/Kolkata", today.opening_day)
+        }
+        assert (groups["Vikram Salvi"], groups["Leela Nair"], groups["Rohan Mehta"]) == ("Regular", "Not seen lately", "New")  # fmt: skip
+        # The next bill comes from another till, and no till ever gets this letter again.
+        letters = await tx.all("select distinct letter from billing.number_series where kind = 'bill'")
+        assert [row.letter for row in letters] == ["Z"]
+        assert await billing.next_number(context, today.series(uuid.uuid4())) == "A1"
 
 
 async def test_the_demo_menu_is_the_sample_menu(database):
     """Butter chicken has its usual price here and a lower one in Baner, where there is no rogan josh."""
     from kosh import menu
     from kosh.core.context import Context
-    from kosh.demo.load import demo_id
+    from kosh.demo.ids import demo_id
 
     async with database.transaction(demo_id("restaurant")) as tx:
         context = Context(tx, restaurant=demo_id("restaurant"))

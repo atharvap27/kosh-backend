@@ -10,7 +10,6 @@ from sqlalchemy import Row
 
 from kosh.core.context import Context
 from kosh.core.problems import not_found
-from kosh.core.times import now
 
 USUAL_END = time(5)
 LATE = time(3)
@@ -186,13 +185,20 @@ async def next_report_number(context: Context, outlet: UUID) -> int:
 
 
 async def save_report(
-    context: Context, outlet: UUID, day: date, number: int, sales: int, report: dict[str, Any], approval: UUID | None
+    context: Context,
+    outlet: UUID,
+    day: date,
+    number: int,
+    sales: int,
+    report: dict[str, Any],
+    approval: UUID | None,
+    at: datetime,
 ) -> UUID:
     report_id = uuid7()
     await context.tx.run(
         "insert into cash.day_reports (id, restaurant_id, outlet_id, day, number, closed_at, closed_by, approval_id, sales, report)"
         " values (:id, :restaurant, :outlet, :day, :number, :at, :person, :approval, :sales, cast(:report as jsonb))",
-        id=report_id, restaurant=context.restaurant_id, outlet=outlet, day=day, number=number, at=now(), person=context.person,
+        id=report_id, restaurant=context.restaurant_id, outlet=outlet, day=day, number=number, at=at, person=context.person,
         approval=approval, sales=sales, report=json.dumps(report),
     )  # fmt: skip
     return report_id
