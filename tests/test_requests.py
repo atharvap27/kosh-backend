@@ -144,6 +144,7 @@ def test_unsafe_settings_do_not_start_online(monkeypatch, change):
     }  # fmt: skip
     monkeypatch.delenv("KOSH_MIGRATE_DATABASE_URL")
     monkeypatch.delenv("KOSH_SIMULATED_PAYMENTS")
+    monkeypatch.delenv("KOSH_FILES_FOLDER")
     for name, value in good.items():
         monkeypatch.setenv(name, value)
     Settings()
