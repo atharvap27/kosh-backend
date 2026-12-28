@@ -123,8 +123,11 @@ class _Outlet:
         for each in made:
             await self._change(each)
         if not await self.tx.value("select 1 from cash.day_reports where outlet_id = :id", id=self.context.outlet):
+            # The database has not counted the new bills yet. It would go through all of them once for each payment.
+            await self.tx.run("set local enable_nestloop = off")
             for ago in range(DAYS_WITH_REPORT, 0, -1):
                 await self._close(until - timedelta(days=ago))
+            await self.tx.run("set local enable_nestloop = on")
 
     async def _look_up(self) -> None:
         rows = await self.tx.all(
