@@ -13,7 +13,7 @@ from kosh.core import jobs
 from kosh.core.database import Database
 from kosh.core.logs import set_up_logs
 from kosh.core.redis import close_redis
-from kosh.counter import catching_up, offers, online, paying
+from kosh.counter import catching_up, forgetting, offers, online, paying
 from kosh.customers import points
 from kosh.identity import codes
 from kosh.menu import importing  # noqa: F401 - brings its job
@@ -72,7 +72,8 @@ celery.conf.update(
             "schedule": 900,
             "options": {"queue": "normal", "expires": 800},
         },
-        "old codes": {"task": "kosh.forget_old", "schedule": 6 * 3600, "options": {"queue": "normal"}},
+        # From here on by the hour, for the same reason.
+        "what is too old": {"task": "kosh.forget_old", "schedule": 3600, "options": {"queue": "normal"}},
     },
 )
 
@@ -140,4 +141,9 @@ def look_at_silent_tills() -> None:
 
 @celery.task(name="kosh.forget_old")
 def forget_old() -> None:
-    _do(codes.forget_old(_database()))
+    _do(_forget_old(_database()))
+
+
+async def _forget_old(database: Database) -> None:
+    await codes.forget_old(database)
+    await forgetting.forget_old(database)

@@ -142,14 +142,21 @@ India's privacy law (DPDP) makes the restaurant responsible and Kosh its helper.
 | Kind | How long |
 |---|---|
 | Bills, payments, credit notes, day reports, who did what, proof of consent | 72 months from the date the year's GST return is due |
-| Orders, stock, attendance, customers who no longer come | 24 months after the last use |
+| Orders without a bill, kitchen tickets, stock movements, attendance, customers who no longer come | 24 months after the last use |
 | Messages that were sent | 12 months |
-| Links to a bill | 90 days |
 | Imported files, Ask Kosh questions, technical records | 30 days |
 | Sign-in codes | 1 day |
 | Menu, tables, settings | Until 90 days after a restaurant leaves |
 
-The cleaning job is built in phase 8. Until then there is only sample data.
+**How it works.** The worker cleans once an hour, in small portions, so that nobody at a till waits (`migrations/sql/0008_forgetting.sql` and `kosh/counter/forgetting.py`). The app itself still cannot delete any of these records.
+
+- **The dishes on a bill stay with the bill.** The Back office shows an old bill from them, and the tax office may ask for it. Notes about a dish go after 24 months, unless they are printed on the bill.
+- **What a supplier sent stays with his bill**, because it is part of the accounts. Payslips and money given in advance stay too.
+- **A customer who owes money is never removed.** The others are removed after 24 months without a visit, exactly as if the owner had done it, and the activity list shows it.
+- **A till's last number stays**, because the till counts on from it.
+- **Bills and payments:** nothing deletes them yet. The first ones may go in January 2034 (a bill from the year that ends in March 2027, a return due on 31 December 2027, and 72 months).
+- **A restaurant that leaves:** v1 has no button for it. Until there is one, this is done by hand, together with the owner.
+- There is no line about links to a bill any more, because v1 has none: an e-bill is a text.
 
 ## 10. Before real customers
 
