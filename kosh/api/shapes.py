@@ -132,6 +132,8 @@ class OfficeDevice(Shape):
     app: PairingApp
     last_seen: int
     online: bool
+    # Bills that were still waiting on it when the server heard it last.
+    waiting_bills: int
 
 
 # ---------- the till and the kitchen

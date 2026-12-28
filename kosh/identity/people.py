@@ -12,7 +12,7 @@ from kosh.core import audit
 from kosh.core.context import Context
 from kosh.core.problems import not_allowed, not_found, refused
 from kosh.identity import owners
-from kosh.identity.pins import forget_tries, hash_pin
+from kosh.identity.pins import forget_tries, hash_pin, keep_for_devices
 
 # The names of the lines in the roles table. The two lines for discounts are one right, with and without a limit.
 RIGHT_NAMES: list[tuple[str, str, bool]] = [
@@ -219,6 +219,7 @@ async def save_person(
     if at and at != outlet:
         await _leave(context, person, at)
     if pin:
+        await keep_for_devices(context, person, pin)
         await forget_tries(context, person)
     if old is None:
         await audit.note(context, "person.added", subject=person, after={"title": title})
@@ -258,6 +259,7 @@ async def set_pin(context: Context, person: UUID, pin: str) -> None:
         "update identity.people set pin_hash = :pin, version = version + 1 where id = :id and archived_at is null",
         id=person, pin=await hash_pin(pin),
     )  # fmt: skip
+    await keep_for_devices(context, person, pin)
     if not changed:
         raise not_found("This person")
     await forget_tries(context, person)
@@ -271,7 +273,7 @@ async def has_pin(context: Context, person: UUID) -> bool:
 async def remove_person(context: Context, person: UUID) -> None:
     """The name stays for old bills. They are signed out everywhere at once."""
     gone = await context.tx.run(
-        "update identity.people set archived_at = now(), pin_hash = null, version = version + 1 where id = :id and archived_at is null"
+        "update identity.people set archived_at = now(), pin_hash = null, pin_salt = null, pin_key = null, version = version + 1 where id = :id and archived_at is null"
         " and title <> 'Owner'",
         id=person,
     )

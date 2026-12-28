@@ -13,7 +13,7 @@ from kosh.core import jobs
 from kosh.core.database import Database
 from kosh.core.logs import set_up_logs
 from kosh.core.redis import close_redis
-from kosh.counter import offers, online, paying
+from kosh.counter import catching_up, offers, online, paying
 from kosh.customers import points
 from kosh.identity import codes
 from kosh.menu import importing  # noqa: F401 - brings its job
@@ -66,6 +66,11 @@ celery.conf.update(
             "task": "kosh.look_for_ideas",
             "schedule": 600,
             "options": {"queue": "normal", "expires": 500},
+        },
+        "silent tills": {
+            "task": "kosh.look_at_silent_tills",
+            "schedule": 900,
+            "options": {"queue": "normal", "expires": 800},
         },
         "old codes": {"task": "kosh.forget_old", "schedule": 6 * 3600, "options": {"queue": "normal"}},
     },
@@ -126,6 +131,11 @@ def let_points_run_out() -> None:
 @celery.task(name="kosh.look_for_ideas")
 def look_for_ideas() -> None:
     _do(looking.look_everywhere(_database()))
+
+
+@celery.task(name="kosh.look_at_silent_tills")
+def look_at_silent_tills() -> None:
+    _do(catching_up.look_at_silent(_database()))
 
 
 @celery.task(name="kosh.forget_old")

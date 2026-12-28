@@ -137,4 +137,6 @@ async def _sales(context: Context, period: Period) -> Row[Any]:
 @router.post("/office/checks/{check}/answer", status_code=204)
 @changes(owner)
 async def answer_check(context: Context, check: UUID, body: shape.CheckAnswer) -> None:
-    await checking.answer(context, check, body.answer)
+    told = body.paper
+    paper = checking.PaperBill(told.total, told.day, told.gst * 100) if told else None
+    await checking.answer(context, check, body.answer, paper)

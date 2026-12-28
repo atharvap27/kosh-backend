@@ -10,6 +10,7 @@ from sqlalchemy import Row
 
 from kosh import billing, cash, orders, payments
 from kosh.billing import figures
+from kosh.core import checks
 from kosh.core.context import Context
 from kosh.core.problems import not_allowed, refused
 from kosh.core.times import milliseconds, now
@@ -123,7 +124,9 @@ async def _my_count(context: Context, outlet: Here, row: Row[Any]) -> Row[Any]:
     if context.person is None or count.allowed_person_id != context.person:
         rights = await people.rights_of(context, context.person) if context.person else {}
         if "day.close" not in rights:
-            raise not_allowed()
+            if not context.sent:
+                raise not_allowed()
+            await checks.add(context, "not-allowed", count.id, action="count")
     return count
 
 

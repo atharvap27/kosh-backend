@@ -1,12 +1,12 @@
 """Bills at the counter and at the tables."""
 
 from collections import Counter
-from collections.abc import AsyncIterator, Sequence
+from collections.abc import AsyncIterator, Mapping, Sequence
 from contextlib import asynccontextmanager
 from dataclasses import dataclass, replace
 from datetime import timedelta
 from typing import Any, Literal
-from uuid import UUID, uuid7
+from uuid import UUID, uuid5, uuid7
 
 from sqlalchemy import Row
 
@@ -14,17 +14,20 @@ from kosh import billing, customers, floor, kitchen, menu, orders, payments
 from kosh.billing import sums
 from kosh.billing.states import place_of_supply
 from kosh.core import checks
-from kosh.core.context import Context
+from kosh.core.context import Context, GivenNumber
 from kosh.core.problems import Problem, not_found, refused
 from kosh.counter import SERVICE_CHARGE, SERVICE_GST, Here, here, ingredients
 from kosh.floor import visits
 from kosh.identity import approvals, people
 from kosh.kitchen import Cancelled, Sent
-from kosh.orders import AddOn, Line, Order, requests
+from kosh.orders import AddOn, Line, Order, Share, requests
 
 COOKS_FOR = timedelta(minutes=12)
 PICKUP_AFTER = timedelta(minutes=15)
 HOUR = timedelta(hours=1)
+OWN = "A till without a connection used its own number"
+PAID_ELSEWHERE = "Another till was paid first"
+TAKEN_OVER = "Another till took this bill over"
 type When = Literal["now", "with-mains", "after-mains"]
 
 
@@ -35,6 +38,20 @@ class Choice:
     add_ons: tuple[str, ...] = ()
     note: str = ""
     quantity: int = 1
+    # What the app already shows: the line, and what one costs there. Only a till that saved it first is believed.
+    line: UUID | None = None
+    price: int | None = None
+    gst_rate: int | None = None
+
+
+@dataclass(frozen=True)
+class Sending:
+    """An order on its way to the kitchen. The app may have made the ID of the ticket, and joined sent dishes to other lines."""
+
+    when: When = "now"
+    kot: UUID | None = None
+    # Each line, and the one that it ends up on. Lines of others that this app does not know yet stay where they are.
+    onto: Mapping[UUID, UUID] | None = None
 
 
 # ---------- sums
@@ -62,17 +79,49 @@ def _content(order: Order) -> tuple[object, ...]:
 @asynccontextmanager
 async def changing(context: Context, order_id: UUID) -> AsyncIterator[Order]:
     """An open order, locked. A change to what its printed bill shows cancels that number and gives a new one."""
-    order = await orders.lock(context, order_id)
+    order = await _lock(context, order_id)
     before = _content(order)
     yield order
     if _content(order) != before:
         paid = await _paid(context, order.id)
         if paid > totals_of(order).total:
-            raise refused(f"The guests already paid ₹{paid / 100:,.0f}. The bill cannot be lower than that.")
+            if not context.sent:
+                raise refused(f"The guests already paid ₹{paid / 100:,.0f}. The bill cannot be lower than that.")
+            await checks.add(context, "changed-twice", order.id, paid - totals_of(order).total, what="paid-more")
         order.asked_at = order.asked_by = order.asked_pay_by = None
         await _replace_paper(context, order)
     await orders.save(context, order)
     context.changed("bills")
+
+
+async def _lock(context: Context, order_id: UUID) -> Order:
+    """What a till adds to a bill that someone else closed meanwhile is on the bill for the rest."""
+    rest = rest_of(order_id)
+    if context.sent and any(order.state == "open" for order in await orders.find(context, [rest])):
+        return await orders.lock(context, rest)
+    return await orders.lock(context, order_id)
+
+
+def rest_of(order_id: UUID) -> UUID:
+    return uuid5(order_id, "rest")
+
+
+async def start_rest(context: Context, order: Order, lines: Sequence[Line]) -> Order:
+    """A second bill at the same place, for dishes that are not on the finished one. Someone should look at it."""
+    outlet = await here(context)
+    rest = replace(
+        order, id=rest_of(order.id), state="open", lines=list(lines), closed_at=None, closed_by=None, close_reason=None,
+        joined_into_id=None, points_used=0, online_charge=0, opened_at=context.at, device_id=context.device, asked_at=None,
+        asked_by=None, asked_pay_by=None, held_at=None, held_by=None, hold_reason=None, _saved_lines={},
+    )  # fmt: skip
+    _share_discount(rest, None)
+    await begin(context, outlet, rest)
+    await checks.add(context, "changed-twice", rest.id, what="rest", bill=await _short_number(context, order.id))
+    return rest
+
+
+async def _short_number(context: Context, order_id: UUID) -> str:
+    return (await billing.numbers_of(context, [order_id])).get(order_id, "")
 
 
 async def _replace_paper(context: Context, order: Order) -> None:
@@ -94,7 +143,7 @@ async def rules_now(context: Context, outlet: Here) -> sums.Rules:
 
 async def _start(
     context: Context, outlet: Here, order_id: UUID, kind: orders.Kind, *, table: UUID | None = None, guests: int = 0,
-    captain: UUID | None = None, customer: UUID | None = None, lines: Sequence[Line] = (),
+    captain: UUID | None = None, customer: UUID | None = None, lines: Sequence[Line] = (), token: str | None = None,
 ) -> Order:  # fmt: skip
     rules = await rules_now(context, outlet)
     order = Order(
@@ -102,23 +151,26 @@ async def _start(
         business_day=outlet.day, rounding=rules.rounding, service_gst=rules.service_gst,
         points_for_rupee=rules.points_for_rupee, opened_at=outlet.at, opened_by=context.person, device_id=context.device,
         table_id=table, guests=guests, captain_id=captain, customer_id=customer, lines=list(lines),
-        token=await orders.next_takeaway(context, outlet.outlet, outlet.day) if kind == "takeaway" else None,
+        token=token or await orders.next_takeaway(context, outlet.outlet, outlet.day) if kind == "takeaway" else None,
     )  # fmt: skip
-    return await begin(context, outlet, order)
+    return await begin(context, outlet, order, till=context.till)
 
 
-async def begin(context: Context, outlet: Here, order: Order) -> Order:
+async def begin(context: Context, outlet: Here, order: Order, *, till: UUID | None = None) -> Order:
+    """Gets a number of the till, or one of the server for what guests and captains start."""
     await orders.add(context, order)
-    await billing.give_number(context, outlet.series(context.till), order.id)
+    await billing.give_number(context, outlet.series(till), order.id)
     context.changed("bills")
     return order
 
 
-async def start(context: Context, order_id: UUID, kind: Literal["dine-in", "takeaway"], first: Choice | None) -> None:
+async def start(
+    context: Context, order_id: UUID, kind: Literal["dine-in", "takeaway"], first: Choice | None, token: str | None = None
+) -> None:  # fmt: skip
     """With its first dish, or empty when the customer is added first."""
     outlet = await here(context)
     lines = [await priced(context, outlet, first)] if first else []
-    await _start(context, outlet, order_id, kind, lines=lines)
+    await _start(context, outlet, order_id, kind, lines=lines, token=token if context.sent else None)
     if context.till:
         await orders.show_tab(context, order_id)
 
@@ -127,9 +179,7 @@ async def seat(
     context: Context, order_id: UUID, table: str, guests: int, captain: UUID | None, customer: UUID | None
 ) -> None:
     place = await floor.table(context, context.outlet_id, table)
-    await orders.lock_tables(context, place)
-    if await orders.at_table(context, place):
-        raise refused("This table is taken.")
+    await check_free(context, order_id, place)
     if not context.till:
         captain = context.person
     elif captain and captain not in {row.id for row in await people.people_at(context, context.outlet_id)}:
@@ -148,31 +198,54 @@ async def seat(
     )
 
 
+async def check_free(context: Context, order_id: UUID, place: UUID) -> None:
+    """Two devices without a connection may both seat guests here. Then there are two bills, and a person joins them."""
+    await orders.lock_tables(context, place)
+    if not await orders.at_table(context, place):
+        return
+    if not context.sent:
+        raise refused("This table is taken.")
+    await checks.add(context, "changed-twice", order_id, what="table")
+
+
 async def priced(context: Context, outlet: Here, choice: Choice, channel: menu.Channel | None = None) -> Line:
     """A dish at the price on the menu now. The app only says which dish it means."""
     dish = await menu.sold_dish(
-        context, outlet.outlet, choice.code, outlet.zone, with_gst=outlet.charges_gst, channel=channel
-    )
+        context, outlet.outlet, choice.code, outlet.zone, with_gst=outlet.charges_gst, channel=channel, when="ever" if context.sent else "now"
+    )  # fmt: skip
     if dish is None:
         raise Problem(409, "dish-out", "This dish is not on the menu now.")
-    if dish.out_since:
+    if dish.out_since and not context.sent:
         raise Problem(409, "dish-out", f"{dish.name} is out of stock.")
     size = next((each for each in dish.sizes if each["name"] == choice.size), dish.sizes[0] if dish.sizes else None)
     add_ons = tuple(
         AddOn(each["name"], each["price"], each["hindi"]) for each in dish.add_ons if each["name"] in choice.add_ons
     )
-    price = (size["price"] if size else dish.price) or 0
+    price = ((size["price"] if size else dish.price) or 0) + sum(each.price for each in add_ons)
+    gst_rate = dish.gst
+    if context.sent and choice.price is not None:
+        # The guests were told the price that the till had. It may be from before the owner changed it, and nothing else.
+        if choice.price != price and not await menu.price_changed(context, dish.id):
+            await checks.add(
+                context, "different-sum", choice.line or dish.id, price - choice.price, what="price", dish=dish.name
+            )
+        price, gst_rate = choice.price, dish.gst if choice.gst_rate is None else choice.gst_rate
     return Line(
-        id=uuid7(), dish_id=dish.id, code=dish.code, name=dish.name, name_hindi=dish.name_hindi, size=size["name"] if size else None,
-        add_ons=add_ons, note=choice.note, quantity=choice.quantity, unit_price=price + sum(each.price for each in add_ons),
-        gst_rate=dish.gst, hsn=dish.hsn, station=dish.station,
+        id=choice.line or uuid7(), dish_id=dish.id, code=dish.code, name=dish.name, name_hindi=dish.name_hindi, size=size["name"] if size else None,
+        add_ons=add_ons, note=choice.note, quantity=choice.quantity, unit_price=price,
+        gst_rate=gst_rate, hsn=dish.hsn, station=dish.station,
     )  # fmt: skip
 
 
 # ---------- dishes
 async def add_dish(context: Context, order_id: UUID, choice: Choice) -> None:
+    if context.sent:
+        order = await orders.lock(context, order_id, also_closed=True)
+        if order.state != "open" and not await orders.find(context, [rest_of(order_id)]):
+            await start_rest(context, order, [await priced(context, await here(context), choice)])
+            return
     async with changing(context, order_id) as order:
-        orders.place_line(order.lines, await priced(context, await here(context), choice))
+        orders.place_line(order.lines, await priced(context, await here(context), choice), choice.line)
 
 
 async def change_dish(context: Context, order_id: UUID, line: UUID, choice: Choice) -> None:
@@ -180,10 +253,12 @@ async def change_dish(context: Context, order_id: UUID, line: UUID, choice: Choi
         orders.change_line(order, line, await priced(context, await here(context), choice))
 
 
-async def set_quantity(context: Context, order_id: UUID, line: UUID, quantity: int) -> bool:
+async def set_quantity(
+    context: Context, order_id: UUID, line: UUID, quantity: int, extra_on: UUID | None = None
+) -> bool:
     """False if the bill has no table and is empty now: then it closes, as if it was never started."""
     async with changing(context, order_id) as order:
-        orders.set_quantity(order, line, quantity)
+        orders.set_quantity(order, line, quantity, extra_on)
     if order.lines or order.table_id or await _paid(context, order.id):
         return True
     await close_unused(context, order, "No dishes left")
@@ -195,13 +270,18 @@ async def _paid(context: Context, order_id: UUID) -> int:
 
 
 async def cancel_dish(
-    context: Context, order_id: UUID, line_id: UUID, quantity: int, reason: str, was_wasted: bool | None
-) -> None:
+    context: Context, order_id: UUID, line_id: UUID, quantity: int, reason: str, was_wasted: bool | None, left: int | None = None
+) -> None:  # fmt: skip
+    """`left` is how many the app still shows, so that a dish which two devices cancelled counts once."""
     async with changing(context, order_id) as order:
+        if context.sent and all(line.id != line_id for line in order.lines):
+            return
         line = order.line(line_id)
         if not line.is_sent:
             raise refused("The kitchen does not have this dish yet. Remove it from the bill.")
-        quantity = min(quantity, line.quantity)
+        quantity = min(quantity, line.quantity if left is None else max(0, line.quantity - left))
+        if quantity == 0:
+            return
         amount = line.unit_price * quantity
         approval = await approvals.need(context, "cancel-dish", order_id, amount)
         await kitchen.cancel(
@@ -271,18 +351,19 @@ async def set_service_charge(context: Context, order_id: UUID, percent: int, *, 
 
 
 # ---------- where, and later
-async def set_place(context: Context, order_id: UUID, table: str | None, guests: int) -> None:
+async def set_place(context: Context, order_id: UUID, table: str | None, guests: int, token: str | None = None) -> None:
     async with changing(context, order_id) as order:
         if order.table_id:
             raise refused("This bill already has a table. Move it instead.")
         if table is None:
             order.kind, order.guests, order.service_charge = "takeaway", 0, 0
-            order.token = order.token or await orders.next_takeaway(context, order.outlet_id, order.business_day)
+            told = token if context.sent else None
+            order.token = (
+                order.token or told or await orders.next_takeaway(context, order.outlet_id, order.business_day)
+            )
             return
         place = await floor.table(context, order.outlet_id, table)
-        await orders.lock_tables(context, place)
-        if await orders.at_table(context, place):
-            raise refused("This table is taken.")
+        await check_free(context, order_id, place)
         order.kind, order.token, order.table_id, order.guests = "dine-in", None, place, guests
 
 
@@ -307,6 +388,18 @@ async def ask_for_bill(context: Context, order_id: UUID) -> None:
 async def stop_asking(context: Context, order_id: UUID) -> None:
     async with changing(context, order_id) as order:
         order.asked_at = order.asked_by = order.asked_pay_by = None
+
+
+async def take_over(context: Context, order_id: UUID) -> None:
+    """The till that had this bill does not answer, so it goes on here. That till may still print its old number."""
+    async with changing(context, order_id) as order:
+        if order.till_id in (None, context.till):
+            return
+        approval = await approvals.need(context, "take-over", order_id)
+        await approvals.note(context, "bill.taken-over", order_id, approval, amount=totals_of(order).total)
+        if await billing.current_bill(context, order_id) is None:
+            await billing.end_number(context, order_id, TAKEN_OVER, was_used=True)
+            await billing.give_number(context, (await here(context)).series(None), order_id)
 
 
 # ---------- ending without a sale
@@ -350,16 +443,18 @@ async def close_unused(context: Context, order: Order, reason: str) -> None:
 
 
 # ---------- the kitchen
-async def send(context: Context, order_id: UUID, when: When = "now") -> int | None:
+async def send(context: Context, order_id: UUID, sending: Sending = Sending()) -> int | None:
     """Sends the dishes that the kitchen does not have yet. The answer is the number of the KOT, or None."""
     async with changing(context, order_id) as order:
-        return await send_lines(context, order, await here(context), when)
+        return await send_lines(context, order, await here(context), sending)
 
 
 async def send_lines(
-    context: Context, order: Order, outlet: Here, when: When = "now", *, only: Sequence[Line] | None = None
-) -> int | None:
+    context: Context, order: Order, outlet: Here, sending: Sending = Sending(), *, only: Sequence[Line] | None = None
+) -> int | None:  # fmt: skip
     """`only` are dishes that a guest ordered. What a captain is still typing for that table stays where it is."""
+    if only is None and sending.onto is not None:
+        only = [line for line in order.unsent if line.id in sending.onto]
     waiting = order.unsent if only is None else only
     if not waiting:
         return None
@@ -368,9 +463,10 @@ async def send_lines(
         context, order.id,
         [Sent(line.dish_id, line.code, line.name, line.station, line.quantity, line.details) for line in waiting],
         day=outlet.day, kind=order.kind, place=await short_place(context, order), asked_by=await _asked_by(context, order),
-        serve=None if when == "now" else when, promised_at=order.ready_at if order.kind == "pickup" else None,
+        serve=None if sending.when == "now" else sending.when, promised_at=order.ready_at if order.kind == "pickup" else None,
+        kot=sending.kot,
     )  # fmt: skip
-    orders.mark_sent(order, waiting, ready_at)
+    orders.mark_sent(order, waiting, ready_at, sending.onto)
     if order.kind != "dine-in" and (order.ready_at is None or order.ready_at < ready_at):
         order.ready_at = outlet.at + PICKUP_AFTER
     context.changed("kitchen")
@@ -409,8 +505,10 @@ async def long_place(context: Context, order: Order) -> str:
 async def move(context: Context, from_table: str, to_table: str) -> None:
     old, new = [await floor.table(context, context.outlet_id, name) for name in (from_table, to_table)]
     await orders.lock_tables(context, old, new)
-    if old == new or await orders.at_table(context, new):
+    if old == new:
         raise refused("This table is taken.")
+    for order in (await orders.at_table(context, old))[:1]:
+        await check_free(context, order.id, new)
     for order in await orders.at_table(context, old, lock=True):
         order.table_id, order.moved_from_id = new, None if order.moved_from_id == new else old
         await kitchen.follow(context, order.id, to_table)
@@ -424,14 +522,14 @@ async def _phones_follow(context: Context, old: UUID, new: UUID) -> None:
     await requests.follow(context, old, new)
 
 
-async def merge(context: Context, order_id: UUID, into_id: UUID) -> None:
+async def merge(context: Context, order_id: UUID, into_id: UUID, onto: Mapping[UUID, UUID] | None = None) -> None:
     """Puts one bill onto another. Each payment stays with the bill that it was made for, so that comes first."""
     order, into = await orders.lock_both(context, order_id, into_id)
     if await _paid(context, order_id):
         raise refused("Money was already received on this bill. Take the rest first, then join the tables.")
     outlet, before = await here(context), _content(into)
     for line in order.lines:
-        orders.place_line(into.lines, replace(line, id=uuid7()))
+        orders.place_line(into.lines, replace(line, id=uuid7()), (onto or {}).get(line.id))
     into.guests += order.guests
     into.customer_id = into.customer_id or order.customer_id
     into.online_charge += order.online_charge
@@ -464,7 +562,9 @@ async def merge(context: Context, order_id: UUID, into_id: UUID) -> None:
     context.changed("bills", "kitchen")
 
 
-async def split(context: Context, order_id: UUID, groups: Sequence[Sequence[tuple[UUID, int]]]) -> list[UUID]:
+async def split(
+    context: Context, order_id: UUID, groups: Sequence[Sequence[Share]], ids: Sequence[UUID] = ()
+) -> list[UUID]:
     """By dish. The first group stays on this bill. The new bills together take the place of a printed one."""
     if await _paid(context, order_id):
         raise refused("Money has already been received on this bill.")
@@ -484,9 +584,9 @@ async def split(context: Context, order_id: UUID, groups: Sequence[Sequence[tupl
         order.lines, order.part = parts[0], names[0]
         _share_discount(order, discounts[0])
         others = []
-        for lines, name, discount in zip(parts[1:], names[1:], discounts[1:], strict=False):
+        for index, (lines, name, discount) in enumerate(zip(parts[1:], names[1:], discounts[1:], strict=False)):
             other = replace(
-                original, id=uuid7(), lines=lines, part=name, points_used=0, online_charge=0, device_id=context.device,
+                original, id=ids[index] if index < len(ids) else uuid7(), lines=lines, part=name, points_used=0, online_charge=0, device_id=context.device,
                 asked_at=None, asked_by=None, asked_pay_by=None, _saved_lines={},
             )  # fmt: skip
             _share_discount(other, discount)
@@ -539,18 +639,15 @@ async def check_lower_total(context: Context, order: Order) -> None:
     await billing.note_new_total(context, old.old_bills, new_total, approval)
 
 
-async def issue(context: Context, order: Order, outlet: Here) -> UUID:
-    """The bill of this order as it is now. A number from before 1 April is changed for one of the new year."""
-    await check_lower_total(context, order)
-    number, series = await billing.number_of(context, order.id), outlet.series(context.till)
-    if number is None or number.financial_year != series.year:
-        await billing.end_number(context, order.id, "A new financial year began", was_used=False)
-        number_id = (await billing.give_number(context, series, order.id)).id
-    else:
-        number_id = number.id
-    totals, details = totals_of(order), outlet.details
-    server = order.captain_id or context.person
-    header: dict[str, object] = {
+def own_number(context: Context, order_id: UUID) -> GivenNumber | None:
+    """The number that is on the till's paper."""
+    return context.sent.numbers.get(order_id) if context.sent else None
+
+
+async def header_of(context: Context, order: Order, outlet: Here) -> dict[str, object]:
+    """Who sells, who buys and where, as it is now."""
+    details, server = outlet.details, order.captain_id or context.person
+    return {
         "title": "Bill of supply" if details.gst_on_food == "composition" or not outlet.charges_gst else "Tax invoice",
         "seller_name": ", ".join(part for part in (details.name, details.outlet) if part),
         "seller_legal_name": details.legal_name or details.name, "seller_address": details.address,
@@ -560,12 +657,29 @@ async def issue(context: Context, order: Order, outlet: Here) -> UUID:
         "guests": order.guests, "customer_id": order.customer_id,
         "served_by": (await people.names(context, [server])).get(server, "") if server else "",
     }  # fmt: skip
+
+
+async def issue(context: Context, order: Order, outlet: Here, printed: sums.Totals | None = None) -> UUID:
+    """The bill of this order as it is now. A number from before 1 April is changed for one of the new year.
+    `printed` are the sums on the paper of a till, which count also if the server gets others."""
+    await check_lower_total(context, order)
+    number, series = await billing.number_of(context, order.id), outlet.series(context.till)
+    own = own_number(context, order.id)
+    if number and number.financial_year == series.year and (own is None or own.text == number.text):
+        number_id = number.id
+    else:
+        why = (
+            "A new financial year began" if own is None or number is None or own.year != number.financial_year else OWN
+        )
+        await billing.end_number(context, order.id, why, was_used=False)
+        number_id = (await billing.give_number(context, series, order.id)).id
+    totals = printed or totals_of(order)
     lines = [
         billing.BillLine(line.dish_id, line.code, line.name, line.name_hindi, line.details, line.quantity, line.unit_price, line.gst_rate, line.hsn)
         for line in order.lines
     ]  # fmt: skip
     return await billing.issue(
-        context, order.id, number_id, outlet.calendar_day, header, lines, totals,
+        context, order.id, number_id, outlet.calendar_day, await header_of(context, order, outlet), lines, totals,
         [
             billing.Adjustment("discount", totals.discount, order.discount_reason or "", order.discount_by, order.discount_approval_id),
             billing.Adjustment("points", totals.points),
@@ -575,14 +689,24 @@ async def issue(context: Context, order: Order, outlet: Here) -> UUID:
     )  # fmt: skip
 
 
-async def print_bill(context: Context, order_id: UUID) -> tuple[Row[Any], bool]:
+async def print_bill(context: Context, order_id: UUID, printed: sums.Totals | None = None) -> tuple[Row[Any], bool]:
     """The bill, and whether it was printed before. Printing again without a change says "Duplicate"."""
     order = await orders.lock(context, order_id, also_closed=True)
-    bill = await billing.current_bill(context, order_id)
+    bill, own = await billing.current_bill(context, order_id), own_number(context, order_id)
+    if bill and own and own.text != bill.number and order.state == "open":
+        # Two devices printed it. The paper of the till that comes later takes the place of the other.
+        await _replace_paper(context, order)
+        await checks.add(context, "changed-twice", order_id, bill.total, what="printed", bill=bill.short)
+        bill = None
+    elif bill and own and own.text != bill.number:
+        total = printed.total if printed else bill.total
+        await billing.cancelled_paper(
+            context, (await here(context)).series(context.till), order_id, PAID_ELSEWHERE, total
+        )
     if bill is None:
         if not order.lines:
             raise refused("This bill has no dishes yet.")
-        await issue(context, order, await here(context))
+        await issue(context, order, await here(context), printed)
         bill = await billing.current_bill(context, order_id)
     if bill is None:
         raise RuntimeError("The bill was just made")

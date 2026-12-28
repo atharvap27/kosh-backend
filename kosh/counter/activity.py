@@ -44,14 +44,18 @@ def _dish(line: Line) -> str:
 
 
 def _check(line: Line) -> str:
-    said = {"give-back": "give it back", "keep": "keep it", "gave-back": "given back by hand"}.get(
-        line.after["answer"], "seen"
-    )
+    said = {
+        "give-back": "give it back", "keep": "keep it", "gave-back": "given back by hand", "was-printed": "written up from the paper",
+        "never-printed": "never printed", "look-again": "it is there now",
+    }.get(line.after["answer"], "seen")  # fmt: skip
     about = {
         "extra-payment": "A guest paid too much", "refund-failed": "A refund did not arrive",
-        "not-allowed": "A bill became smaller after it was paid", "paid-twice": "A payment came twice",
+        "not-allowed": "Something was done without a manager", "paid-twice": "A payment came twice",
+        "missing-bill": f"Bill {line.after.get('bill')} never came", "changed-twice": "Two devices changed one bill",
+        "different-sum": "A paper had another sum", "late": "A bill came after the day was closed",
+        "wrong-clock": "The clock of a till was wrong", "device-removed": "A till went away with bills on it",
     }[line.after["kind"]]  # fmt: skip
-    return f"{about}, {money(line.amount)}: {said}"
+    return f"{about}{f', {money(line.amount)}' if line.amount else ''}: {said}"
 
 
 def _price(line: Line) -> str:
@@ -113,6 +117,7 @@ WORDS: dict[str, tuple[Group, Callable[[Line], str]]] = {
         "refunds",
         lambda line: f"Bill {line.bill} was printed again and is lower. {money(line.after['before'])}, now {money(line.after['now'])}",
     ),
+    "bill.taken-over": ("other", lambda line: f"Took over bill {line.bill} from another till, {money(line.amount)}"),
     "bill.unpaid": ("refunds", lambda line: f"Bill {line.bill} was not paid, {money(line.amount)}{_because(line)}"),
     "check.answered": ("refunds", _check),
     "price.changed": ("prices", _price),

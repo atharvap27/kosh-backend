@@ -23,7 +23,7 @@ from kosh.core import audit
 from kosh.core.context import Context
 from kosh.core.problems import refused
 from kosh.core.times import milliseconds
-from kosh.counter import prints, refunds, sending
+from kosh.counter import checking, prints, refunds, sending
 from kosh.identity import people, pins
 from kosh.payments import refunds as money_back
 from kosh.printing.tables import Table, tables
@@ -91,6 +91,10 @@ async def get_sale(context: Context, sale: UUID) -> shape.Sale | None:
         lines_back=[
             LineShare(line_id=bill.lines[position - 1].id, quantity=quantity)
             for position, quantity in (await credit_notes.lines_back(context, paper.id)).items()
+        ],
+        notes=[
+            shape.SaleNote(kind=each.kind, at=milliseconds(each.at), amount=each.amount, details=each.details)
+            for each in await checking.of_sale(context, sale)
         ],
         by_hand=list(dict.fromkeys(row.method for row in paid if row.provider == "by-hand" and row.method in ("upi", "card"))),
     )  # fmt: skip

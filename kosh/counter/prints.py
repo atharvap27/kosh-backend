@@ -10,12 +10,14 @@ from zoneinfo import ZoneInfo
 from sqlalchemy import Row
 
 from kosh import billing, cash, customers, kitchen, payments, printing
+from kosh.billing import figures
 from kosh.core.context import Context
 from kosh.core.problems import not_found, refused
 from kosh.core.times import now
 from kosh.core.words import money
 from kosh.counter import Here, here
-from kosh.counter.bills import print_bill
+from kosh.counter.settling import Paper as TillPaper
+from kosh.counter.settling import print_paper
 from kosh.printing.paper import HUGE, LARGE, Paper, printed
 from kosh.printing.printers import printers
 
@@ -29,21 +31,25 @@ def _when(at: datetime, zone: str) -> str:
 
 
 # ---------- asking for a print
-async def print_now(context: Context, kind: printing.Kind, subject: UUID | int, printer: printing.Printer) -> UUID:
-    """`subject` is the order of a bill, or the number of a KOT or Z report."""
-    is_duplicate = False
+async def print_now(
+    context: Context, kind: printing.Kind, subject: UUID | int, printer: printing.Printer, job: UUID | None = None,
+    paper: TillPaper | None = None,
+) -> UUID:  # fmt: skip
+    """`subject` is the order of a bill, the ID or number of a KOT, or the number of a Z report."""
+    is_duplicate, found = False, None
     if kind == "bill" and isinstance(subject, UUID):
-        bill, is_duplicate = await print_bill(context, subject)
-        found = bill.id
-    elif kind == "kot" and isinstance(subject, int):
+        found, is_duplicate = await print_paper(context, subject, paper)
+    elif isinstance(subject, UUID):
+        found = (await kitchen.ticket_by_id(context, subject)).id
+    elif kind == "kot":
         ticket = await kitchen.ticket(context, subject)
         found = ticket.id if ticket else None
     else:
-        report = await cash.report_of(context, context.outlet_id, number=int(subject))
+        report = await cash.report_of(context, context.outlet_id, number=subject)
         found = report.id if report else None
     if found is None:
         raise not_found("What you want to print")
-    return await printing.add_job(context, kind, found, printer, is_duplicate=is_duplicate)
+    return await printing.add_job(context, kind, found, printer, is_duplicate=is_duplicate, job=job)
 
 
 async def file_of(context: Context, job: UUID) -> tuple[str, bytes]:
@@ -236,11 +242,12 @@ def _kot(ticket: Row[Any], lines: list[dict[str, Any]], zone: str) -> Callable[[
 async def _z_report(context: Context, outlet: Here, report_id: UUID) -> Drawn:
     row = await cash.report_by_id(context, report_id)
     report, more = row.report["report"], row.report["details"]
+    closed = datetime.fromtimestamp(report["closed_at"] / 1000, ZoneInfo(outlet.zone))
+    late = await figures.came_later(context, outlet.outlet, row.day, closed)
 
     def draw(paper: Paper) -> None:
         paper.text(f"{outlet.details.name}, {outlet.details.outlet}", size=LARGE, bold=True, align="C")
         paper.text(f"Z report {row.number} for {row.day.day} {row.day:%b %Y}", bold=True, align="C")
-        closed = datetime.fromtimestamp(report["closed_at"] / 1000, ZoneInfo(outlet.zone))
         paper.text(f"Closed {_when(closed, outlet.zone)} by {report['closed_by']}", align="C")
         paper.rule()
         paper.pair("Bills", str(report["bills"]))
@@ -289,6 +296,13 @@ async def _z_report(context: Context, outlet: Here, report_id: UUID) -> Drawn:
             paper.text("Marked as paid by hand. Compare these with the bank.", bold=True)
             for each in more["by_hand"]:
                 paper.pair(f"{each['bill']}, {MODES[each['mode']]}, {each['proof']}", money(each["amount"]))
+        if late:
+            paper.rule()
+            tills = ", ".join(dict.fromkeys(bill.till for bill in late if bill.till))
+            paper.text(f"Came later{f' from {tills}' if tills else ''}, after closing", bold=True)
+            for bill in late:
+                paper.pair(f"Bill {bill.short}, {_when(bill.at, outlet.zone)}", money(bill.total))
+            paper.pair("Total with these", money(report["total"] + sum(bill.total for bill in late)), bold=True)
         paper.space()
         paper.text(f"Saved {_when(now(), outlet.zone)}", size=7.5, align="C")
 

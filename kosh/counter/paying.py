@@ -5,7 +5,7 @@ from uuid import UUID
 import structlog
 
 from kosh import billing, cash, customers, orders, payments
-from kosh.billing import Part
+from kosh.billing import Part, sums
 from kosh.core import checks
 from kosh.core.context import Context
 from kosh.core.database import Database
@@ -13,7 +13,7 @@ from kosh.core.jobs import job
 from kosh.core.problems import not_found, refused
 from kosh.core.times import milliseconds, now
 from kosh.counter import Here, here, ingredients, online
-from kosh.counter.bills import check_lower_total, issue, send_lines, totals_of
+from kosh.counter.bills import PAID_ELSEWHERE, Sending, check_lower_total, issue, own_number, send_lines, totals_of
 from kosh.floor import visits
 from kosh.identity import approvals, devices
 from kosh.orders import Order
@@ -26,7 +26,11 @@ async def left_to_pay(context: Context, order: Order) -> int:
     """What a printed bill still needs, or this order as it is now."""
     bill = await billing.current_bill(context, order.id)
     total: int = bill.total if bill else totals_of(order).total
-    return max(0, total - sum(row.counted for row in (await payments.of_orders(context, [order.id]))[order.id]))
+    return max(0, total - await already_paid(context, order.id))
+
+
+async def already_paid(context: Context, order_id: UUID) -> int:
+    return sum(row.counted for row in (await payments.of_orders(context, [order_id]))[order_id])
 
 
 async def record(
@@ -37,8 +41,11 @@ async def record(
     part_id: UUID | None,
     proof: Proof,
     request_id: UUID | None = None,
+    sending: Sending = Sending(),  # noqa: B008
+    printed: sums.Totals | None = None,
 ) -> None:
-    """Money that a person says came in. The bill completes by itself once it is fully paid."""
+    """Money that a person says came in. The bill completes by itself once it is fully paid.
+    `printed` are the sums on the paper, if a till made it already."""
     order = await orders.lock(context, order_id, also_closed=True)
     outlet = await here(context)
     request = await payments.request_of(context, request_id) if request_id else None
@@ -49,26 +56,48 @@ async def record(
         context.changed("bills")
         return
     if order.state != "open":
-        raise refused("This bill is already paid.")
-    left = await left_to_pay(context, order)
-    if amount > left:
+        if not context.sent:
+            raise refused("This bill is already paid.")
+        await _paid_again(context, order, outlet, method, amount, proof)
+        return
+    left = printed.total - await already_paid(context, order.id) if printed else await left_to_pay(context, order)
+    if amount > left and not context.sent:
         raise refused("This is more than what is left to pay. Look at the bill again.")
     if not order.lines:
         raise refused("This bill has no dishes yet.")
     # "Hand over, already paid": the money came earlier.
-    _check_proof(method, proof, is_nothing=amount == 0)
+    if not context.sent:
+        _check_proof(method, proof, is_nothing=amount == 0)
     approval = await _on_account(context, order, amount, outlet) if method == "later" else None
     part = await _part(context, order_id, part_id, method, amount)
     if amount:
+        extra = max(0, amount - max(0, left))
         payment = await payments.add(
-            context, method=method, amount=amount, day=outlet.day, order=order_id, customer=order.customer_id,
+            context, method=method, amount=amount, extra=extra, day=outlet.day, order=order_id, customer=order.customer_id,
             from_name=part.from_name if part else None, proof=proof, approval=approval,
             drawer=await _drawer(context) if method == "cash" else None, request=request_id,
         )  # fmt: skip
+        if extra:
+            await checks.add(context, "paid-twice", payment, extra)
         if method == "later" and order.customer_id:
             await customers.owe(context, order.customer_id, order_id, payment, amount, outlet.day)
             context.changed("customers")
-    await _finish_if_paid(context, order, outlet, left - amount)
+    await _finish_if_paid(context, order, outlet, left - amount, sending, printed)
+
+
+async def _paid_again(context: Context, order: Order, outlet: Here, method: Method, amount: int, proof: Proof) -> None:
+    """Two devices took money for one bill. Both payments stay, and the owner gives one back."""
+    if not amount or order.state != "closed":
+        raise refused("This bill is already closed.")
+    payment = await payments.add(
+        context, method=method, amount=amount, extra=amount, day=outlet.day, order=order.id, customer=order.customer_id,
+        proof=proof, drawer=await _drawer(context) if method == "cash" else None,
+    )  # fmt: skip
+    own = own_number(context, order.id)
+    if own:
+        await billing.cancelled_paper(context, outlet.series(context.till), order.id, PAID_ELSEWHERE, amount)
+    await checks.add(context, "paid-twice", payment, amount)
+    context.changed("day")
 
 
 def _check_proof(method: Method, proof: Proof, *, is_nothing: bool = False) -> None:
@@ -114,18 +143,21 @@ async def _part(context: Context, order_id: UUID, part_id: UUID | None, method: 
     return part
 
 
-async def _finish_if_paid(context: Context, order: Order, outlet: Here, left: int) -> None:
+async def _finish_if_paid(
+    context: Context, order: Order, outlet: Here, left: int, sending: Sending = Sending(), printed: sums.Totals | None = None  # noqa: B008
+) -> None:  # fmt: skip
     context.changed("bills", "day")
     await cash.ensure_day(context, outlet.outlet, outlet.day)
     if left > 0:
         return
-    await send_lines(context, order, outlet)
+    await send_lines(context, order, outlet, sending)
     bill = await billing.current_bill(context, order.id)
-    bill_id = bill.id if bill else await issue(context, order, outlet)
+    bill_id = bill.id if bill else await issue(context, order, outlet, printed)
     paid = (await payments.of_orders(context, [order.id]))[order.id]
     await billing.finish(
         context, bill_id, "on-account" if any(row.method == "later" for row in paid) else "paid", outlet.day
     )
+    await _note_late(context, outlet, bill_id)
     if order.customer_id:
         loyalty = await customers.loyalty(context)
         earned = totals_of(order).total // loyalty.paise_for_point if loyalty.is_on else 0
@@ -135,6 +167,14 @@ async def _finish_if_paid(context: Context, order: Order, outlet: Here, left: in
     await _leave(context, order)
     await ingredients.sold(context, order.id, outlet.day)
     await billing.save_parts(context, order.id, [])
+
+
+async def _note_late(context: Context, outlet: Here, bill: UUID) -> None:
+    """The Z report of a closed day stays as it is. What comes later is listed below it."""
+    if context.sent:
+        day = await cash.day_row(context, outlet.outlet, outlet.day)
+        if day and day.closed_at:
+            await checks.add(context, "late", bill)
 
 
 async def _leave(context: Context, order: Order) -> None:
@@ -156,6 +196,7 @@ async def mark_unpaid(context: Context, order_id: UUID, reason: str) -> None:
     await approvals.note(context, "bill.unpaid", order_id, approval, amount=left, reason=reason)
     await cash.ensure_day(context, outlet.outlet, outlet.day)
     await billing.finish(context, bill.id, "unpaid", outlet.day, reason, approval)
+    await _note_late(context, outlet, bill.id)
     orders.close(context, order, "closed", outlet.at, reason)
     await _leave(context, order)
     await ingredients.sold(context, order.id, outlet.day)
@@ -164,7 +205,7 @@ async def mark_unpaid(context: Context, order_id: UUID, reason: str) -> None:
 
 async def save_parts(context: Context, order_id: UUID, parts: list[Part]) -> None:
     order = await orders.lock(context, order_id)
-    if parts and sum(part.amount for part in parts) != await left_to_pay(context, order):
+    if parts and not context.sent and sum(part.amount for part in parts) != await left_to_pay(context, order):
         raise refused("The parts do not add up to what is left to pay. Split the bill again.")
     await billing.save_parts(context, order_id, parts)
     context.changed("bills")

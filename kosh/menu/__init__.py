@@ -17,6 +17,8 @@ GST_RATES = {"5%": 5, "18%": 18, "40%": 40, "No GST": 0}
 FIRST_CODE = 101
 # Where guests order themselves. Without one it is the counter or a captain.
 type Channel = Literal["table-qr", "website"]
+# Some dishes are only sold at certain hours. "ever" is for what a till sold before the menu changed.
+type When = Literal["now", "any-time", "ever"]
 
 
 def food_rate(gst_on_food: str) -> str:
@@ -148,10 +150,20 @@ async def set_out(context: Context, outlet: UUID, code: int, since: datetime | N
         raise not_found("This dish")
 
 
+async def price_changed(context: Context, dish: UUID) -> bool:
+    """Whether its price changed lately, so that a till without a connection may still have the old one."""
+    return bool(
+        await context.tx.value(
+            "select exists (select from core.audit_log where action = 'price.changed' and subject_id = :dish and at > now() - interval '30 days')",
+            dish=dish,
+        )
+    )  # fmt: skip
+
+
 async def sold_dish(
-    context: Context, outlet: UUID, code: int, time_zone: str, *, with_gst: bool, channel: Channel | None = None
-) -> Row[Any] | None:
-    rows = await sold_now(context, outlet, time_zone, with_gst=with_gst, code=code, channel=channel)
+    context: Context, outlet: UUID, code: int, time_zone: str, *, with_gst: bool, channel: Channel | None = None, when: When = "now"
+) -> Row[Any] | None:  # fmt: skip
+    rows = await sold_now(context, outlet, time_zone, with_gst=with_gst, code=code, channel=channel, when=when)
     return rows[0] if rows else None
 
 
@@ -163,8 +175,10 @@ async def sold_now(
     with_gst: bool,
     code: int | None = None,
     channel: Channel | None = None,
+    when: When = "now",
 ) -> Sequence[Row[Any]]:
-    """What the counter and the captains, or guests on a channel, can order now, in menu order. With a code, only that dish."""
+    """What the counter and the captains, or guests on a channel, can order now, in menu order. With a code, only that dish.
+    "ever" also finds what is no longer on the menu."""
     return await context.tx.all(
         """
         with price as (
@@ -178,7 +192,7 @@ async def sold_now(
           group by tax_profile_id
         )
         select d.id, d.code, d.letters, d.name, d.name_hindi, d.hsn, c.name as category,
-          c.name_hindi as category_hindi, d.description, d.description_hindi, d.photo_id, d.food, s.name as station, d.is_popular,
+          c.name_hindi as category_hindi, d.description, d.description_hindi, d.photo_id, d.food, s.name as station, d.is_popular, d.sold_from, d.sold_to,
           case when :with_gst then coalesce(rate.rate, 0) else 0 end as gst,
           (select price from price where price.dish_id = d.id and price.size_id is null) as price,
           case when coalesce(o.out_until > now(), true) then o.out_since end as out_since,
@@ -193,12 +207,13 @@ async def sold_now(
         join kitchen.stations s on s.id = d.station_id
         left join rate on rate.tax_profile_id = d.tax_profile_id
         left join menu.dish_outlets o on o.dish_id = d.id and o.outlet_id = :outlet
-        where d.archived_at is null and (cast(:code as integer) is null or d.code = :code) and coalesce(o.is_sold, true) and d.sold_on && :channels
-          and (d.sold_from is null or extract(hour from now() at time zone :zone) >= d.sold_from
+        where (cast(:code as integer) is null or d.code = :code)
+          and (:when = 'ever' or (d.archived_at is null and coalesce(o.is_sold, true) and d.sold_on && :channels))
+          and (:when <> 'now' or d.sold_from is null or extract(hour from now() at time zone :zone) >= d.sold_from
             and extract(hour from now() at time zone :zone) < d.sold_to
             -- "Until 26" is 2 am.
             or extract(hour from now() at time zone :zone) + 24 < d.sold_to)
-        order by c.position, d.code
+        order by d.archived_at is not null, c.position, d.code
         """,
-        outlet=outlet, zone=time_zone, with_gst=with_gst, code=code, for_guests=channel is not None, channels=[channel] if channel else ["dine-in", "takeaway"],
+        outlet=outlet, zone=time_zone, when=when, with_gst=with_gst, code=code, for_guests=channel is not None, channels=[channel] if channel else ["dine-in", "takeaway"],
     )  # fmt: skip

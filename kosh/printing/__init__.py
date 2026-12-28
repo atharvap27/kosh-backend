@@ -12,8 +12,10 @@ type Kind = Literal["bill", "kot", "z-report"]
 type Printer = Literal["counter", "kitchen"]
 
 
-async def add_job(context: Context, kind: Kind, subject: UUID, printer: Printer, *, is_duplicate: bool) -> UUID:
-    job = uuid7()
+async def add_job(
+    context: Context, kind: Kind, subject: UUID, printer: Printer, *, is_duplicate: bool, job: UUID | None = None
+) -> UUID:
+    job = job or uuid7()
     await context.tx.run(
         "insert into printing.print_jobs (id, restaurant_id, outlet_id, kind, subject_id, printer, is_duplicate, person_id, device_id)"
         " values (:id, :restaurant, :outlet, :kind, :subject, :printer, :duplicate, :person, :device)",

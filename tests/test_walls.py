@@ -126,7 +126,7 @@ BILL_PATHS = {
     "/api/bills/{bill}/hold": WHY, "/api/bills/{bill}/resume": {}, "/api/bills/{bill}/cancel": WHY, "/api/bills/{bill}/kots": {},
     "/api/bills/{bill}/split": {"groups": []}, "/api/bills/{bill}/merge": {"bill": str(uuid.uuid4())}, "/api/bills/{bill}/bill-request": {},
     "/api/bills/{bill}/parts": {"parts": []}, "/api/bills/{bill}/payments": MONEY, "/api/bills/{bill}/unpaid": WHY,
-    "/api/bills/{bill}/ebill": {"mobile": "9822000199"}, "/api/till/customers/{customer}/dues": {},
+    "/api/bills/{bill}/take-over": {}, "/api/kots/{kot}/told": {}, "/api/bills/{bill}/ebill": {"mobile": "9822000199"}, "/api/till/customers/{customer}/dues": {},
     "/api/till/customers/{customer}/dues/payments": MONEY, "/api/payment-requests/{request_id}": {}, "/api/prints/{job}/file": {},
 }  # fmt: skip
 REFUND = {"lines": None, "amount": 100, "reason": "x"}
@@ -210,6 +210,9 @@ async def test_bills_of_others_are_not_found(place, other_restaurant, app, admin
     person = await theirs.till.do("POST", "/till/customers", {"mobile": "9822000199", "name": "Rohan"})
     asked = await theirs.till.do("POST", "/payment-requests", {"bill": bill["id"], "mode": "upi", "amount": 100})
     ids = {"bill": bill["id"], "line": bill["lines"][0]["id"], "customer": person["id"], "request_id": asked["id"]}
+    other = await theirs.start("Naan")
+    await theirs.till.do("POST", f"/bills/{other['id']}/kots", {})
+    ids["kot"] = (await theirs.kitchen.get("/kitchen/tickets"))[0]["id"]
     ids["job"] = (await theirs.paper(bill))["id"]
     before = await theirs.till.get(f"/bills/{bill['id']}")
     for route in _routes(app):
@@ -347,6 +350,7 @@ async def test_only_the_right_app_gets_in(restaurant, app, browser):
     names = (
         "bill",
         "line",
+        "kot",
         "customer",
         "request_id",
         "job",
@@ -374,6 +378,7 @@ async def test_only_the_right_app_gets_in(restaurant, app, browser):
     }
     wish = {"dishes": [CHOICE], "name": "x", "mobile": "9822000199", "askedFor": 1}
     bodies = {
+        "/api/sync": {"now": 1, "oldest": 1, "commands": []}, "/api/till/heartbeat": {"now": 1, "waiting": 0, "waitingBills": 0},
         "/api/till/session": {"person": ids["person"], "pin": "1234"}, "/api/kitchen/session": {"person": ids["person"], "pin": "1234"},
         "/api/people/{person}/unlock": {"manager": ids["person"], "pin": "1234"}, "/api/kitchen/session/workplace": {"workplace": "display"},
         "/api/setup/areas": [], "/api/setup/dishes": {"id": ids["dish"], "name": "x", "category": "x", "price": 1, "food": "veg"},

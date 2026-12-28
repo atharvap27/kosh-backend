@@ -48,7 +48,13 @@ def reads(enter: Enter) -> Callable[[Endpoint], Endpoint]:
     return _endpoint(answer)
 
 
-def changes(enter: Enter) -> Callable[[Endpoint], Endpoint]:
+# What a device may do without a connection, by the name of its function: who may do it, and the function.
+WAITING: dict[str, tuple[Enter, Endpoint]] = {}
+
+
+def changes(enter: Enter, *, waits: bool = False) -> Callable[[Endpoint], Endpoint]:
+    """With `waits`, a device may do it without a connection and tell the server later, through `/sync`."""
+
     async def answer(request: Request, work: Callable[[Context], Awaitable[Any]]) -> Any:
         command = _command_id(request)
         asked = keyed_digest("command", request.method, request.url.path, (await request.body()).hex())
@@ -63,7 +69,12 @@ def changes(enter: Enter) -> Callable[[Endpoint], Endpoint]:
         request.state.changed = context.topics
         return result
 
-    return _endpoint(answer)
+    def wrap(work: Endpoint) -> Endpoint:
+        if waits:
+            WAITING[work.__name__] = (enter, work)
+        return _endpoint(answer)(work)
+
+    return wrap
 
 
 def _command_id(request: Request) -> UUID:

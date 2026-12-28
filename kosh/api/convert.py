@@ -1,12 +1,13 @@
 """Small steps from database rows to shapes that more than one endpoint needs."""
 
+from collections.abc import Mapping
 from typing import Any
 from urllib.parse import quote
 
 from fastapi.responses import Response
 from sqlalchemy import Row
 
-from kosh.api.shapes import Dish, Locked, Ok, PairingCode, StaffMember, WrongTry
+from kosh.api.shapes import Dish, Locked, Ok, PairingCode, Rights, StaffMember, WrongTry
 from kosh.core.times import milliseconds
 from kosh.identity.devices import PairingCode as SavedPairingCode
 from kosh.identity.pins import PinCheck
@@ -20,6 +21,19 @@ def gst_code(text: str) -> str:
 
 def staff_member(row: Row[Any]) -> StaffMember:
     return StaffMember(id=row.id, name=row.name, role=row.title)
+
+
+def rights_shape(rights: Mapping[str, bool]) -> Rights:
+    """From each right that a person has, and whether it is limited."""
+    return Rights(
+        bill="bill.make" in rights,
+        small_discount="bill.discount" in rights,
+        large_discount=rights.get("bill.discount") is False,
+        close_day="day.close" in rights,
+        void="bill.void" in rights,
+        mark_ready="dish.ready" in rights,
+        mark_out="dish.out" in rights,
+    )
 
 
 def pin_result(check: PinCheck) -> Ok | WrongTry | Locked:

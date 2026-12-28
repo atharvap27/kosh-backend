@@ -14,7 +14,6 @@ from sqlalchemy import Row
 from kosh import cash, restaurants
 from kosh.billing import Series, financial_year
 from kosh.core.context import Context
-from kosh.core.times import now
 
 SERVICE_CHARGE = 5
 SERVICE_GST = 500
@@ -66,10 +65,16 @@ class Here:
 
 
 async def here(context: Context) -> Here:
-    outlet, at = context.outlet_id, now()
+    outlet, at = context.outlet_id, context.at
     details = await restaurants.for_bills(context, outlet)
     ends = cash.day_ends(details.day_ends_at, await restaurants.hours(context, outlet))
-    day, closed = cash.day_at(at, details.time_zone, ends), await cash.last_closed(context, outlet)
-    if closed and closed >= day:
-        day = closed + timedelta(days=1)
+    day = cash.day_at(at, details.time_zone, ends)
+    if context.sent:
+        # A till knows for which day it sold something, also if another till closed that day meanwhile.
+        told = context.sent.day
+        day = told if told and abs((told - day).days) <= 1 else day
+    else:
+        closed = await cash.last_closed(context, outlet)
+        if closed and closed >= day:
+            day = closed + timedelta(days=1)
     return Here(outlet, details, details.time_zone, ends, at, day)

@@ -47,26 +47,26 @@ async def get_day(context: Context) -> shape.DayState:
 
 
 @router.post("/day/allow", status_code=204)
-@changes(till)
+@changes(till, waits=True)
 async def let_close_day(context: Context) -> None:
     """After a manager agreed that this person closes the day."""
     await day.let_close(context)
 
 
 @router.put("/day/cash-count", status_code=204)
-@changes(till)
+@changes(till, waits=True)
 async def save_cash_count(context: Context, body: shape.CashPieces) -> None:
     await day.save_pieces(context, body.value, body.pieces)
 
 
 @router.put("/day/cash-reason", status_code=204)
-@changes(till)
+@changes(till, waits=True)
 async def save_cash_reason(context: Context, body: shape.CashReason) -> None:
     await day.save_reason(context, body.reason, body.note)
 
 
 @router.post("/day/cash-out", status_code=204)
-@changes(till)
+@changes(till, waits=True)
 async def pay_cash_out(context: Context, body: shape.CashOut) -> None:
     await day.pay_out(context, body.amount, body.what_for, body.note)
 
