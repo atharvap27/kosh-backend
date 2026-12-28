@@ -27,6 +27,8 @@ from kosh.demo.ids import demo_id
 from kosh.payments import refunds
 
 LETTER = "Z"
+# A few rupees that only make the sample's days add up. Nobody gives such a discount.
+FILLER = "Other"
 CLOSED_AT = time(23, 50)
 # So many days before this one were closed with a Z report.
 DAYS_WITH_REPORT = 31
@@ -81,11 +83,11 @@ async def load_history(context: Context) -> None:
 
 
 async def _visits(context: Context) -> None:
-    """These guests came when their bills say."""
+    """These guests came when their bills say. The file's own dates are only for guests without a bill."""
     await context.tx.run(
-        "update customers.customers c set visits = greatest(c.visits, b.bills), last_visit_at = greatest(c.last_visit_at, b.last)"
+        "update customers.customers c set visits = greatest(c.visits, b.bills), last_visit_at = b.last"
         " from (select customer_id, count(*) as bills, max(finished_at) as last from billing.bills"
-        "   where customer_id is not null and state = 'paid' group by 1) b where b.customer_id = c.id"
+        "   where customer_id is not null and state in ('paid', 'on-account') group by 1) b where b.customer_id = c.id"
     )
 
 
@@ -95,6 +97,8 @@ class _Outlet:
         self.same = {"restaurant_id": context.restaurant_id, "outlet_id": context.outlet_id}
         self.till = context.device
         self.rows: dict[str, list[dict[str, object]]] = defaultdict(list)
+        # Bills and orders point to these, so they go in first.
+        self.rows["identity.approvals"] = []
 
     async def load(self, bills: list[Past]) -> None:
         self.outlet = await here(self.context)
@@ -139,6 +143,11 @@ class _Outlet:
             for row in await self.tx.all("select id, mobile from customers.customers where archived_at is null")
         }
         self.series: dict[str, tuple[UUID, int]] = {}
+        self.manager = await self.tx.value(
+            "select p.id from identity.people p join identity.person_roles r on r.person_id = p.id"
+            " where r.outlet_id = :id and p.title = 'Manager' and p.archived_at is null order by p.created_at limit 1",
+            id=self.context.outlet,
+        )
 
     def _day(self, past: Past) -> date:
         return self.moved - timedelta(days=past.ago)
@@ -167,11 +176,12 @@ class _Outlet:
             (self.dishes[demo_id("dish", code)], code, count)
             for code, count in zip(past.dishes[::2], past.dishes[1::2], strict=True)
         ]
-        off, reason = past.discount or (None, None)
+        off, reason = past.discount if past.discount and past.discount[1] != FILLER else (None, None)
         summed = totals(
             [Priced(dish.price, count, dish.rate) for dish, _, count in dishes],
             Rules(rounding=self.outlet.rounding, service_gst=SERVICE_GST), discount_kind="amount" if off else None, discount_value=off,
         )  # fmt: skip
+        approval = self._approve(order, at, biller, summed, reason) if reason else None
         of_order, of_bill = (
             {**self.same, "order_id": order},
             {"restaurant_id": self.context.restaurant, "bill_id": bill},
@@ -182,6 +192,7 @@ class _Outlet:
             "token": None if past.kind == "dine-in" else past.place, "guests": past.guests, "captain_id": captain, "customer_id": customer,
             "company_gstin": company[1], "company_name": company[0], "company_address": "", "points_used": 0,
             "discount_kind": off and "amount", "discount_value": off, "discount_reason": reason, "discount_by": biller if off else None,
+            "discount_approval_id": approval,
             "rounding": self.outlet.rounding, "service_charge": 0, "service_gst": SERVICE_GST, "points_for_rupee": 4, "online_charge": 0,
             "opened_at": opened, "opened_by": captain or biller, "device_id": self.till, "closed_at": at, "closed_by": biller, "version": 1,
         })  # fmt: skip
@@ -216,7 +227,14 @@ class _Outlet:
         ]
         if off:
             self.rows["billing.bill_adjustments"].append(
-                {**of_bill, "kind": "discount", "amount": summed.discount, "reason": reason, "person_id": biller}
+                {
+                    **of_bill,
+                    "kind": "discount",
+                    "amount": summed.discount,
+                    "reason": reason,
+                    "person_id": biller,
+                    "approval_id": approval,
+                }
             )
         self.rows["payments.payments"].append({
             **of_order, "id": payment, "purpose": "bill", "method": past.mode, "amount": summed.total, "extra": 0, "at": at, "business_day": on,
@@ -224,6 +242,20 @@ class _Outlet:
             "provider": "by-hand", "reference": "", "card_last4": "", "approval_code": "",
         })  # fmt: skip
         return Made(past, order, payment, at + timedelta(minutes=4)) if past.change else None
+
+    def _approve(self, order: UUID, at: datetime, biller: UUID, summed: Totals, reason: str) -> UUID | None:
+        """A manager agreed to every large discount."""
+        # The sample's discounts are whole rupees, so 10% may be a little more.
+        if self.manager is None or summed.discount * 100 <= summed.subtotal * (self.outlet.details.discount_limit + 1):
+            return None
+        approval, about = uuid7(), {**self.same, "device_id": self.till, "subject_id": order, "amount": summed.discount}
+        self.rows["identity.approvals"].append({
+            **about, "id": approval, "action": "discount", "asked_by": biller, "approver_id": self.manager, "decided_at": at, "used_at": at,
+        })  # fmt: skip
+        self.rows["core.audit_log"].append({
+            **about, "id": uuid7(), "at": at, "action": "discount.large", "person_id": biller, "approver_id": self.manager, "after": {"reason": reason},
+        })  # fmt: skip
+        return approval
 
     async def _save(self) -> None:
         await _insert(self.tx, "billing.number_series", [

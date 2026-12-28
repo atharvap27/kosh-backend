@@ -1,13 +1,22 @@
 """Changing the menu in the Back office: dishes, categories, add-ons, prices for each outlet, and photos."""
 
+import io
 import uuid
 
 import httpx
+from PIL import Image
 
 from kosh.core import files
 from tests.conftest import problem
 
-JPEG = b"\xff\xd8\xff\xe0" + b"a picture" * 20
+
+def jpeg(width=900, height=600):
+    made = io.BytesIO()
+    Image.new("RGB", (width, height), "orange").save(made, "JPEG")
+    return made.getvalue()
+
+
+JPEG = jpeg()
 DISH = {
     "code": 201, "letters": "PTM", "name": "Paneer Tikka Masala", "hindi": "पनीर टिक्का मसाला", "description": "Smoky paneer", "descriptionHindi": "धुएँ वाला पनीर",
     "category": "Food", "station": "Tandoor", "gst": "5%", "hsn": "", "food": "veg", "price": 32000, "otherPrices": {}, "notAt": [], "sizes": [],
@@ -181,6 +190,9 @@ async def test_photos(place, browser):
     office = place.restaurant.office
     assert "JPG, PNG and WebP" in (await problem(await send_photo(office, b"<svg onload=alert(1)>")))["detail"]
     await problem(await send_photo(office, b"\xff\xd8\xff" + b"0" * files.MOST_BYTES), "too-large")
+    # Only the start of a photo, and a small file with a huge picture in it.
+    assert "did not open" in (await problem(await send_photo(office, JPEG[:100])))["detail"]
+    await problem(await send_photo(office, jpeg(4000, 3000)), "too-large")
     photo = (await send_photo(office, JPEG)).json()["id"]
     dish = await add(office, photo=photo)
     assert (await named(office, "/office/menu", DISH["name"]))["photo"] == photo
@@ -190,11 +202,15 @@ async def test_photos(place, browser):
     answer = await stranger.get(f"/files/{photo}")
     assert (answer.content, answer.headers["content-type"]) == (JPEG, "image/jpeg")
     assert "immutable" in answer.headers["cache-control"]
+    small = await stranger.get(f"/files/{photo}?small=true")
+    assert small.headers["content-type"] == "image/webp"
+    assert Image.open(io.BytesIO(small.content)).size == (320, 213)
 
     # The old photo goes away with the change.
     await office.do("PUT", f"/office/dishes/{dish}", DISH)
     assert (await stranger.get(f"/files/{photo}")).status_code == 404
     assert await files.read(uuid.UUID(photo)) is None
+    assert await files.read(uuid.UUID(photo), is_small=True) is None
 
 
 async def test_supabase_storage_gets_the_key_in_its_own_header():

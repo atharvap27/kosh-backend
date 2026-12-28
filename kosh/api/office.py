@@ -4,7 +4,7 @@ from uuid import UUID
 
 from fastapi import APIRouter, Request, Response
 
-from kosh import floor, kitchen, menu, restaurants
+from kosh import customers, floor, kitchen, menu, restaurants
 from kosh.api.access import CODE_COOKIE, MONTH, address_of, anyone, cookie_of, office, owner, set_cookie
 from kosh.api.convert import GST_ON_FOOD, gst_code, pairing_code
 from kosh.api.routing import changes, database_of, entered, reads
@@ -290,7 +290,8 @@ async def choose_outlet(request: Request, body: ChosenOutlet) -> None:
 async def get_section_counts(context: Context) -> SectionCounts:
     outlet = context.outlet or await restaurants.first_outlet(context)
     dishes, out = await menu.counts(context, outlet)
-    return SectionCounts(dishes=dishes, dishes_out=out, staff=len(await people.people_at(context, outlet)))
+    staff = await people.people_at(context, outlet)
+    return SectionCounts(dishes=dishes, dishes_out=out, staff=len(staff), customers=await customers.how_many(context))
 
 
 @router.get("/office/devices")

@@ -130,11 +130,11 @@ async def add_photo(
 
 
 @router.get("/files/{file}", response_class=Response)
-async def get_file(request: Request, file: UUID) -> Response:
-    """For everyone who has the menu open. The database is free again while the file is on its way."""
+async def get_file(request: Request, file: UUID, small: bool = False) -> Response:
+    """For everyone who has the menu open. Lists ask for the small one. The database is free again while the file is on its way."""
     async with database_of(request).transaction() as tx:
         content_type = await files.type_of(tx, file)
-    content = await files.read(file) if content_type else None
+    content = await files.read(file, is_small=small) if content_type else None
     if content is None:
         raise not_found("This photo")
-    return Response(content, media_type=content_type, headers=FOR_A_YEAR)
+    return Response(content, media_type=files.SMALL_TYPE if small else content_type, headers=FOR_A_YEAR)

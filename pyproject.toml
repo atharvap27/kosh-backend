@@ -21,6 +21,7 @@ dependencies = [
     "uharfbuzz>=0.57",
     "segno==1.6.*",
     "openpyxl>=3.1.5",
+    "pillow==13.0.*",
 ]
 
 [dependency-groups]

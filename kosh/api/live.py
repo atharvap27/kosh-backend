@@ -90,14 +90,16 @@ def _is_our_address(socket: WebSocket) -> bool:
 
 
 async def _send_news(socket: WebSocket, news: asyncio.Queue[News], only: set[str] | None) -> None:
+    # The first hello goes out at once: from now on nothing is missed, so the app reads everything again.
+    latest = News([])
     while True:
+        if only is not None:
+            latest = News([topic for topic in latest.topics if topic in only], latest.command)
+        await socket.send_text(json.dumps(asdict(latest)))
         try:
             latest = await asyncio.wait_for(news.get(), SAYS_HELLO_EVERY)
         except TimeoutError:
             latest = News([])
-        if only is not None:
-            latest = News([topic for topic in latest.topics if topic in only], latest.command)
-        await socket.send_text(json.dumps(asdict(latest)))
 
 
 async def _until_closed(socket: WebSocket) -> None:

@@ -25,7 +25,7 @@ In the `/bills` addresses, `{id}` is the order, which has one current bill ([dat
 
 | Function | Live version | Who |
 |---|---|---|
-| `onChange` | Live event. `POST /live/ticket` gives a single-use ticket for 30 seconds, then a WebSocket to `/live` | all |
+| `onChange` | Live event. `POST /live/ticket` gives a single-use ticket for 30 seconds, then a WebSocket to `/live`. It says hello as soon as it listens, and the app then reads everything again, so nothing gets lost in between | all |
 | `isOnline`, `onConnectionChange` | Stays in the app: did the server answer lately (`GET /health`, or the live channel) | all |
 | `getConnection`, `syncNow` | Stays in the app: the list of unsent commands. Sending uses each command's own endpoint; phase 7 adds `POST /sync` for many at once, handled by the same code | till, kitchen |
 | no function yet | `POST /till/heartbeat`: every minute the till's last numbers, unsent count and clock, answered with the server's (phase 7) | device |
@@ -238,7 +238,7 @@ The menu belongs to the whole restaurant. A manager with this right changes it f
 | `saveCategory`, `moveCategory`, `deleteCategory` | `PUT /office/categories`, `/categories/place`, `POST /office/categories/removal` | office: menu | menu |
 | `saveAddOn`, `deleteAddOn` | `PUT` and `DELETE /office/add-ons/{id}` | office: menu | menu |
 | `savePrices` | `PUT /office/prices` | office: menu | menu |
-| the photo of a dish | `POST /office/files`. Anyone who knows its long random ID can see it, like the guest menu | office: menu | none |
+| the photo of a dish | `POST /office/files`. `GET /files/{id}` gives the photo, with `?small=true` a small copy for lists. Anyone who knows its long random ID can see it, like the guest menu | office: menu | none |
 | `importMenu`, `getMenuImport`, `readPageAgain`, `cancelMenuImport`, `saveMenuImport` | Phase 6: `/menu-imports` | office: menu | menu-import |
 | `priceAt`, `changePrice` | Stays in the app | | |
 

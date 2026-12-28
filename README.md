@@ -83,7 +83,7 @@ This works with real test keys, on the laptop and online, with the webhook.
 
 A restaurant that you register yourself takes only cash at first. In the Back office, open Settings, Payments, to turn on UPI, cards, pay later or paying online.
 
-**Photos of dishes:** on the laptop they work without any setting. Online they are refused with a clear message until you add two settings on Render, service `kosh-api`, under Environment: `KOSH_SUPABASE_URL` and `KOSH_SUPABASE_SECRET_KEY`. Both are in Supabase under Project Settings, API Keys.
+**Photos of dishes:** on the laptop they work without any setting. Online they are refused with a clear message until you add two settings on Render, service `kosh-api`, under Environment: `KOSH_SUPABASE_URL` and `KOSH_SUPABASE_SECRET_KEY`. The address is `https://<project ID>.supabase.co`. The secret key is in Supabase under Project Settings, API Keys.
 
 **A manager in the Back office:** as the owner, open Staff, choose the manager, and turn on "Can open the Back office". In the sample restaurant, Kavita signs in with 98220 00112, and the code appears in the same window as yours. This works only after you turned it on.
 

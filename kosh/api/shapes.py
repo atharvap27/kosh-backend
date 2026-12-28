@@ -380,6 +380,7 @@ class SectionCounts(Shape):
     dishes: int
     dishes_out: int
     staff: int
+    customers: int
 
 
 class Permission(Shape):

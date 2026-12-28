@@ -4,12 +4,14 @@ Browsers never reach the storage itself: the API reads the file and sends it on.
 """
 
 import asyncio
+import io
 from functools import lru_cache
 from pathlib import Path
 from typing import Literal, Protocol
 from uuid import UUID, uuid7
 
 import httpx
+from PIL import Image, UnidentifiedImageError
 
 from kosh.core.context import Context
 from kosh.core.database import Database, Transaction
@@ -19,6 +21,11 @@ from kosh.settings import get_settings
 
 type Kind = Literal["dish-photo"]
 MOST_BYTES = 2_000_000
+# A small file can hold a huge picture, which would fill the server's memory. The Back office sends 900 x 900 at most.
+MOST_PIXELS = 4_000_000
+# For lists. The longest side, sharp on a phone.
+SMALL = 320
+SMALL_TYPE = "image/webp"
 BUCKET = "kosh"
 # How each kind of picture starts. The name of a file and what the browser says about it prove nothing.
 STARTS = {b"\xff\xd8\xff": "image/jpeg", b"\x89PNG\r\n\x1a\n": "image/png"}
@@ -105,6 +112,23 @@ def _look_at(content: bytes) -> str | None:
     return next((name for start, name in STARTS.items() if content.startswith(start)), None)
 
 
+def _small(content: bytes) -> bytes:
+    try:
+        with Image.open(io.BytesIO(content), formats=["JPEG", "PNG", "WEBP"]) as picture:
+            if picture.width * picture.height > MOST_PIXELS:
+                raise Problem(413, "too-large", "This photo is too large. Choose one of at most 4 megapixels.")
+            picture.thumbnail((SMALL, SMALL))
+            made = io.BytesIO()
+            picture.convert("RGB").save(made, "WEBP", quality=75)
+            return made.getvalue()
+    except (UnidentifiedImageError, Image.DecompressionBombError, OSError, SyntaxError) as error:
+        raise refused("This photo did not open. Choose another one.") from error
+
+
+def _name(file: UUID, *, is_small: bool) -> str:
+    return f"{file}-small" if is_small else str(file)
+
+
 async def add(context: Context, kind: Kind, content: bytes) -> UUID:
     if len(content) > MOST_BYTES:
         raise Problem(413, "too-large", "This photo is too large. Choose one of at most 2 MB.")
@@ -114,6 +138,7 @@ async def add(context: Context, kind: Kind, content: bytes) -> UUID:
     place = storage()
     if place is None:
         raise refused("Kosh has no place for photos yet. Everything else is saved without a photo.")
+    small = await asyncio.to_thread(_small, content)
     file = uuid7()
     await context.tx.run(
         "insert into core.files (id, restaurant_id, kind, content_type, size, person_id)"
@@ -121,7 +146,8 @@ async def add(context: Context, kind: Kind, content: bytes) -> UUID:
         id=file, restaurant=context.restaurant_id, kind=kind, type=content_type, size=len(content), person=context.person,
     )  # fmt: skip
     try:
-        await place.put(str(file), content, content_type)
+        await place.put(_name(file, is_small=False), content, content_type)
+        await place.put(_name(file, is_small=True), small, SMALL_TYPE)
     except httpx.HTTPError as error:
         raise Problem(503, "no-storage", "The photo was not saved. Try again in a moment.") from error
     return file
@@ -135,10 +161,10 @@ async def type_of(tx: Transaction, file: UUID) -> str | None:
     return content_type
 
 
-async def read(file: UUID) -> bytes | None:
+async def read(file: UUID, *, is_small: bool = False) -> bytes | None:
     place = storage()
     try:
-        return await place.get(str(file)) if place else None
+        return await place.get(_name(file, is_small=is_small)) if place else None
     except httpx.HTTPError as error:
         raise Problem(503, "no-storage", "The photo did not load. Try again in a moment.") from error
 
@@ -153,4 +179,5 @@ async def remove(context: Context, file: UUID) -> None:
 async def _remove(_: Database, __: UUID | None, details: dict[str, str]) -> None:
     place = storage()
     if place is not None:
-        await place.remove(str(UUID(details["file"])))
+        for is_small in (False, True):
+            await place.remove(_name(UUID(details["file"]), is_small=is_small))

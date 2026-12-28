@@ -317,7 +317,21 @@ From your PRD, adjusted to our hosting. A phase is not finished until its target
 | Guest menu opens on 4G | 3 s | 2.3 s |
 | The same on a weak 4G connection | no target | about 3 s |
 
-This is without the time that a sleeping server needs to wake up, and with drawn pictures instead of photos. Dish photos come in phase 4 and are measured again then.
+This is without the time that a sleeping server needs to wake up, and with drawn pictures instead of photos.
+
+**Measured in phase 4,** in the same way, but with the laptop on battery, which makes it clearly slower: the version of phase 3 needed 3.0 s for the guest menu on the same day. So compare these numbers with the limit, not with the tables above.
+
+| Target | Allowed | Measured |
+|---|---|---|
+| Counter opens | 5 s | 0.6 to 1.0 s |
+| Add a dish | 0.1 s | 0.07 to 0.09 s |
+| Bill saved as PDF | 2 s | 0.8 to 0.9 s |
+| Order shows in the kitchen | 2 s | 0.8 to 0.9 s |
+| Guest menu with 15 photos opens on 4G | 3 s | 2.5 s |
+| The same on a weak 4G connection | no target | about 3 s |
+| From sign-up to the first bill, by typing | 15 minutes | Works, and a test does it from start to end. **How long a person needs is not measured** |
+
+Lists load a small copy of each photo, which the server makes when the photo is added.
 
 **The trial with 1,500 bills: yes, a browser can keep them.** Each bill was saved in about 3 ms, all 1,500 needed 6 MB, and all were there after the browser was closed and opened again. Two things are left for phase 7. The browser did not promise to keep the data when the disk is full, and a real power cut was not tried.
 
@@ -332,7 +346,7 @@ The order stays. The size changes in two places: phase 2 grows a little, and pha
 | 1 | Foundation, sign-in, first online version | Isolation test, rights as data, list of who did what, removing devices, copy to the laptop and restore test, travel time to Singapore, Meta's test number, does it all fit into 512 MB | none yet | Large |
 | 2 (approved, online) | Counter, kitchen, floor, payments, day close | A series per till, cancel and replace, approvals per action, "Needs checking" list, commands counted per till. Trial: can a browser keep 1,500 bills? | J2, J4 | Largest |
 | 3 (approved, merged) | Guest | Limits on orders, message after 5 minutes | J7 | Medium |
-| 4 | Back office for the daily work | The list of who did what as a page, late bills in the day report. One more test: a refund after a complaint | J1 by typing, J6 by hand | Large |
+| 4 (built, waits for your yes) | Back office for the daily work | The list of who did what as a page, late bills in the day report. One more test: a refund after a complaint | J1 by typing, J6 by hand | Large |
 | 5 | The rest of the Back office | none | J5 without AI | Large |
 | 6 | AI | 95% tests, limits, quoted text | J1 by photo, J5, J6 and J8 with AI | Medium |
 | 7 | Offline and Windows, in two steps: **7a** web Counter, captain and kitchen, **7b** Windows apps | Catching up, missing bills, taking over a table, old versions | J3 | Large, was medium |

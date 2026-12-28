@@ -167,3 +167,8 @@ async def _add_entries(
             for order, amount in entries
         ],
     )  # fmt: skip
+
+
+async def how_many(context: Context) -> int:
+    many: int = await context.tx.value("select count(*) from customers.customers where archived_at is null")
+    return many
