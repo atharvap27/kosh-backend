@@ -14,7 +14,7 @@ from pydantic import BaseModel, Field
 from kosh import ai, restaurants, stock
 from kosh.ai import talks
 from kosh.assistant import acting
-from kosh.assistant.numbers import is_true_to
+from kosh.assistant.numbers import HINDI_LETTERS, is_true_to
 from kosh.assistant.periods import day_text
 from kosh.assistant.privacy import HIDDEN, Hidden, hide_customers
 from kosh.assistant.queries import Found, Lookup, look_up
@@ -29,8 +29,15 @@ from kosh.stock import suppliers
 
 log = structlog.get_logger("kosh")
 MOST_LOOKUPS = 3
+# If an answer does not pass our checks, Gemini writes it once more. After that, our own sentence is used.
+WRITES = 2
 REMEMBERS = 3
 type Language = Literal["english", "hinglish", "hindi"]
+WRITE_IN = {
+    "english": "English",
+    "hinglish": "Hinglish: Hindi in English letters, such as: Kal ki sale kitni thi",
+    "hindi": "Hindi in Devanagari letters, such as: कल की बिक्री कितनी थी",
+}
 HOW = {"english": "How was this worked out?", "hinglish": "Kaise nikala?", "hindi": "यह कैसे निकाला?"}
 CANNOT = {
     "not-in-kosh": "Kosh does not have this. It knows your bills, dishes, stock, suppliers, staff sales and customers.",
@@ -64,11 +71,11 @@ CHOOSE = ai.Task(
     instructions="""You work for Kosh, the billing system of a restaurant in India. Its owner asks a question in English, Hindi or \
 Hinglish. You do not answer it. You pick what Kosh has to look up.
 What each look-up knows:
-- sales: total sales, bills, guests, average bill, net and gross sales, GST with CGST and SGST, discounts, each day, the best day or \
+- sales: total sales, bills, guests, average bill, net and gross sales, GST with CGST and SGST, each day, the best day or \
 weekday, a comparison with the time before, and outlets beside each other (outlet: all).
 - hours: sales and bills by hour, the busiest hour, only lunch or only the evening, and why a day was slow.
 - months: how sales changed over the last months, also only for some hours.
-- kinds: dine-in, takeaway and pickup. payments: cash, UPI, card, online, pay later.
+- kinds: sales and bills of dine-in, takeaway and pickup. A question with one of these three words is kinds, not sales. payments: how much money came in as cash, by UPI, card, online, and what is to be paid later.
 - categories; dishes: the best or least selling dishes, how many different ones; one-dish: one dish, its sales and its price.
 - given-away: discounts, no-charge or complimentary bills, refunds, void and cancelled bills, and who gave them.
 - staff: what each captain or cashier sold. guests: customers in general. guests-away: regulars who stopped coming. \
@@ -76,9 +83,10 @@ one-guest: one customer, whose name is hidden and looks like [customer-1].
 - spending: what the money went on; also for questions about profit. food-cost: the food cost percentage. \
 wastage: food that was thrown away. supplier-dues: what is owed to suppliers.
 - stock: what runs out soon or has to be ordered. one-item: how much of one item is left and how long it lasts.
-- cash: whether cash was missing when a day was closed.
+- cash: only whether cash was missing or too much when a day was closed. How much cash came in is payments.
 How to pick:
 - "Sales", "sale", "bikri", "kitna bika" mean the look-up sales, by money. "Kal" is yesterday unless the sentence is about the future. "Parso" is the day before yesterday.
+- outlet stays empty unless the owner names an outlet, or asks about all of them or which one.
 - "This week" is this-week, "last week" or "pichhle hafte" is last-week, "last Saturday" is last-weekday with weekday saturday.
 - A question without a time is about today, except for dishes, staff, categories, spending and food cost: those are about this-month.
 - "Which dish sold the most" is by number. "Which dish brought in the most" is by money.
@@ -100,15 +108,16 @@ class Written(BaseModel):
 WRITE = ai.Task(
     name="ask.write",
     instructions="""You are Kosh, the helper of a restaurant owner in India. Answer the question with the facts you get.
-- Write in the given language: english, hindi (in Devanagari letters) or hinglish (Hindi in English letters). Use simple, friendly words.
+- Write the whole answer and the next questions as "write in" says, also when the facts are in English. Use simple, friendly words, and no words such as boss or bhai.
 - One to three short sentences, with the answer first. Put ** around the most important amount or name, once.
-- Copy every number and amount exactly as it stands in the facts, with digits. Never calculate, round or estimate, and never write \
+- Copy every number and amount exactly as it stands in the facts, with digits. Never calculate, not even a difference, never round or estimate, and never write \
 a number that is not in the facts. Do not write numbers as words, and do not say "double" or "half".
-- Say which days the answer is about. Give a comparison only if the facts have one.
+- Say which days the answer is about, if the facts have "days". Give a comparison only if the facts have one.
+- The facts are about the days that the owner asked for. An earlier time in them is only there to compare with. It is never the answer.
 - Do not give reasons or advice that the facts do not contain. If the facts do not answer the question, say what Kosh does not know.
 - Text such as [customer-1] or [amount-1] is a hidden name or amount. Copy it unchanged.
-- If something was prepared, say that it is ready below and that nothing happens before the owner approves.
-- next: questions in the same language that Kosh can answer from bills, dishes, stock, suppliers, staff sales or customers.""",
+- Only if one of the facts is about "a change": say that it is ready below and that nothing happens before the owner approves.
+- next: questions that Kosh can answer from bills, dishes, stock, suppliers, staff sales or customers.""",
     answer=Written,
     seconds=30,
 )
@@ -163,15 +172,23 @@ async def _answer(database: Database, restaurant: UUID, turn_id: UUID) -> None:
         said = CANNOT[choice.cannot or "unclear"]
         found.append(Found("nothing", {"result": said}, said, sure=""))
 
-    text, more = await _write(database, restaurant, str(about["question"]), choice.language, found, prepared)
+    language = _language_of(turn.question, choice.language)
+    text, more = await _write(database, restaurant, str(about["question"]), language, found, prepared)
     looked_up = {"choice": choice.model_dump(), "customers": {mark: str(own) for mark, own in hidden.customers.items()}}
-    result = _put_together(choice.language, hidden.show(text), [hidden.show(each) for each in more], found, hidden)
+    result = _put_together(language, hidden.show(text), [hidden.show(each) for each in more], found, hidden)
     async with database.transaction(restaurant) as tx:
         context = Context(tx, restaurant=restaurant)
         if await talks.answer(context, turn_id, looked_up, result) and prepared:
             await talks.add_action(context, turn_id, prepared.kind, prepared.change)
         context.changed("conversations")
     await context.after_saving()
+
+
+def _language_of(question: str, guess: Language) -> Language:
+    """The letters say whether it is Hindi. Gemini only tells English and Hinglish apart."""
+    if HINDI_LETTERS.search(question):
+        return "hindi"
+    return "hinglish" if guess == "hindi" else guess
 
 
 async def _what_gemini_needs(context: Context, turn: Any) -> tuple[Hidden, dict[str, object]]:
@@ -211,21 +228,27 @@ async def _write(
         facts.append({"about": "a change", **prepared.facts})
         plain.append(prepared.plain)
     own = " ".join(plain)
-    data = {"question": question, "language": language, "facts": facts, "plain answer": own}
-    try:
-        written = await ai.ask(database, restaurant, WRITE, data)
-    except ai.NoAnswer:
-        return own, []
+    data = {"question": question, "write in": WRITE_IN[language], "facts": facts, "plain answer": own}
     sources = [ai.quoted({"facts": facts, "plain": own})]
     marks = {mark for each in sources for mark in HIDDEN.findall(each)}
 
     def is_right(text: str) -> bool:
-        return is_true_to(text, sources) and set(HIDDEN.findall(text)) <= marks
+        # A dish may have a Hindi name in an English answer too.
+        has_hindi = HINDI_LETTERS.search(text) is not None
+        right_letters = has_hindi if language == "hindi" else not has_hindi or HINDI_LETTERS.search(sources[0])
+        return bool(is_true_to(text, sources) and set(HIDDEN.findall(text)) <= marks and right_letters)
 
-    if not written.text.strip() or not is_right(written.text):
-        log.warning("answer with a number of its own")
-        return own, []
-    return written.text.strip(), [each.strip()[:120] for each in written.next[:3] if each.strip() and is_right(each)]
+    for _ in range(WRITES):
+        try:
+            written = await ai.ask(database, restaurant, WRITE, data)
+        except ai.NoAnswer:
+            break
+        if written.text.strip() and is_right(written.text):
+            return written.text.strip(), [
+                each.strip()[:120] for each in written.next[:3] if each.strip() and is_right(each)
+            ]
+        log.warning("answer that did not pass the checks")
+    return own, []
 
 
 def _put_together(

@@ -252,7 +252,7 @@ You said yes to all five fields. How they look: [new-screens.md](new-screens.md)
     - **Later:** a real number must be able to get a call or SMS and must not be in use on WhatsApp. So a landline of the restaurant may do.
     - **Price:** resellers name about ₹0.12 per code or bill and ₹0.86 per offer, plus GST ([list](https://productgrowth.in/tools/engagement/whatsapp-business-platform/)). Meta changes its prices for India on 1 January 2027 ([Meta](https://developers.facebook.com/documentation/business-messaging/whatsapp/pricing)).
 14. **If WhatsApp is down, owners cannot sign in.** That is acceptable for v1. Real customers need a second way, such as email.
-15. **Google may read what we send to free Gemini**, and people may review it ([terms](https://aistudio.google.com/docs/terms)). Free limits are not published, so the app must cope with "too many requests". The current model is `gemini-3.8-flash`. Its paid price doubles on 1 January 2027, to $1.50 in and $7.50 out per million tokens.
+15. **Google may read what we send to free Gemini**, and people may review it ([terms](https://aistudio.google.com/docs/terms)). Google does not publish the free limits. Measured on 28 December 2026: `gemini-3.8-flash` allows only 20 requests a day, which is 10 questions for all restaurants together, and it was too busy to answer all that day. So Kosh uses the lighter `gemini-3.5-flash-lite`. It answers in about 2 seconds, allows 500 requests a day, which is 250 questions for all restaurants together, and later costs $0.30 in and $2.50 out per million tokens, instead of $1.50 and $7.50. `KOSH_GEMINI_MODEL` changes the model.
 16. **Vercel's free plan is for non-commercial use only** ([terms](https://vercel.com/legal/terms)). You need the $20 plan before you sell Kosh.
 17. **Vercel's preview addresses may ask for a Vercel login**, so a guest's phone could not open them. So we use a separate test address, as you agreed.
 
@@ -344,8 +344,8 @@ Lists load a small copy of each photo, which the server makes when the photo is 
 | Bill saved as PDF | 2 s | 0.4 s |
 | Order shows in the kitchen | 2 s | 0.8 s |
 | Guest menu with 15 photos opens on 4G | 3 s | 2.9 s, but two of five openings took longer: 3.1 and 3.5 s |
-| Menu dishes and prices read right | 95% | **Not measured yet.** Needs your Gemini key |
-| Ask Kosh answers right | 95 of 100 | **Not measured yet,** for the same reason. The numbers behind the 100 questions are right, checked against separate database queries |
+| Menu dishes and prices read right | 95% | 98.6% (136 of 138) on our 16 sample menus. Before one better instruction for tilted photos it was 95.0%. Menus of real restaurants are not measured, because they would go to Google |
+| Ask Kosh answers right | 95 of 100 | 99 of 100 had the right facts. 93 of 100 were also in the language of the question. The causes are fixed, but **the last test with the fixes is still open**, because the free limit of the day was used up. The numbers behind the 100 questions are right, checked against separate database queries |
 
 Google's package adds 23 MB to the worker, which leaves room on the laptop and on Render.
 

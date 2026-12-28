@@ -98,7 +98,7 @@ A restaurant that you register yourself takes only cash at first. In the Back of
 2. On the laptop, put it into `.env` as `KOSH_GEMINI_KEY`, and start Kosh again. Online, add the same name on Render, service `kosh-api`, under Environment.
 3. Run `.\kosh check-ai menus`, then `.\kosh check-ai questions`. Switch the AI on for a restaurant only if both reach 95%. If the free key stops in the middle, the command says how to go on later.
 
-On Google's free tier, Google may read and keep what it gets, so only sample data may go there. Kosh never sends customer names, mobile numbers, staff pay or PINs, and refuses a Gemini key as soon as `KOSH_SAMPLE_DATA_ONLY` is `false`. The paid tier for real restaurants comes before the first real customer. One restaurant may use at most $5 a month at the paid price, or what you set in `KOSH_AI_DOLLARS_A_MONTH`.
+On Google's free tier, Google may read and keep what it gets, so only sample data may go there. Kosh never sends customer names, mobile numbers, staff pay or PINs, and refuses a Gemini key as soon as `KOSH_SAMPLE_DATA_ONLY` is `false`. The paid tier for real restaurants comes before the first real customer. When Google's limit for the day is used up, Kosh says so, and when the AI works again (at 1:30 pm). One restaurant may use at most $5 a month at the paid price, or what you set in `KOSH_AI_DOLLARS_A_MONTH`.
 
 ## Put it online
 

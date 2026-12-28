@@ -30,6 +30,10 @@ class Busy(Exception):
     """No answer in time, too many requests, or trouble at Google. It may work a little later."""
 
 
+class UsedUp(Exception):
+    """The key has reached Google's limit for the day. Asking again helps only after midnight in California."""
+
+
 class NotAccepted(Exception):
     """Google said no, for example to the key. Asking again does not help."""
 
@@ -64,6 +68,8 @@ async def say(
     except genai.errors.APIError as error:
         # Only the code. The message could repeat what we sent.
         reason = f"{error.code} {error.status}"
+        if error.code == 429 and "PerDay" in str(error.details):
+            raise UsedUp(reason) from None
         raise (Busy if error.code == 429 or error.code >= 500 else NotAccepted)(reason) from None
     except (TimeoutError, http.HTTPError) as error:
         raise Busy(type(error).__name__) from None

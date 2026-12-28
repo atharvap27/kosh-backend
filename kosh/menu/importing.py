@@ -83,6 +83,8 @@ Return every dish and drink on it, from top to bottom, column by column.
 - Copy names as they are printed. Do not translate them and do not correct the spelling.
 - Copy each price as it is printed, such as 180 or 1,250. If a digit is hidden, blurred or in doubt, leave the price empty. \
 Never guess a price, and never take one from another dish.
+- Photos are often tilted or curved. Follow the slope of the letters and of the dotted line from each name to its own price. \
+The first name of a column belongs to the first price, and the last name to the last price.
 - A dish with more than one price, such as Half and Full, is one dish with sizes.
 - One price for a choice, such as "Naan: plain or butter 60", is one dish.
 - Leave out headings, notes, opening hours, offers, taxes and service charge.

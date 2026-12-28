@@ -2,6 +2,7 @@
 
 import json
 import threading
+from datetime import datetime
 from http.server import BaseHTTPRequestHandler, HTTPServer
 
 import pytest
@@ -9,7 +10,7 @@ from pydantic import BaseModel, SecretStr, ValidationError
 
 from kosh import ai
 from kosh.ai import gemini, stand_in
-from kosh.ai.gemini import Busy, File, NotAccepted, Said
+from kosh.ai.gemini import Busy, File, NotAccepted, Said, UsedUp
 from kosh.settings import Settings, get_settings
 
 
@@ -57,7 +58,7 @@ async def test_every_call_is_in_the_cost_log(database, restaurant_id, admin_rows
     assert (await ai.ask(database, restaurant_id, TASK, {})).name == "red"
     rows = await admin_rows(f"select * from ai.calls where restaurant_id = '{restaurant_id}' order by at")
     assert [(row.state, row.tokens_in, row.tokens_out, row.cost) for row in rows] == [
-        ("wrong-answer", 1000, 200, 3000), ("done", 1000, 200, 3000)]  # fmt: skip
+        ("wrong-answer", 1000, 200, 800), ("done", 1000, 200, 800)]  # fmt: skip
 
 
 async def test_only_what_can_get_better_is_tried_again(database, restaurant_id, monkeypatch, quick):
@@ -69,6 +70,24 @@ async def test_only_what_can_get_better_is_tried_again(database, restaurant_id, 
     with pytest.raises(ai.NoAnswer):
         await ai.ask(database, restaurant_id, TASK, {})
     assert len(asked) == 1
+
+
+async def test_google_s_limit_for_the_day(database, restaurant_id, monkeypatch, quick):
+    asked = says(monkeypatch, UsedUp("429"), '{"name": "red"}')
+    with pytest.raises(ai.NoAnswer, match="limit for the day") as error:
+        await ai.ask(database, restaurant_id, TASK, {})
+    assert (error.value.code, len(asked)) == ("ai-limit", 1)
+
+
+@pytest.mark.parametrize(
+    ("now", "ends"),
+    [
+        ("2026-12-28T19:00+05:30", "tomorrow at 1:30 pm"), ("2026-12-28T10:00+05:30", "today at 1:30 pm"),
+        ("2026-12-28T13:31+05:30", "tomorrow at 1:30 pm"), ("2026-07-01T10:00+05:30", "today at 12:30 pm"),
+    ],
+)  # fmt: skip
+def test_when_google_s_day_ends(now, ends):
+    assert ai.limit_ends(datetime.fromisoformat(now)) == ends
 
 
 async def test_a_restaurant_has_a_monthly_limit(
@@ -157,7 +176,7 @@ async def test_what_google_gets_and_says(google):
     }  # fmt: skip
     assert await ask_google() == Said('{"name": "red"}', 11, 12)
     [(path, headers, body)] = google.asked
-    assert path.endswith("/models/gemini-3.8-flash:generateContent") and "a-secret-key" not in path
+    assert path.endswith("/models/gemini-3.5-flash-lite:generateContent") and "a-secret-key" not in path
     assert "a-secret-key" in headers.values()
     asked = body["generationConfig"]
     assert asked["responseMimeType"] == "application/json"
@@ -176,6 +195,14 @@ async def test_trouble_at_google(google, status, error):
     with pytest.raises(error) as caught:
         await ask_google()
     assert "a-secret-key" not in str(caught.value) and str(status) in str(caught.value)
+
+
+@pytest.mark.parametrize(("limit", "error"), [("RequestsPerDay", UsedUp), ("RequestsPerMinute", Busy)])
+async def test_only_the_limit_for_the_day_lasts(google, limit, error):
+    details = [{"violations": [{"quotaId": f"Generate{limit}PerProjectPerModel-FreeTier"}]}]
+    google.answer = 429, {"error": {"code": 429, "status": "RESOURCE_EXHAUSTED", "message": "", "details": details}}
+    with pytest.raises(error):
+        await ask_google()
 
 
 async def test_google_is_slow_or_away(google, monkeypatch):

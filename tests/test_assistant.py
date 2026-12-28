@@ -113,6 +113,7 @@ async def test_every_query_answers_with_numbers_that_it_found(place, office, dat
     [
         ("You made **₹1,234.50** from 12 bills.", True), ("You made ₹1,235.", True), ("आज ₹१,२३४.५० की बिक्री हुई।", True),
         ("You made ₹1,236.", False), ("You made 1.2 thousand.", False), ("That is double.", False), ("Lagbhag 1 lakh.", False), ("Good job!", True),
+        ("You made \u2002f1,234.50.", False), ("You made ⁹1,234.50.", False),
     ],
 )  # fmt: skip
 def test_gemini_may_only_repeat_numbers(text, is_right):
@@ -127,6 +128,27 @@ async def test_an_answer_with_an_invented_number_is_not_shown(place, office, mon
     gemini_says(monkeypatch, "ask.write", text="You made **₹210** today.", next=["Why ₹99,999?", "And yesterday?"])
     answer = (await ask(office, "Sales today?"))["answer"]
     assert (answer["text"], answer["next"]) == ("You made **₹210** today.", ["And yesterday?"])
+
+
+async def test_an_answer_that_fails_the_checks_is_written_once_more(place, office, monkeypatch):
+    await place.pay(await place.start("Dal"), 21000)
+    real, texts = ai.ask, ["कल **₹210** की बिक्री हुई।", "Aaj **₹210** ki sale hui."]
+
+    async def first_in_hindi(database, restaurant, task, data, files=()):
+        if task.name == "ask.write":
+            return task.answer(text=texts.pop(0), next=[])
+        return await real(database, restaurant, task, data, files)
+
+    monkeypatch.setattr(ai, "ask", first_in_hindi)
+    assert (await ask(office, "Aaj kitni sale hui?"))["answer"]["text"] == "Aaj **₹210** ki sale hui."
+
+
+@pytest.mark.parametrize(
+    ("question", "guess", "language"),
+    [("Kal kitna GST hua?", "hindi", "hinglish"), ("कल कितनी बिक्री हुई?", "hinglish", "hindi"), ("Sales today?", "english", "english")],
+)  # fmt: skip
+def test_the_letters_say_whether_it_is_hindi(question, guess, language):
+    assert asking._language_of(question, guess) == language
 
 
 async def test_the_words_come_from_kosh_if_gemini_stops_halfway(place, office, monkeypatch):

@@ -10,6 +10,7 @@ from pathlib import Path
 from typing import Any, NamedTuple
 from uuid import UUID
 
+from kosh.assistant.numbers import HINDI_LETTERS
 from kosh.core.database import Transaction
 
 
@@ -141,9 +142,9 @@ async def truth_of(tx: Transaction, asked: Question, outlets: Mapping[str, UUID]
 
 # ---------- what Kosh should look up
 LOOK: dict[str, dict[str, str]] = {
-    "avg_bill": {}, "net_sales": {}, "gross_sales": {}, "gst": {}, "cgst": {}, "bills": {}, "covers": {}, "discounts": {}, "total_billed": {},
+    "avg_bill": {}, "net_sales": {}, "gross_sales": {}, "gst": {}, "cgst": {}, "bills": {}, "covers": {}, "total_billed": {},
     "top_outlet": {"outlet": "all"}, "best_weekday": {}, "best_day_of_two": {}, "busiest_hour": {"what": "hours"},
-    "discounted_bills": {"what": "given-away"}, "nc_bills": {"what": "given-away"}, "nc_value": {"what": "given-away"}, "cancelled": {"what": "given-away"},
+    "discounts": {"what": "given-away"}, "discounted_bills": {"what": "given-away"}, "nc_bills": {"what": "given-away"}, "nc_value": {"what": "given-away"}, "cancelled": {"what": "given-away"},
     "received": {"what": "payments"}, "type_bills": {"what": "kinds"}, "type_sales": {"what": "kinds"}, "item_qty": {"what": "one-dish"}, "item_sales": {"what": "one-dish"},
     "top_item_qty": {"what": "dishes", "by": "number"}, "bottom_item_qty": {"what": "dishes", "by": "number", "order": "least"},
     "top_item_sales": {"what": "dishes"}, "dish_count": {"what": "dishes"}, "top_captain": {"what": "staff"}, "stock_left": {"what": "one-item"},
@@ -168,8 +169,21 @@ def _numbers(text: str) -> list[float]:
     return [float(found.replace(",", "")) for found in re.findall(r"\d[\d,]*(?:\.\d+)?", text)]
 
 
+HINGLISH = re.compile(r"(?i)\b(hai|hain|tha|thi|hua|hui|hue|ka|ki|ko|ke|ne|se|mein|nahi)\b")
+
+
+def is_in(language: str, text: str) -> bool:
+    if language == "hindi" or HINDI_LETTERS.search(text):
+        return language == "hindi" and HINDI_LETTERS.search(text) is not None
+    return (HINGLISH.search(text) is not None) == (language == "hinglish")
+
+
 def is_right(asked: Question, truth: Truth | None, text: str, looked_up: Mapping[str, Any]) -> bool:
-    """`looked_up` is what Gemini chose. The text is what the owner reads."""
+    """`looked_up` is what Gemini chose. The text is what the owner reads, and it has to be in the language of the question."""
+    return is_in(asked.language, text) and has_truth(asked, truth, text, looked_up)
+
+
+def has_truth(asked: Question, truth: Truth | None, text: str, looked_up: Mapping[str, Any]) -> bool:
     used = {each["what"] for each in looked_up["lookups"]}
     if asked.truth == "unknown":
         # It may show what the money went on, but it must not call that a profit.

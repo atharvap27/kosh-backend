@@ -100,7 +100,7 @@ async def ask_questions(database: Database, first: int, last: int) -> None:
             print(
                 f"No answer to question {asked.id}: {row and row.problem} To go on later: kosh check-ai questions {asked.id}"
             )
-            raise ai.NoAnswer("ai-busy", "Google does not answer.")
+            raise ai.NoAnswer("ai-limit" if row and "limit" in row.problem else "ai-busy", "Google does not answer.")
         is_right = questions.is_right(asked, truth, row.answer["text"], row.looked_up["choice"])
         right += is_right
         print(f"{asked.id} {'right' if is_right else 'WRONG'}: {asked.question}\n    {row.answer['text']}", flush=True)
@@ -126,7 +126,7 @@ async def check_look_ups(database: Database) -> list[str]:
             found = await look_up(context, Lookup.model_validate(choice), every, Hidden())
             truth = await questions.truth_of(tx, asked, outlets, today)
             said = f"{found.plain} {ai.quoted(found.facts)}"
-            if not questions.is_right(asked, truth, said, {"lookups": [choice], "cannot": ""}):
+            if not questions.has_truth(asked, truth, said, {"lookups": [choice], "cannot": ""}):
                 wrong.append(f"{asked.id}: {asked.question} Right: {truth}. Kosh: {said}")
     return wrong
 
@@ -150,6 +150,8 @@ async def main(what: str, *more: str) -> None:
             await read_menus(database, more or SAMPLES)
         else:
             raise SystemExit(__doc__)
+    except ai.NoAnswer as problem:
+        raise SystemExit(problem.detail) from None
     finally:
         await database.close()
 

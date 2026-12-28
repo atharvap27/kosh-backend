@@ -31,7 +31,7 @@ NEEDED_FOR = {
     "supabase_url": "photos of dishes (online only)",
     "supabase_secret_key": "photos of dishes (online only), starts with sb_secret_",
     "gemini_key": "reading menus, Ask Kosh, ideas and posts",
-    "gemini_model": "another model than gemini-3.8-flash",
+    "gemini_model": "another model than gemini-3.5-flash-lite",
     "pickup_outlet": "the pickup website, if it is not for the demo restaurant",
     "demo_owner_mobile": "signing in to the demo restaurant",
 }

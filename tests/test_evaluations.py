@@ -28,6 +28,13 @@ def test_an_answer_needs_the_right_number():
     assert questions.is_right(unknown, None, "Kosh does not know that.", {"lookups": [], "cannot": "not-in-kosh"})
 
 
+def test_an_answer_needs_the_language_of_the_question():
+    hindi, hinglish, english = "कल **₹45,231** की बिक्री हुई।", "Kal **₹45,231** ki sale hui.", "You sold **₹45,231**."
+    for language, text in (("hindi", hindi), ("hinglish", hinglish), ("english", english)):
+        assert [questions.is_in(language, each) for each in (hindi, hinglish, english)].count(True) == 1
+        assert questions.is_in(language, text)
+
+
 def test_there_are_a_hundred_questions():
     every = questions.every()
     assert [each.id for each in every] == list(range(1, 101))
