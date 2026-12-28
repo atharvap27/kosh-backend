@@ -1,5 +1,6 @@
 """Restaurant A cannot reach anything of restaurant B: not through the API, and not even with SQL that forgets to ask."""
 
+import json
 import uuid
 
 import pytest
@@ -10,7 +11,7 @@ from tests.conftest import Place
 from tests.test_sales import BOTH, TODAY
 
 OURS = ("core", "restaurants", "identity", "kitchen", "menu", "floor", "messaging",
-        "customers", "orders", "billing", "payments", "cash", "printing", "stock", "staff", "promote")  # fmt: skip
+        "customers", "orders", "billing", "payments", "cash", "printing", "stock", "staff", "promote", "ai")  # fmt: skip
 # Tables without a restaurant, and why.
 WITHOUT_RESTAURANT = {
     "restaurants.plans": "the same for everyone",
@@ -147,6 +148,8 @@ A_POST = {
 }  # fmt: skip
 A_CUSTOMER = {"name": "Mine now", "birthday": None, "note": ""}
 # The same for the Back office.
+A_QUESTION = {"id": "00000000-0000-4000-8000-000000000001", "question": "Sales today?"}
+A_PLAN = {"message": None, "when": "x", "outlet": "x", "until": "2030-01-01", "extra": False}
 OFFICE_PATHS = {
     "/api/office/sales/{sale}": {}, "/api/office/sales/{sale}/refund": REFUND, "/api/office/sales/{sale}/void": {"reason": "x", "pin": "1234"},
     "/api/office/sales/{sale}/send": {"mobile": "9822000199"}, "/api/office/sales/{sale}/print": {}, "/api/office/prints/{job}/file": {},
@@ -162,6 +165,10 @@ OFFICE_PATHS = {
     "/api/office/purchase-orders/{order}/cancel": {}, "/api/office/purchase-orders/{order}/photo": {},
     "/api/office/purchase-orders/{order}/receive": {"lines": [], "billNumber": "", "payment": "later", "note": "", "photo": None},
     "/api/office/pay/{month}/payslips/{person}/send": {}, "/api/office/posts/{post}": A_POST,
+    "/api/office/conversations/{conversation}/questions": A_QUESTION, "/api/office/questions/{turn}": {}, "/api/office/actions/{turn}": {"numbers": [1]},
+    "/api/office/actions/{turn}/approve": {}, "/api/office/actions/{turn}/cancel": {}, "/api/office/actions/{turn}/undo": {},
+    "/api/office/ideas/{idea}": {}, "/api/office/ideas/{idea}/approve": A_PLAN, "/api/office/ideas/{idea}/dismiss": {"because": "x"},
+    "/api/office/ideas/{idea}/bring-back": {}, "/api/office/offers/{offer}/refuse": {}, "/api/office/posts/words/{wording}": {},
     "/api/office/posts/{post}/publish": {"channels": ["whatsapp"], "at": None}, "/api/office/posts/{post}/unschedule": {},
 }  # fmt: skip
 WITHOUT_OWN_ID = {
@@ -269,6 +276,22 @@ async def test_the_back_office_does_not_find_things_of_others(place, other_resta
 
     ids["post"] = str(uuid.uuid4())
     await office.do("PUT", f"/office/posts/{ids['post']}", A_POST)
+    ids["conversation"], ids["turn"], ids["wording"], ids["idea"], ids["offer"] = (str(uuid.uuid4()) for _ in range(5))
+    question = {"id": ids["turn"], "question": "Change Dal to 220"}
+    await office.do("POST", f"/office/conversations/{ids['conversation']}/questions", question)
+    await office.do("POST", "/office/posts/words", {"id": ids["wording"], "offer": "Dal at ₹179"})
+    async with database.transaction(await _restaurant_id(database, other_restaurant)) as tx:
+        facts = json.dumps({"people": 10, "agreed": 10, "average": 1, "back": 1, "favourites": [], "restaurant": "x"})
+        await tx.run(
+            "insert into ai.ideas (id, restaurant_id, outlet_id, kind, subject, facts, title, reason, why, worth)"
+            " select :id, restaurant_id, id, 'invite-back', 'away', cast(:facts as jsonb), 'x', 'x', 'x', 1 from restaurants.outlets",
+            id=ids["idea"], facts=facts,
+        )  # fmt: skip
+        await tx.run(
+            "insert into promote.offers (id, restaurant_id, outlet_id, kind, subject, offer, title, reason, expected)"
+            " select :id, restaurant_id, id, 'dish', 'x', 'x', 'x', 'x', '' from restaurants.outlets",
+            id=ids["offer"],
+        )
 
     async def everything():
         paths = (
@@ -282,6 +305,8 @@ async def test_the_back_office_does_not_find_things_of_others(place, other_resta
             "suppliers",
             "purchase-orders",
             "promote",
+            "conversations",
+            "ideas?status=waiting",
             f"sales/{bill['id']}",
             "dashboard?" + BOTH,
         )
@@ -336,6 +361,11 @@ async def test_only_the_right_app_gets_in(restaurant, app, browser):
         "supplier",
         "order",
         "post",
+        "conversation",
+        "turn",
+        "idea",
+        "offer",
+        "wording",
     )
     ids |= {name: str(uuid.uuid4()) for name in names} | {
         "day": "2026-01-01",
@@ -375,7 +405,8 @@ async def test_only_the_right_app_gets_in(restaurant, app, browser):
         "/api/office/customers": A_CUSTOMER | {"id": ids["bill"], "mobile": "9822000199", "agreed": False},
         "/api/office/customer-groups": {"id": ids["bill"], "name": "x", "rule": {"kind": "visits", "value": 1}},
         "/api/office/loyalty": (await office.get("/office/loyalty"))["settings"], "/api/office/contacts/columns": {"index": 0, "goesTo": "Name"},
-        "/api/office/contacts/people": {"agreed": False},
+        "/api/office/contacts/people": {"agreed": False}, "/api/office/menu/import/save": {"dishes": [], "goesOn": False},
+        "/api/office/posts/words": {"id": ids["post"], "offer": "x"}, "/api/office/offers/restore": {"id": None},
         "/api/office/stock": {"items": [item]}, "/api/office/wastage": {"itemId": ids["item"], "quantity": 1, "reason": "x"}, "/api/office/purchase-orders/cover": [],
         "/api/office/attendance": {"day": str(TODAY), "marks": {ids["person"]: "present"}}, "/api/office/shifts": {"person": ids["person"], "day": str(TODAY), "shift": "day"},
         "/api/office/pay/{month}/paid": {"people": [ids["person"]], "paid": True}, "/api/office/pay/{month}/exports": {"format": "excel"},
@@ -390,6 +421,9 @@ async def test_only_the_right_app_gets_in(restaurant, app, browser):
         "/api/office/customer-groups/count": "?kind=visits&value=1",
         "/api/office/contacts": "?file=x",
         "/api/office/attendance": "?month=2026-01",
+        "/api/office/ideas": "?status=waiting",
+        "/api/office/menu/import/files": "?name=x.jpg",
+        "/api/office/menu/import/page": "?name=x.jpg",
     }
     for route in _routes(app):
         if route.path in for_strangers:
@@ -399,9 +433,9 @@ async def test_only_the_right_app_gets_in(restaurant, app, browser):
                 path = route.path.removeprefix("/api").format(**ids) + questions.get(
                     route.path, f"?{BOTH}" if "/office/" in route.path else ""
                 )
-                if method == "POST" and route.path in FILES:
+                if method != "GET" and route.path in FILES:
                     headers = {"Idempotency-Key": ids["bill"], "Content-Type": "application/octet-stream"}
-                    answer = await browser(name).http.post(path, content=b"x", headers=headers)
+                    answer = await browser(name).http.request(method, path, content=b"x", headers=headers)
                 else:
                     answer = await browser(name).ask(method, path, bodies.get(route.path))
                 assert answer.status_code == 401, (method, route.path, answer.status_code, answer.text)
@@ -413,6 +447,8 @@ FILES = (
     "/api/office/stock/sheet",
     "/api/office/purchase-orders/photos",
     "/api/office/posts/photos",
+    "/api/office/menu/import/files",
+    "/api/office/menu/import/page",
 )
 
 

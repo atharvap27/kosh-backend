@@ -5,7 +5,6 @@ from dataclasses import dataclass
 from datetime import date, timedelta
 from uuid import UUID
 
-import structlog
 from pydantic import BaseModel, Field
 
 from kosh import ai, kitchen, stock
@@ -17,12 +16,11 @@ from kosh.billing.figures import Period
 from kosh.core.context import Context
 from kosh.core.database import Database
 from kosh.core.words import amount_of, money
-from kosh.counter import Here, here, store, team
+from kosh.counter import Here, store, team
 from kosh.customers import AWAY_AFTER, people
 from kosh.menu import editing
 from kosh.stock import recipes
 
-log = structlog.get_logger("kosh")
 WEEKS = 4
 DAYS = WEEKS * 7
 MOST_OF_A_KIND = 2
@@ -200,14 +198,19 @@ async def invite_back(look: Look) -> list[Idea]:
 KINDS = {"pair": pairs, "buy-less": buy_less, "extra-captain": extra_captain, "invite-back": invite_back}
 
 
-async def find(context: Context, place: Here) -> list[Idea]:
-    """Only new ones, the best of each kind."""
+async def start(context: Context, place: Here) -> Look | None:
+    """None before there are four weeks of bills."""
     last = place.opening_day - timedelta(days=1)
     period = Period([place.outlet], last - timedelta(days=DAYS - 1), last)
     if not await figures.has_any(context, [place.outlet], period.first + timedelta(days=1)):
-        return []
+        return None
     known = store.share(await store.food_cost(context, [place.outlet], period.first, last), place.outlet)
-    look = Look(context, place, period, known if known is not None else USUAL_FOOD_SHARE, known is not None)
+    return Look(context, place, period, known if known is not None else USUAL_FOOD_SHARE, known is not None)
+
+
+async def find(look: Look) -> list[Idea]:
+    """Only new ones, the best of each kind."""
+    context, place = look.context, look.place
     not_now = await ideas.forget_old(context, place.opening_day)
     found: list[Idea] = []
     for kind_name, kind in KINDS.items():
@@ -235,7 +238,7 @@ and a first version of the words. Write the words better: friendly, plain Englis
 )
 
 
-async def _worded(database: Database, restaurant: UUID, idea: Idea) -> Idea:
+async def worded(database: Database, restaurant: UUID, idea: Idea) -> Idea:
     """With Gemini's words if they are true, otherwise with our own."""
     data = {"idea": idea.title, "reason": idea.reason, "why": idea.why}
     try:
@@ -248,33 +251,3 @@ async def _worded(database: Database, restaurant: UUID, idea: Idea) -> Idea:
         return text.strip() if 0 < len(text.strip()) <= 400 and is_true_to(text, sources) else own
 
     return idea._replace(reason=better(idea.reason, words.reason), why=better(idea.why, words.why))
-
-
-async def look(database: Database, restaurant: UUID, outlet: UUID) -> int:
-    """How many new ideas there are. Gemini is asked between two transactions, because it may take long."""
-    async with database.transaction(restaurant) as tx:
-        context = Context(tx, restaurant=restaurant, outlet=outlet)
-        found = await find(context, await here(context))
-    worded = [await _worded(database, restaurant, idea) for idea in found]
-    async with database.transaction(restaurant) as tx:
-        context = Context(tx, restaurant=restaurant, outlet=outlet)
-        await ideas.add(context, worded)
-        await ideas.looked(context, (await here(context)).calendar_day)
-        if worded:
-            context.changed("ideas")
-    await context.after_saving()
-    return len(worded)
-
-
-async def look_everywhere(database: Database) -> None:
-    """For the clock. It looks often, because a free server is not awake every night, but at each outlet once a day."""
-    async with database.transaction() as tx:
-        rows = await tx.all("select * from ai.outlets_to_look_at()")
-    for row in rows:
-        try:
-            await look(database, row.restaurant_id, row.outlet_id)
-        except Exception as error:
-            log.error("no ideas for an outlet", outlet=str(row.outlet_id), exc_info=error)
-            async with database.transaction(row.restaurant_id) as tx:
-                context = Context(tx, restaurant=row.restaurant_id, outlet=row.outlet_id)
-                await ideas.looked(context, (await here(context)).calendar_day)

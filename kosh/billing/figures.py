@@ -85,6 +85,17 @@ async def by_hour(context: Context, period: Period, zone: str) -> dict[int, int]
     return {row.hour: row.total for row in rows}
 
 
+async def by_hour_of_day(context: Context, period: Period, zone: str, hours: tuple[int, int]) -> dict[date, int]:
+    """What each day sold between two hours of the clock."""
+    rows = await context.tx.all(
+        "select b.business_day as day, sum(b.total)::bigint as total from billing.bills b"  # noqa: S608
+        f" where {COUNTED} and extract(hour from b.finished_at at time zone :zone) >= :from"
+        " and extract(hour from b.finished_at at time zone :zone) < :to group by 1",
+        **period.values, **{"zone": zone, "from": hours[0], "to": hours[1]},
+    )  # fmt: skip
+    return {row.day: row.total for row in rows}
+
+
 async def bills_by_hour(context: Context, period: Period, zone: str) -> dict[int, int]:
     """How many bills were finished in each hour of the clock."""
     rows = await context.tx.all(

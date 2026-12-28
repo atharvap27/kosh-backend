@@ -10,12 +10,8 @@ create table promote.offers (
   title text not null,
   reason text not null,
   expected text not null,
-  headline text not null,
-  line text not null,
-  headline_hindi text not null default '',
-  line_hindi text not null default '',
-  -- Codes of the dishes on the poster.
-  dishes integer[] not null default '{}',
+  -- Paise a month or a day that it may bring. For the order only.
+  worth bigint not null default 0,
   state text not null default 'open' check (state in ('open', 'refused')),
   -- A festival is over after its day.
   until date,

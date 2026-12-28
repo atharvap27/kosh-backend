@@ -56,6 +56,7 @@ async def test_dishes_get_their_numbers_letters_and_gst(restaurant):
         "runningOut": 0,
         "working": 1,
         "scheduledPosts": 0,
+        "ideas": 0,
     }
 
 

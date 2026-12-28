@@ -130,6 +130,7 @@ async def test_wrong_input_never_repeats_what_was_typed(restaurant):
         {"KOSH_SAMPLE_DATA_ONLY": "false"},
         {"KOSH_ALLOWED_ORIGINS": ""},
         {"KOSH_SIMULATED_PAYMENTS": "true"},
+        {"KOSH_SIMULATED_AI": "true"},
         {"KOSH_RAZORPAY_KEY_ID": "rzp_live_1", "KOSH_RAZORPAY_KEY_SECRET": "s"},
     ],
 )
@@ -144,6 +145,7 @@ def test_unsafe_settings_do_not_start_online(monkeypatch, change):
     }  # fmt: skip
     monkeypatch.delenv("KOSH_MIGRATE_DATABASE_URL")
     monkeypatch.delenv("KOSH_SIMULATED_PAYMENTS")
+    monkeypatch.delenv("KOSH_SIMULATED_AI")
     monkeypatch.delenv("KOSH_FILES_FOLDER")
     for name, value in good.items():
         monkeypatch.setenv(name, value)

@@ -5,8 +5,8 @@ from uuid import UUID
 
 from celery import Celery
 
-from kosh.assistant import asking  # noqa: F401 - brings its job
-from kosh.assistant.ideas import finding
+from kosh.assistant import asking, writing  # noqa: F401 - bring their jobs
+from kosh.assistant.ideas import looking
 from kosh.core import jobs
 from kosh.core.database import Database
 from kosh.core.logs import set_up_logs
@@ -111,7 +111,7 @@ def let_points_run_out() -> None:
 
 @celery.task(name="kosh.look_for_ideas")
 def look_for_ideas() -> None:
-    asyncio.run(finding.look_everywhere(_database()))
+    asyncio.run(looking.look_everywhere(_database()))
 
 
 @celery.task(name="kosh.forget_old")

@@ -6,7 +6,7 @@ from datetime import date, timedelta
 import pytest
 
 from kosh.ai import stand_in
-from kosh.assistant.ideas import deciding, finding, showing
+from kosh.assistant.ideas import deciding, finding, looking, showing
 from kosh.core.context import Context
 from kosh.counter import store as steps
 from tests.conftest import problem
@@ -42,7 +42,7 @@ async def look(place, database):
     restaurant = await id_of(database, place.restaurant)
     async with database.transaction(restaurant) as tx:
         outlet = await tx.value("select id from restaurants.outlets")
-    return await finding.look(database, restaurant, outlet)
+    return await looking.look(database, restaurant, outlet)
 
 
 async def waiting(office):

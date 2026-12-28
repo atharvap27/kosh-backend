@@ -84,8 +84,16 @@ def _write(data: Data, _: Sequence[File]) -> dict[str, object]:
     return {"text": data["plain answer"], "next": ["Which dish sold most this month?", "What runs out soon?"]}
 
 
+def _post(data: Data, _: Sequence[File]) -> dict[str, object]:
+    offer, place = data["offer"], f"{data['restaurant']}, {data['outlet']}"
+    return {
+        "headline": offer.split(" at ₹")[0][:40], "lines": data["outlet"], "headline_hindi": "ख़ास आपके लिए", "lines_hindi": data["outlet"],
+        "caption": f"{offer}. Come hungry, leave happy. Only at {place}.", "caption_hindi": f"{offer}। भूखे आइए, ख़ुश होकर जाइए। {place}.",
+    }  # fmt: skip
+
+
 ANSWERS: dict[str, Callable[[Data, Sequence[File]], Mapping[str, object]]] = {
-    "menu.page": _menu_page, "ask.choose": _choose, "ask.write": _write,
+    "menu.page": _menu_page, "ask.choose": _choose, "ask.write": _write, "post.words": _post,
     "ideas.words": lambda data, _: {"reason": data["reason"], "why": data["why"]},
 }  # fmt: skip
 
