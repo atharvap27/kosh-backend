@@ -181,7 +181,12 @@ class _Outlet:
                 came_on = self.today - timedelta(days=order["receivedAgo"])
             total = 0
             for position, (item, quantity, came) in enumerate(order["lines"], 1):
-                came = None if came is None else received.get((order_id.int, item), 0)
+                if came is not None:
+                    # Never more than there was room for. What was short stays short.
+                    short, came = quantity - came, received.get((order_id.int, item), 0)
+                    quantity = came + short
+                if quantity == 0:
+                    continue
                 total += stock.worth(prices[item], came or 0)
                 lines.append({
                     "restaurant_id": self.context.restaurant_id, "order_id": order_id, "position": position, "item_id": demo_id("item", item),

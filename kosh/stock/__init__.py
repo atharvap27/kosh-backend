@@ -198,7 +198,7 @@ async def levels(context: Context, kitchen: Kitchen) -> list[Item]:
     """Everything in the store, with what runs out first at the top."""
     rows = await context.tx.all(
         "select i.id, i.name, i.unit, i.kind, o.place, greatest(o.quantity, 0) as quantity, o.price, o.price_before, o.supplier_id,"
-        " coalesce(s.name, '') as supplier,"
+        " coalesce(s.name, '') as supplier, (exists (select from stock.recipe_lines where item_id = i.id) and not exists (select from stock.entries where outlet_id = o.outlet_id and item_id = i.id and kind = 'use')) as is_new,"
         " (select coalesce(sum(l.quantity), 0)::bigint from stock.purchase_order_lines l join stock.purchase_orders p on p.id = l.order_id"
         "   where l.item_id = i.id and p.outlet_id = :outlet and p.status in ('sent', 'confirmed')) as coming,"
         " (select l.quantity from stock.purchase_order_lines l join stock.purchase_orders p on p.id = l.order_id"
@@ -215,10 +215,10 @@ async def levels(context: Context, kitchen: Kitchen) -> list[Item]:
         how = urgency(at, kitchen)
         usual = usual_order(used, row.kind, row.last_ordered)
         facts = row._asdict()
-        del facts["last_ordered"]
+        del facts["last_ordered"], facts["is_new"]
         items.append(
             Item(
-                **facts, runs_out_at=at, is_learning=row.id in uses and not used.is_known, urgency=how,
+                **facts, runs_out_at=at, is_learning=row.is_new or (row.id in uses and not used.is_known), urgency=how,
                 used_each_day=round(used.each_day), usual_order=usual, suggested=usual if how != "good" and not row.coming else 0,
             )
         )  # fmt: skip

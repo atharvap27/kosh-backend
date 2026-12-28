@@ -89,6 +89,7 @@ async def test_a_paid_bill_takes_its_food_out_once(place, store, database):
     assert await store.left() == 10 * KG, "nothing leaves before the bill is paid"
     await place.pay(bill, 47300)
     assert (await store.left(), await store.left(store.paneer)) == (9600, 1900)
+    assert (await store.office.get("/office/stock"))[0]["isLearning"], "two weeks of bills are needed"
     [line, opening] = await store.moves()
     assert (line["kind"], line["change"], line["left"], line["dishes"]) == ("use", -400, 9600, 1)
     assert (opening["kind"], opening["change"]) == ("opening", 10 * KG)
