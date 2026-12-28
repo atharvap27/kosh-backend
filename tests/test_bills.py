@@ -185,4 +185,4 @@ async def test_the_pdf(place):
     bill = await place.seat("T1", "Dal", "Naan")
     job = await place.paper(bill)
     answer = await place.till.ask("GET", f"/prints/{job['id']}/file")
-    assert answer.content.startswith(b"%PDF") and "Counter - Bill S1.pdf" in answer.headers["Content-Disposition"]
+    assert answer.content.startswith(b"%PDF") and "Counter%20-%20Bill%20S1.pdf" in answer.headers["Content-Disposition"]

@@ -6,7 +6,24 @@ from contextlib import asynccontextmanager
 from fastapi import APIRouter, FastAPI, Request, Response
 from fastapi.routing import APIRoute
 
-from kosh.api import bills, day, devices, guests, incoming, kitchen, live, office, payments
+from kosh.api import (
+    bills,
+    customers,
+    dashboard,
+    day,
+    devices,
+    guests,
+    incoming,
+    kitchen,
+    live,
+    menu,
+    office,
+    payments,
+    people,
+    reports,
+    sales,
+    settings,
+)
 from kosh.api.access import address_of, way_of
 from kosh.core.database import Database
 from kosh.core.live import LiveChannel
@@ -46,7 +63,24 @@ def create_app() -> FastAPI:
     install_problem_answers(app)
 
     api = APIRouter(prefix="/api")
-    for part in (devices, bills, incoming, kitchen, payments, day, office, guests, live):
+    for part in (
+        devices,
+        bills,
+        incoming,
+        kitchen,
+        payments,
+        day,
+        office,
+        menu,
+        customers,
+        people,
+        dashboard,
+        sales,
+        reports,
+        settings,
+        guests,
+        live,
+    ):
         api.include_router(part.router)
 
     @api.get("/health")
@@ -76,7 +110,7 @@ def create_app() -> FastAPI:
         changed = getattr(request.state, "changed", None)
         if changed is not None:
             response.headers["X-Kosh-Changed"] = ",".join(changed)
-        response.headers["Cache-Control"] = "no-store"
+        response.headers.setdefault("Cache-Control", "no-store")
         response.headers["X-Content-Type-Options"] = "nosniff"
         return response
 

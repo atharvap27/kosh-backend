@@ -11,24 +11,16 @@ from sqlalchemy import Row
 
 from kosh import billing, cash, customers, kitchen, payments, printing
 from kosh.core.context import Context
-from kosh.core.problems import not_found
+from kosh.core.problems import not_found, refused
 from kosh.core.times import now
+from kosh.core.words import money
 from kosh.counter import Here, here
 from kosh.counter.bills import print_bill
 from kosh.printing.paper import HUGE, LARGE, Paper, printed
+from kosh.printing.printers import printers
 
 MODES = {"upi": "UPI", "cash": "Cash", "card": "Card", "online": "Online", "later": "On account"}
 SERVE = {"with-mains": "Serve with the mains", "after-mains": "Serve after the mains"}
-
-
-def money(paise: int) -> str:
-    """₹1,24,500.50, grouped the Indian way. Whole rupees go without paise."""
-    rupees, rest = divmod(abs(paise), 100)
-    text = str(rupees)
-    head, tail = text[:-3], text[-3:]
-    while head:
-        head, tail = head[:-2], f"{head[-2:]},{tail}"
-    return f"{'-' if paise < 0 else ''}₹{tail}{f'.{rest:02d}' if rest else ''}"
 
 
 def _when(at: datetime, zone: str) -> str:
@@ -57,19 +49,61 @@ async def print_now(context: Context, kind: printing.Kind, subject: UUID | int, 
 async def file_of(context: Context, job: UUID) -> tuple[str, bytes]:
     """The name and the content of the PDF. The name starts with the printer that it is for."""
     row, outlet = await printing.job_of(context, job), await here(context)
-    make = {"bill": _bill, "kot": _kot, "z-report": _z_report}[row.kind]
-    name, draw = await make(context, outlet, row)
     # The kitchen's paper is always wide.
     size = "80 mm" if row.printer == "kitchen" else outlet.details.paper
-    return f"{row.printer.title()} - {name}.pdf", await asyncio.to_thread(printed, size, draw)
+    named = await printers(context, outlet.outlet)
+    if row.kind == "kot":
+        name, slips = await _kots(context, outlet, row, [each for each in named if each.prints == "kots"])
+        return f"{', '.join(slips)} - {name}.pdf", await asyncio.to_thread(printed, size, list(slips.values()))
+    printer = next((each.name for each in named if each.prints == "bills"), row.printer.title())
+    if row.kind == "bill":
+        name, draw = await _bill(context, outlet, row.subject_id, is_duplicate=row.is_duplicate)
+    else:
+        name, draw = await _z_report(context, outlet, row.subject_id)
+    draws = [draw]
+    if row.kind == "bill" and outlet.details.kitchen_prices and not row.is_duplicate:
+        draws.append(_kitchen_copy(draw))
+    return f"{printer} - {name}.pdf", await asyncio.to_thread(printed, size, draws)
+
+
+def _kitchen_copy(draw: Callable[[Paper], None]) -> Callable[[Paper], None]:
+    def copy(paper: Paper) -> None:
+        paper.text("KITCHEN COPY", size=LARGE, bold=True, align="C")
+        draw(paper)
+
+    return copy
 
 
 type Drawn = tuple[str, Callable[[Paper], None]]
 
 
+async def sample_bill(context: Context) -> tuple[str, bytes]:
+    """The last bill once more, with the look that is saved now."""
+    outlet = await here(context)
+    bill = await billing.last_finished(context, outlet.outlet)
+    if bill is None:
+        raise refused("Make a first bill at the counter. Then you can print a sample here.")
+    name, draw = await _bill(context, outlet, bill.id, is_duplicate=True)
+    return f"Sample - {name}.pdf", await asyncio.to_thread(printed, outlet.details.paper, [draw])
+
+
+async def test_slip(context: Context, printer: UUID) -> tuple[str, bytes]:
+    outlet = await here(context)
+    name = next((each.name for each in await printers(context, outlet.outlet) if each.id == printer), None)
+    if name is None:
+        raise not_found("This printer")
+
+    def draw(paper: Paper) -> None:
+        paper.text(name, size=LARGE, bold=True, align="C")
+        paper.rule()
+        paper.text(f"This is a test. दाल, {money(124050)}", align="C")
+
+    return f"{name} - Test.pdf", await asyncio.to_thread(printed, outlet.details.paper, [draw])
+
+
 # ---------- a bill
-async def _bill(context: Context, outlet: Here, job: Row[Any]) -> Drawn:
-    bill, lines, taxes, _ = await billing.paper(context, job.subject_id)
+async def _bill(context: Context, outlet: Here, bill_id: UUID, *, is_duplicate: bool) -> Drawn:
+    bill, lines, taxes, _ = await billing.paper(context, bill_id)
     paid = (await payments.of_orders(context, [bill.order_id]))[bill.order_id]
     guest = (await customers.by_ids(context, [bill.customer_id])).get(bill.customer_id) if bill.customer_id else None
     replaces, details = await billing.old_numbers(context, bill.id), outlet.details
@@ -89,7 +123,7 @@ async def _bill(context: Context, outlet: Here, job: Row[Any]) -> Drawn:
         )
         if replaces:
             paper.text(f"Replaces bill {', '.join(replaces)}")
-        if job.is_duplicate:
+        if is_duplicate:
             paper.text("DUPLICATE", bold=True, align="C")
         if bill.state == "cancelled" or bill.state == "replaced":
             paper.text("CANCELLED", size=LARGE, bold=True, align="C")
@@ -166,26 +200,41 @@ def _bill_sums(paper: Paper, bill: Row[Any], taxes: Sequence[Row[Any]]) -> None:
 
 
 # ---------- a kitchen ticket
-async def _kot(context: Context, outlet: Here, job: Row[Any]) -> Drawn:
+async def _kots(
+    context: Context, outlet: Here, job: Row[Any], named: Sequence[Row[Any]]
+) -> tuple[str, dict[str, Callable[[Paper], None]]]:
+    """One slip for each printer that gets some of these dishes. What no printer takes goes to "Kitchen"."""
     ticket = await kitchen.ticket_by_id(context, job.subject_id)
+    lines, slips = ticket.lines or [], {}
+    for printer in named:
+        own = [line for line in lines if printer.station in (None, line["station"])]
+        if own:
+            slips[printer.name] = _kot(ticket, own, outlet.zone)
+    taken = {printer.station for printer in named}
+    left = [] if None in taken else [line for line in lines if line["station"] not in taken]
+    if left or not slips:
+        slips[job.printer.title()] = _kot(ticket, left, outlet.zone)
+    return f"KOT {ticket.number}", slips
 
+
+def _kot(ticket: Row[Any], lines: list[dict[str, Any]], zone: str) -> Callable[[Paper], None]:
     def draw(paper: Paper) -> None:
         paper.text(ticket.place, size=HUGE, bold=True, align="C")
-        paper.text(f"KOT {ticket.number}, {_when(ticket.sent_at, outlet.zone)}", align="C")
+        paper.text(f"KOT {ticket.number}, {_when(ticket.sent_at, zone)}", align="C")
         paper.text(ticket.asked_by, align="C")
         paper.text(SERVE.get(ticket.serve or "", ""), bold=True, align="C")
         paper.rule()
-        for line in ticket.lines or []:
+        for line in lines:
             words = f"{line['quantity']} x {line['name']}{' - CANCELLED' if line['cancelled'] else ''}"
             paper.text(words, size=LARGE, bold=True)
             paper.text(line["details"], size=10)
 
-    return f"KOT {ticket.number}", draw
+    return draw
 
 
 # ---------- the end of a day
-async def _z_report(context: Context, outlet: Here, job: Row[Any]) -> Drawn:
-    row = await cash.report_by_id(context, job.subject_id)
+async def _z_report(context: Context, outlet: Here, report_id: UUID) -> Drawn:
+    row = await cash.report_by_id(context, report_id)
     report, more = row.report["report"], row.report["details"]
 
     def draw(paper: Paper) -> None:
@@ -217,6 +266,9 @@ async def _z_report(context: Context, outlet: Here, job: Row[Any]) -> Drawn:
         paper.pair(f"Not paid, {report['unpaid']['bills']} bills", money(report["unpaid"]["amount"]))
         paper.pair("Discounts", money(report["discounts"]))
         paper.pair(f"Voids, {report['voids']['bills']} bills", money(report["voids"]["amount"]))
+        # Reports from before phase 4 do not have this line.
+        if report.get("refunds", {}).get("amount"):
+            paper.pair(f"Refunds, {report['refunds']['bills']} bills", money(report["refunds"]["amount"]))
         for till in more["tills"]:
             paper.rule()
             paper.text(f"Cash of {till['name']}", bold=True)

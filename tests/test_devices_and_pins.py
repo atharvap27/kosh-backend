@@ -159,4 +159,4 @@ async def test_a_pin_is_never_stored_or_sent_back(restaurant, database):
         await tx.enter_restaurant(
             await tx.value("select restaurant_id from identity.owner_of(:mobile)", mobile=restaurant.mobile)
         )
-        assert (await tx.value("select pin_hash from identity.people")).startswith("$argon2id$")
+        assert (await tx.value("select pin_hash from identity.people where title = 'Cashier'")).startswith("$argon2id$")

@@ -28,6 +28,8 @@ NEEDED_FOR = {
     "razorpay_key_id": "test payments, starts with rzp_test_",
     "razorpay_key_secret": "test payments",
     "razorpay_webhook_secret": "test payments (online only)",
+    "supabase_url": "photos of dishes (online only)",
+    "supabase_secret_key": "photos of dishes (online only), starts with sb_secret_",
     "pickup_outlet": "the pickup website, if it is not for the demo restaurant",
     "demo_owner_mobile": "signing in to the demo restaurant",
 }
@@ -45,7 +47,9 @@ def check_settings() -> None:
         for each in error.errors(include_input=False, include_url=False, include_context=False):
             print("  problem:", ".".join(str(part) for part in each["loc"]), each["msg"])
         sys.exit(1)
-    print(f"\n  Place: {settings.place}. Messages: {settings.messages}. Payments: {settings.payments}.")
+    print(
+        f"\n  Place: {settings.place}. Messages: {settings.messages}. Payments: {settings.payments}. Photos: {settings.files}."
+    )
     if settings.sample_data_only:
         print("  Only sample data may be in this database.")
 

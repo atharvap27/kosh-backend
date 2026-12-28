@@ -56,7 +56,8 @@ class NeedsApproval(Problem):
 async def approvers(context: Context, action: Action) -> list[Row[Any]]:
     """Who may agree to this here."""
     here = await people.people_at(context, context.outlet_id, RIGHT_FOR.get(action, "bill.void"))
-    return [row for row in here if _may_agree(action, await people.rights_of(context, row.id))]
+    may = [row for row in here if _may_agree(action, await people.rights_of(context, row.id))]
+    return [*may, *await people.owners_with_pin(context)]
 
 
 async def approve(

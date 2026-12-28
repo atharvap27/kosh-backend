@@ -1,0 +1,180 @@
+"""Customers in the Back office."""
+
+from datetime import date
+from typing import Annotated, Literal
+from uuid import UUID
+
+from pydantic import Field, StringConstraints
+
+from kosh.api.bill_shapes import Due
+from kosh.api.shapes import Mobile, Name, Shape, Text
+
+type Group = Literal["Regular", "New", "Not seen lately"]
+type ContactField = Literal["Name", "Mobile", "Birthday", "Notes for staff", "Do not use"]
+# "14 January"
+Birthday = Annotated[str, StringConstraints(strip_whitespace=True, max_length=20)]
+
+
+class CustomerRow(Shape):
+    id: UUID
+    mobile: str
+    name: str
+    visits: int
+    spent: int
+    last_visit: date | None
+    since: date
+    likes: str | None
+    group: Group | None
+    agreed: bool
+    points: int
+    note: str
+    birthday: str | None
+
+
+class Owing(Shape):
+    id: UUID
+    name: str
+    amount: int
+
+
+class GroupCounts(Shape):
+    all: int
+    regular: int
+    away: int
+    new: int
+
+
+class CustomerList(Shape):
+    # Those who came last first, at most 500.
+    people: list[CustomerRow]
+    more: int
+    counts: GroupCounts
+    owing: list[Owing]
+
+
+class Visit(Shape):
+    # Null while the bill is open.
+    day: date | None
+    place: str
+    # The dearest first.
+    dishes: list[str]
+    amount: int | None
+
+
+class Favourite(Shape):
+    dish: str
+    times: int
+
+
+class CustomerProfile(CustomerRow):
+    average_bill: int
+    dues: list[Due]
+    history: list[Visit]
+    favourites: list[Favourite]
+
+
+class NewCustomerDetails(Shape):
+    id: UUID
+    mobile: Mobile
+    name: Name
+    birthday: Birthday | None
+    note: Text
+    agreed: bool
+
+
+class CustomerDetails(Shape):
+    name: Name
+    birthday: Birthday | None
+    note: Text
+
+
+class CustomerNote(Shape):
+    note: Text
+
+
+class Consent(Shape):
+    agreed: bool
+
+
+class CustomerMessage(Shape):
+    text: Annotated[str, StringConstraints(strip_whitespace=True, min_length=3, max_length=1000)]
+
+
+# ---------- groups
+class NumberRule(Shape):
+    kind: Literal["visits", "away", "average"]
+    value: Annotated[int, Field(ge=1, le=1_000_000)]
+
+
+class DishRule(Shape):
+    kind: Literal["likes"]
+    dish: Annotated[str, StringConstraints(min_length=1, max_length=80)]
+
+
+GroupRule = Annotated[NumberRule | DishRule, Field(discriminator="kind")]
+
+
+class CustomerGroup(Shape):
+    id: str
+    name: str
+    # Null for the groups that Kosh always has.
+    rule: GroupRule | None
+    people: int
+    can_message: int
+    # In this month.
+    spent: int
+
+
+class NewGroup(Shape):
+    id: UUID
+    name: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=40)]
+    rule: GroupRule
+
+
+# ---------- points
+class LoyaltyRules(Shape):
+    on: bool
+    rupees_per_point: Annotated[int, Field(ge=1, le=100_000)]
+    points_per_rupee: Annotated[int, Field(ge=1, le=1000)]
+    use_from: Annotated[int, Field(ge=0, le=100_000)]
+    # Months after which points expire, or null for never.
+    expiry: Literal[6, 12, 24] | None
+
+
+class LoyaltyResult(Shape):
+    settings: LoyaltyRules
+    # In this month.
+    given: int
+    used: int
+    guests: int
+
+
+# ---------- contacts from a file
+class ContactColumn(Shape):
+    name: str
+    goes_to: ContactField
+    example: str
+
+
+class ContactImport(Shape):
+    file: str
+    rows: int
+    ready: int
+    known: int
+    wrong: int
+    columns: list[ContactColumn]
+
+
+class ColumnChoice(Shape):
+    index: Annotated[int, Field(ge=0, lt=40)]
+    goes_to: ContactField
+
+
+class WrongContacts(Shape):
+    columns: list[str]
+    rows: list[list[str]]
+
+
+class AddContacts(Shape):
+    # Whether all of them said yes to offers.
+    agreed: bool

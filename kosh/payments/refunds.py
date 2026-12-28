@@ -1,40 +1,97 @@
 """Money that goes back. Each refund has one record, and its ID stops the payment company from paying twice."""
 
+from collections.abc import Sequence
+from dataclasses import dataclass
 from datetime import date
+from typing import Any
 from uuid import UUID, uuid7
 
 import structlog
+from sqlalchemy import Row
 
 from kosh.core import checks
 from kosh.core.context import Context
 from kosh.core.database import Database
 from kosh.core.jobs import job
-from kosh.payments import gateway
+from kosh.payments import Method, gateway
 
 log = structlog.get_logger("kosh")
 
 
-async def start(context: Context, payment: UUID, reason: str, day: date) -> str:
-    """The whole payment goes back. The answer is the number that the guest reads, such as "RF-0001"."""
-    row = await context.tx.one("select outlet_id, amount from payments.payments where id = :id", id=payment)
+@dataclass(frozen=True)
+class Back:
+    """One part of the money of a credit note."""
+
+    payment: UUID
+    amount: int
+    method: Method
+    # By the payment company. Otherwise a person gives it: from the till, or in their own bank app.
+    by_company: bool
+
+
+async def start(context: Context, payment: UUID, reason: str, day: date, amount: int | None = None) -> str:
+    """The whole payment goes back, or a part that no bill needed. The answer is the number that the guest reads, such as "RF-0001"."""
+    row = await context.tx.one("select amount, method from payments.payments where id = :id", id=payment)
     if row is None:
         raise RuntimeError("There is no such payment")
-    await context.tx.run("select pg_advisory_xact_lock(hashtextextended(:id, 9))", id=str(row.outlet_id))
-    refund = uuid7()
+    return await _add(context, Back(payment, amount or row.amount, row.method, by_company=True), reason, day)
+
+
+async def left_of(context: Context, order: UUID) -> Sequence[Row[Any]]:
+    """The payments of a bill that did not go back yet, oldest first: `id`, `method`, `provider`, `drawer_id` and `left`."""
+    return await context.tx.all(
+        "select * from (select p.id, p.method, p.provider, p.drawer_id, p.at, p.amount - p.extra - coalesce((select sum(r.amount)"
+        " from payments.refunds r where r.payment_id = p.id and r.credit_note_id is not null and r.state <> 'failed'), 0) as left"
+        " from payments.payments p where p.order_id = :order) p where p.left > 0 order by p.at, p.id",
+        order=order,
+    )
+
+
+async def give_back(
+    context: Context, credit_note: UUID, back: Back, reason: str, day: date, drawer: UUID | None = None
+) -> None:
+    """Money for a credit note. What a person gives back by hand is done at once."""
+    await _add(context, back, reason, day, credit_note, drawer)
+
+
+async def _add(
+    context: Context, back: Back, reason: str, day: date, credit_note: UUID | None = None, drawer: UUID | None = None
+) -> str:
+    outlet, refund = context.outlet_id, uuid7()
+    await context.tx.run("select pg_advisory_xact_lock(hashtextextended(:id, 9))", id=str(outlet))
     serial = await context.tx.value(
-        "insert into payments.refunds (id, restaurant_id, outlet_id, payment_id, serial, amount, reason, business_day, person_id)"
-        " values (:id, :restaurant, :outlet, :payment,"
-        " (select coalesce(max(serial), 0) + 1 from payments.refunds where outlet_id = :outlet), :amount, :reason, :day, :person)"
-        " returning serial",
-        id=refund, restaurant=context.restaurant_id, outlet=row.outlet_id, payment=payment, amount=row.amount, reason=reason,
-        day=day, person=context.person,
+        "insert into payments.refunds (id, restaurant_id, outlet_id, payment_id, serial, amount, reason, business_day, person_id,"
+        " credit_note_id, method, provider, drawer_id, state, done_at)"
+        " select :id, :restaurant, :outlet, p.id, (select coalesce(max(serial), 0) + 1 from payments.refunds where outlet_id = :outlet),"
+        " :amount, :reason, :day, :person, :note, :method, case when :by_company then p.provider else 'by-hand' end, :drawer,"
+        " case when :by_company then 'waiting' else 'done' end, case when not :by_company then now() end"
+        " from payments.payments p where p.id = :payment returning serial",
+        id=refund, restaurant=context.restaurant_id, outlet=outlet, person=context.person, note=credit_note, drawer=drawer,
+        reason=reason, day=day, **vars(back),
     )  # fmt: skip
-    await context.later("payments.refund", urgent=True, refund=str(refund))
+    if back.by_company:
+        await context.later("payments.refund", urgent=True, refund=str(refund))
     return number(serial)
 
 
 def number(serial: int) -> str:
     return f"RF-{serial:04d}"
+
+
+async def done_by_hand(context: Context, refund: UUID) -> None:
+    """The payment company could not do it, and a person gave the money back another way."""
+    await context.tx.run(
+        "update payments.refunds set state = 'done', provider = 'by-hand', done_at = now() where id = :id and state <> 'done'",
+        id=refund,
+    )
+
+
+async def of_credit_notes(context: Context, notes: Sequence[UUID]) -> Sequence[Row[Any]]:
+    """How the money of these credit notes went back, and how far it is."""
+    return await context.tx.all(
+        "select credit_note_id, method, provider, state, amount from payments.refunds where credit_note_id = any(:ids) order by serial",
+        ids=list(notes),
+    )
 
 
 async def numbers_of(context: Context, requests: list[UUID]) -> dict[UUID, str]:
@@ -55,7 +112,7 @@ async def send(database: Database, restaurant: UUID | None, details: dict[str, s
         context = Context(tx, restaurant=restaurant)
         row = await tx.one(
             "select r.*, p.provider_payment_id from payments.refunds r join payments.payments p on p.id = r.payment_id"
-            " where r.id = :id and r.state in ('waiting', 'accepted') for update of r",
+            " where r.id = :id and r.state in ('waiting', 'accepted') and r.provider <> 'by-hand' for update of r",
             id=refund,
         )
         if row is None:

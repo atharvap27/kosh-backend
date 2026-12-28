@@ -36,7 +36,8 @@ async def get_day(context: Context) -> shape.DayState:
             later=figures.modes["later"].amount, part_payments=shape.PartPayments.model_validate(asdict(figures.part_payments)),
             unpaid=shape.BillCount.model_validate(asdict(figures.unpaid)),
             cash=shape.DrawerShape(
-                opening=drawer.count.opening, received=drawer.received, elsewhere=figures.modes["cash"].amount - drawer.received,
+                opening=drawer.count.opening, received=drawer.received, elsewhere=figures.cash_received - drawer.received,
+                given_back=figures.cash_received - figures.modes["cash"].amount,
                 paid_out=shape.PaidOut(label=f"Paid out, {drawer.paid_out_for}" if drawer.paid_out else "Paid out", amount=drawer.paid_out),
                 expected=drawer.expected, counts=drawer.count.notes, counted=drawer.counted, reason=drawer.count.reason, note=drawer.count.note,
             ),

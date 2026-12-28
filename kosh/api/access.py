@@ -6,6 +6,7 @@ from uuid import UUID
 
 from fastapi import Request, Response
 
+from kosh.api.routing import Enter
 from kosh.core.context import Context
 from kosh.core.problems import Problem, not_allowed, signed_out
 from kosh.core.secrets import digest, is_same
@@ -110,12 +111,24 @@ async def office(request: Request, context: Context) -> None:
     if row is None:
         raise signed_out()
     request.state.session = row.session_id
-    request.state.is_owner = row.kind == "owner"
+    context.is_owner = row.kind == "owner"
+    if not context.is_owner:
+        context.outlet = await owners.outlet_of(context, row.person_id) or row.outlet_id
+
+
+def office_right(right: str) -> Enter:
+    """The owner, or a manager whose role has this right."""
+
+    async def enter(request: Request, context: Context) -> None:
+        await office(request, context)
+        await check_right(context, context.person_id, right)
+
+    return enter
 
 
 async def owner(request: Request, context: Context) -> None:
     await office(request, context)
-    if not request.state.is_owner:
+    if not context.is_owner:
         raise not_allowed()
 
 

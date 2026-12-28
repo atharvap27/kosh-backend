@@ -73,7 +73,7 @@ async def for_bills(context: Context, outlet: UUID) -> Row[Any]:
         "select r.name, r.gst_on_food, o.name as outlet, o.phone, o.address, o.fssai, o.without_gstin, o.time_zone, o.day_ends_at,"
         " coalesce(g.gstin, '') as gstin, coalesce(g.legal_name, '') as legal_name, b.prefix, b.rounding, b.paper, b.hindi,"
         " b.upi_qr, b.customer, b.service_charge, b.kitchen_prices, b.message, s.upi_id, s.ways_to_pay, s.opening_cash,"
-        " s.later_limit, s.discount_limit, s.z_report_to"
+        " s.later_limit, s.discount_limit, s.z_report_to, s.accountant_mobile"
         " from restaurants.outlets o join restaurants.restaurants r on r.id = o.restaurant_id"
         " join restaurants.bill_settings b on b.outlet_id = o.id join restaurants.outlet_settings s on s.outlet_id = o.id"
         " left join restaurants.gst_registrations g on g.id = o.gst_registration_id where o.id = :outlet"
@@ -129,15 +129,37 @@ async def save_details(
     gst_on_food: str,
 ) -> None:
     await context.tx.run(
-        "update restaurants.restaurants set name = :name, gst_on_food = :gst, version = version + 1 where id = :id",
-        name=name, gst=gst_on_food, id=context.restaurant_id,
+        "update restaurants.restaurants set name = :name where id = :id", name=name, id=context.restaurant_id
+    )
+    await save_gst(context, gst_on_food)
+    await save_place(
+        context, outlet, name=outlet_name, gstin=gstin, without_gstin=without_gstin, fssai=fssai, address=address, phone=phone
     )  # fmt: skip
+
+
+async def save_gst(context: Context, on_food: str) -> None:
+    await context.tx.run(
+        "update restaurants.restaurants set gst_on_food = :gst, version = version + 1 where id = :id",
+        gst=on_food, id=context.restaurant_id,
+    )  # fmt: skip
+
+
+async def save_place(
+    context: Context,
+    outlet: UUID,
+    *,
+    name: str,
+    gstin: str,
+    without_gstin: bool,
+    fssai: str,
+    address: str,
+    phone: str,
+) -> None:
     registration = await _registration(context, gstin) if gstin else None
     await context.tx.run(
         "update restaurants.outlets set name = :name, phone = :phone, address = :address, fssai = :fssai,"
         " without_gstin = :without, gst_registration_id = :registration, version = version + 1 where id = :id",
-        name=outlet_name, phone=phone, address=address, fssai=fssai, without=without_gstin, registration=registration,
-        id=outlet,
+        name=name, phone=phone, address=address, fssai=fssai, without=without_gstin, registration=registration, id=outlet,
     )  # fmt: skip
 
 

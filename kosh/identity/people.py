@@ -6,9 +6,11 @@ from uuid import UUID, uuid7
 
 from sqlalchemy import Row
 
+from kosh import restaurants
 from kosh.core import audit
 from kosh.core.context import Context
-from kosh.core.problems import refused
+from kosh.core.problems import not_allowed, not_found, refused
+from kosh.identity import owners
 from kosh.identity.pins import forget_tries, hash_pin
 
 # The names of the lines in the roles table. The two lines for discounts are one right, with and without a limit.
@@ -108,10 +110,12 @@ async def save_roles(context: Context, wanted: list[tuple[str, set[str]]], *, qu
 
 
 async def rights_of(context: Context, person: UUID) -> dict[str, bool]:
-    """Each right that this person has here, and whether it is limited."""
+    """Each right that this person has here, and whether it is limited. An owner may do everything."""
     rows = await context.tx.all(
         "select x.right_code, x.limited from identity.person_roles r join identity.role_rights x on x.role_id = r.role_id"
-        " where r.person_id = :person and r.outlet_id = :outlet",
+        " where r.person_id = :person and r.outlet_id = :outlet"
+        " union all select x.code, false from identity.rights x where exists"
+        " (select from identity.memberships m where m.person_id = :person and m.kind = 'owner' and m.ended_at is null)",
         person=person, outlet=context.outlet,
     )  # fmt: skip
     return {row.right_code: row.limited for row in rows}
@@ -121,13 +125,20 @@ async def rights_of(context: Context, person: UUID) -> dict[str, bool]:
 async def people_at(context: Context, outlet: UUID, right: str | None = None) -> Sequence[Row[Any]]:
     """Everyone who works at an outlet, or only those with a right."""
     return await context.tx.all(
-        "select p.id, p.name, p.title, p.mobile from identity.people p"
+        "select p.id, p.name, p.title, p.mobile, p.created_at from identity.people p"
         " join identity.person_roles r on r.person_id = p.id and r.outlet_id = :outlet"
         " where p.archived_at is null and (cast(:right as text) is null or exists"
         " (select from identity.role_rights x where x.role_id = r.role_id and x.right_code = :right))"
         " order by p.created_at, p.id",
         outlet=outlet, right=right,
     )  # fmt: skip
+
+
+async def owners_with_pin(context: Context) -> Sequence[Row[Any]]:
+    return await context.tx.all(
+        "select p.id, p.name, p.title, p.mobile from identity.people p join identity.memberships m on m.person_id = p.id"
+        " where m.kind = 'owner' and m.ended_at is null and p.pin_hash is not null order by m.created_at"
+    )
 
 
 async def names(context: Context, people: Sequence[UUID]) -> dict[UUID, str]:
@@ -145,9 +156,9 @@ async def set_buzz(context: Context, person: UUID, buzz: bool) -> None:
 
 
 async def save_person(
-    context: Context, person: UUID, outlet: UUID, name: str, title: str, mobile: str, pin: str | None
+    context: Context, person: UUID, outlet: UUID | None, name: str, title: str, mobile: str, pin: str | None
 ) -> None:
-    """Adds a person, or changes them. Without a PIN they keep the old one."""
+    """Adds a person, or changes them. Without a PIN they keep the old one, and without an outlet they stay where they are."""
     twin = await context.tx.value(
         "select name from identity.people where mobile = :mobile and mobile <> '' and id <> :id and archived_at is null",
         mobile=mobile, id=person,
@@ -157,11 +168,20 @@ async def save_person(
     role = await context.tx.value("select id from identity.roles where name = :name", name=role_of(title))
     if role is None:
         raise refused(f"There is no role called {title}.")
-    old = await context.tx.one("select title, archived_at from identity.people where id = :id for update", id=person)
+    old = await context.tx.one(
+        "select title, mobile, archived_at from identity.people where id = :id for update", id=person
+    )
     if old is None and pin is None:
         raise refused("A new person needs a PIN.")
     if old and old.archived_at:
         raise refused("This person was removed. Add them as a new person.")
+    if old and old.title == "Owner":
+        raise not_allowed()
+    at = await context.tx.value("select outlet_id from identity.person_roles where person_id = :id", id=person)
+    every = [each for each, _ in await restaurants.outlets(context)]
+    outlet = outlet or at or every[0]
+    if outlet not in every:
+        raise not_found("This outlet")
     pin_hash = await hash_pin(pin) if pin else None
     await context.tx.run(
         "insert into identity.people (id, restaurant_id, name, title, mobile, pin_hash)"
@@ -176,11 +196,14 @@ async def save_person(
         " on conflict (person_id, outlet_id) do update set role_id = excluded.role_id",
         restaurant=context.restaurant_id, person=person, outlet=outlet, role=role,
     )  # fmt: skip
+    if at and at != outlet:
+        await _leave(context, person, at)
     if pin:
         await forget_tries(context, person)
     if old is None:
         await audit.note(context, "person.added", subject=person, after={"title": title})
     else:
+        await _keep_access(context, person, title, new_mobile=mobile != old.mobile)
         if old.title != title:
             await audit.note(
                 context, "person.role", subject=person, before={"title": old.title}, after={"title": title}
@@ -189,14 +212,52 @@ async def save_person(
             await audit.note(context, "person.pin", subject=person)
 
 
+async def _leave(context: Context, person: UUID, outlet: UUID) -> None:
+    """Someone works at one outlet. At the old one they are signed out at once."""
+    await context.tx.run(
+        "delete from identity.person_roles where person_id = :person and outlet_id = :outlet",
+        person=person, outlet=outlet,
+    )  # fmt: skip
+    await context.tx.run(
+        "update identity.sessions set ended_at = now() where person_id = :person and outlet_id = :outlet and ended_at is null",
+        person=person, outlet=outlet,
+    )  # fmt: skip
+
+
+async def _keep_access(context: Context, person: UUID, title: str, *, new_mobile: bool) -> None:
+    """Only a manager gets into the Back office, with the number that is saved now."""
+    if person not in await owners.managers(context) or (title == "Manager" and not new_mobile):
+        return
+    await owners.shut_out(context, person)
+    if title == "Manager":
+        await owners.let_in(context, person)
+
+
+async def set_pin(context: Context, person: UUID, pin: str) -> None:
+    changed = await context.tx.run(
+        "update identity.people set pin_hash = :pin, version = version + 1 where id = :id and archived_at is null",
+        id=person, pin=await hash_pin(pin),
+    )  # fmt: skip
+    if not changed:
+        raise not_found("This person")
+    await forget_tries(context, person)
+    await audit.note(context, "person.pin", subject=person)
+
+
+async def has_pin(context: Context, person: UUID) -> bool:
+    return bool(await context.tx.value("select pin_hash is not null from identity.people where id = :id", id=person))
+
+
 async def remove_person(context: Context, person: UUID) -> None:
     """The name stays for old bills. They are signed out everywhere at once."""
     gone = await context.tx.run(
-        "update identity.people set archived_at = now(), pin_hash = null, version = version + 1 where id = :id and archived_at is null",
+        "update identity.people set archived_at = now(), pin_hash = null, version = version + 1 where id = :id and archived_at is null"
+        " and title <> 'Owner'",
         id=person,
     )
     if not gone:
         return  # Already removed.
+    await owners.shut_out(context, person)
     await context.tx.run(
         "update identity.sessions set ended_at = now() where person_id = :id and ended_at is null", id=person
     )

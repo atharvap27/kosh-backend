@@ -1,0 +1,363 @@
+"""Sales, the dashboard and the reports. The server sends numbers; the app makes the sentences and tables."""
+
+from datetime import date
+from typing import Annotated, Any, Literal
+from uuid import UUID
+
+from pydantic import Field, StringConstraints
+
+from kosh.api.bill_shapes import Bill, BillCount, LineShare, PartPayments, PaymentMode, Reason
+from kosh.api.shapes import Food, Mobile, Outlet, Paise, Pin, Shape
+
+type SaleStatus = Literal["paid", "part-refund", "refunded", "void"]
+ReportText = Annotated[str, StringConstraints(max_length=400)]
+
+
+# ---------- sales
+class SaleRow(Shape):
+    id: UUID
+    number: str
+    place: str
+    day: date
+    at: int
+    customer: str | None
+    # In the order in which the money came. Empty if nobody paid.
+    modes: list[PaymentMode]
+    status: SaleStatus
+    total: int
+
+
+class SalesList(Shape):
+    sales: list[SaleRow]
+    # Older bills that match, but are not in the list.
+    more: int
+    bills: int
+    amount: int
+    staff: list[str]
+
+
+class MoneyBack(Shape):
+    mode: PaymentMode
+    amount: int
+    state: Literal["waiting", "accepted", "done", "failed"]
+    # Kosh cannot send it: a person gives it, from the till or in their own bank app.
+    by_hand: bool
+
+
+class SaleChange(Shape):
+    what: Literal["void", "refund"]
+    number: str
+    amount: int
+    reason: str
+    by: str
+    at: int
+    money: list[MoneyBack]
+
+
+class Sale(Shape):
+    bill: Bill
+    day: date
+    total: int
+    status: SaleStatus
+    refunded: int
+    changes: list[SaleChange]
+    # How many of each line were given back already.
+    lines_back: list[LineShare]
+    # The ways in which money of this bill goes back by hand.
+    by_hand: list[PaymentMode]
+
+
+class RefundRequest(Shape):
+    # None for an amount.
+    lines: Annotated[list[LineShare], Field(max_length=300)] | None
+    amount: Paise
+    reason: Reason
+
+
+class VoidRequest(Shape):
+    reason: Reason
+    pin: Pin
+
+
+class SendSale(Shape):
+    mobile: Mobile
+
+
+# ---------- exports
+class ExportBill(Shape):
+    number: str
+    day: date
+    at: int
+    place: str
+    modes: list[PaymentMode]
+    status: SaleStatus
+    taxable: int
+    cgst: int
+    sgst: int
+    round_off: int
+    total: int
+    # In percent.
+    rates: list[float]
+    # Name, how many, and the price of one.
+    dishes: list[tuple[str, int, int]]
+
+
+class ExportNote(Shape):
+    number: str
+    bill: str
+    day: date
+    at: int
+    what: Literal["void", "refund"]
+    reason: str
+    by: str
+    amount: int
+
+
+class DayAmounts(Shape):
+    day: date
+    taxable: int
+    cgst: int
+    sgst: int
+    round_off: int
+    total: int
+
+
+class ModeAmount(Shape):
+    mode: PaymentMode
+    bills: int
+    amount: int
+
+
+class SalesExport(Shape):
+    bills: list[ExportBill]
+    notes: list[ExportNote]
+    days: list[DayAmounts]
+
+
+class Sheet(Shape):
+    name: ReportText
+    columns: Annotated[list[ReportText], Field(max_length=20)]
+    rows: Annotated[list[Annotated[list[ReportText], Field(max_length=20)]], Field(max_length=5000)]
+
+
+class ExportNews(Shape):
+    """What leaves Kosh is written down. With sheets, the answer is a PDF of them."""
+
+    what: Annotated[str, StringConstraints(min_length=1, max_length=60)]
+    format: Literal["excel", "pdf", "tally", "gstr-1"]
+    from_: Annotated[date, Field(alias="from")]
+    to: date
+    title: ReportText = ""
+    subtitle: ReportText = ""
+    sheets: Annotated[list[Sheet], Field(max_length=10)] = Field(default_factory=list)
+
+
+class Dates(Shape):
+    from_: Annotated[date, Field(alias="from")]
+    to: date
+
+
+# ---------- the dashboard
+class Totals(Shape):
+    sales: int
+    bills: int
+    guests: int
+    discounts: int
+
+
+class HourSales(Shape):
+    # Of the clock, 0 to 23.
+    hour: int
+    now: int
+    before: int
+
+
+class DaySales(Shape):
+    day: date
+    sales: int
+
+
+class DishSales(Shape):
+    name: str
+    category: str
+    food: Food
+    quantity: int
+    sales: int
+
+
+class ShortTill(Shape):
+    amount: int
+    by: str
+    reason: str
+    day: date
+
+
+type CheckKind = Literal["extra-payment", "not-allowed", "paid-twice", "refund-failed"]
+
+
+class Check(Shape):
+    id: UUID
+    kind: CheckKind
+    at: int
+    amount: int
+    # The bill it is about, if there is one.
+    sale: UUID | None
+    bill: str
+    place: str
+    # Who did it, of something that was not allowed.
+    by: str
+    mode: PaymentMode | None
+
+
+class CheckAnswer(Shape):
+    answer: Literal["give-back", "keep", "gave-back", "seen"]
+
+
+class DashboardFacts(Shape):
+    now: Totals
+    before: Totals
+    # Up to now, against the whole day before.
+    hours: list[HourSales]
+    days: list[DaySales]
+    days_before: list[DaySales]
+    dishes: list[DishSales]
+    modes: list[ModeAmount]
+    busy_tables: int
+    short_till: ShortTill | None
+    checks: list[Check]
+
+
+class OutletFacts(Shape):
+    outlet: Outlet
+    now: Totals
+    before: Totals
+    week_sales: int
+    open: bool
+
+
+# ---------- reports
+class GstOutlet(Shape):
+    name: str
+    bills: int
+    taxable: int
+    cgst: int
+    sgst: int
+    total: int
+    rates: list[float]
+
+
+class CodeSales(Shape):
+    code: str
+    taxable: int
+
+
+class PartOfSales(Shape):
+    bills: int
+    taxable: int
+
+
+class GstFacts(Shape):
+    outlets: list[GstOutlet]
+    companies: PartOfSales
+    codes: list[CodeSales]
+    credit_notes: PartOfSales
+    voids: int
+    wrong_gstins: int
+    missing_numbers: int
+
+
+class CompanyBill(Shape):
+    id: UUID
+    number: str
+    day: date
+    total: int
+    gstin: str
+
+
+class RightGstin(Shape):
+    gstin: Annotated[str, Field(pattern=r"^[0-9A-Z]{15}$")]
+
+
+class GstFile(Shape):
+    # Null if the restaurant has only one.
+    gstin: str | None
+    content: dict[str, Any]
+
+
+class ZLine(Shape):
+    day: date
+    # Null while the day is open.
+    number: int | None
+    by: str
+    bills: int
+    sales: int
+    difference: int
+    reason: str
+
+
+class LateBill(Shape):
+    number: str
+    till: str
+    at: int
+    amount: int
+
+
+class ReportMode(Shape):
+    mode: PaymentMode
+    amount: int
+
+
+class DayReport(Shape):
+    number: int
+    day: date
+    closed_by: str
+    bills: int
+    before_tax: int
+    cgst: int
+    sgst: int
+    rates: list[float]
+    round_off: int
+    total: int
+    modes: list[ReportMode]
+    part_payments: PartPayments
+    discounts: int
+    voids: BillCount
+    refunds: BillCount
+    cash_difference: int
+    # Bills that came after the day was closed. They are not in the numbers above.
+    late: list[LateBill]
+
+
+class CategorySales(Shape):
+    name: str
+    sales: int
+
+
+class Leak(Shape):
+    what: Literal["void", "refund", "discount", "cancelled"]
+    percent: int | None
+    at: int
+    day: date
+    sale: UUID
+    number: str
+    reason: str
+    by: str
+    approved_by: str
+    amount: int
+
+
+class PersonSales(Shape):
+    id: UUID
+    name: str
+    role: str
+    bills: int
+    sales: int
+    discounts: int
+    # From sitting down to the first order, of captains.
+    minutes: int | None
+
+
+class OutletSales(Shape):
+    name: str
+    totals: Totals
+    best_dish: str

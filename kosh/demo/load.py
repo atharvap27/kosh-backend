@@ -1,31 +1,27 @@
 """Loads Tadka House, the sample restaurant of the front end, from tadka.json. Loading it again changes nothing,
-except that a restaurant from before there were customers gets them.
+except that a restaurant from before there were customers and past sales gets them.
 
 `pnpm --filter @kosh/shared demo` in kosh-frontend writes tadka.json from the sample files.
 """
 
 import json
-from datetime import time
+from datetime import date, time
 from pathlib import Path
 from typing import Any
-from uuid import UUID, uuid5
+from uuid import UUID
 
 from kosh import floor, menu, restaurants
 from kosh.core.context import Context
 from kosh.core.database import Database
+from kosh.customers.people import birthday
+from kosh.demo.history import load_history
+from kosh.demo.ids import demo_id
 from kosh.identity import owners, people
 from kosh.kitchen import add_usual_stations
 from kosh.settings import Settings
 
-NAMESPACE = UUID("6b6f7368-0000-4000-8000-000000000000")
 
-
-def demo_id(*parts: object) -> UUID:
-    """The same thing always gets the same ID."""
-    return uuid5(NAMESPACE, "/".join(str(part) for part in parts))
-
-
-async def load(settings: Settings) -> str:
+async def load(settings: Settings, *, with_history: bool = True) -> str:
     data = json.loads(Path(__file__).with_name("tadka.json").read_text(encoding="utf-8"))
     database = Database(settings.database_url.get_secret_value(), connections=0)
     try:
@@ -34,8 +30,9 @@ async def load(settings: Settings) -> str:
             is_new = not await tx.value("select 1 from restaurants.restaurants")
             if is_new:
                 await _load(context, data, settings.demo_owner_mobile)
-            if not await tx.value("select 1 from customers.customers"):
-                await _load_customers(context, data)
+            await _load_customers(context, data)
+            if with_history:
+                await load_history(context)
             if not is_new:
                 return "The demo restaurant is already there."
     finally:
@@ -127,21 +124,32 @@ async def _load_customers(context: Context, data: dict[str, Any]) -> None:
     customers = [
         {
             **each,
-            "id": demo_id("customer", each["mobile"]),
-            "entry": demo_id("points", each["mobile"]),
-            "restaurant": restaurant,
+            "id": demo_id("customer", each["mobile"]), "entry": demo_id("points", each["mobile"]), "consent": demo_id("consent", each["mobile"]),
+            "restaurant": restaurant, "since": date.fromisoformat(each["since"]),
+            **dict(zip(("day", "month"), birthday(each["birthday"] or "") or (None, None), strict=True)),
         }
         for each in data["customers"]
-    ]
-    await tx.run_each(
-        "insert into customers.customers (id, restaurant_id, mobile, name, likes, visits, last_visit_at)"
-        " values (:id, :restaurant, :mobile, :name, :likes, :visits, now() - make_interval(days => :daysAgo))",
-        customers,
-    )
+    ]  # fmt: skip
+    # Someone may have saved the same mobile number before.
+    new = {
+        row.id
+        for each in customers
+        for row in await tx.all(
+            "insert into customers.customers (id, restaurant_id, mobile, name, note, visits, last_visit_at, birth_day, birth_month, created_at)"
+            " values (:id, :restaurant, :mobile, :name, :note, :visits, now() - make_interval(days => :daysAgo), :day, :month,"
+            " least(cast(:since as date), current_date)) on conflict do nothing returning id",
+            **each,
+        )
+    }
+    added = [each for each in customers if each["id"] in new]
     await tx.run_each(
         "insert into customers.points_entries (id, restaurant_id, customer_id, points, kind)"
         " values (:entry, :restaurant, :id, :points, 'correction')",
-        customers,
+        added,
+    )
+    await tx.run_each(
+        "insert into customers.consents (id, restaurant_id, customer_id, source) values (:consent, :restaurant, :id, 'demo')",
+        [each for each in added if each["agreed"]],
     )
 
 

@@ -28,7 +28,7 @@ async def menu(context: Context, outlet: Here, channel: Channel) -> shape.GuestM
         dishes=[
             shape.GuestDish(
                 **dict(dish(row)), hindi=row.name_hindi, description=row.description, description_hindi=row.description_hindi,
-                photo=None, goes_with=[codes[each] for each in together.get(row.id, []) if each in codes][:3],
+                photo=f"/api/files/{row.photo_id}" if row.photo_id else None, goes_with=[codes[each] for each in together.get(row.id, []) if each in codes][:3],
             )
             for row in sold
         ],

@@ -6,9 +6,10 @@ from tests.conftest import Restaurant
 
 async def test_a_new_owner_registers_and_comes_back(restaurant, browser, phones):
     owner = await restaurant.office.get("/office/session")
+    assert "sales.see" in owner.pop("rights")
     assert owner == {
         "name": "Asha Rao", "mobile": restaurant.mobile, "restaurant": "Test Kitchen", "outlet": "",
-        "stepsLeft": ["restaurant", "menu", "tables", "devices", "staff"],
+        "stepsLeft": ["restaurant", "menu", "tables", "devices", "staff"], "role": "Owner",
     }  # fmt: skip
     await restaurant.office.do("DELETE", "/office/session")
     assert await restaurant.office.get("/office/session") is None

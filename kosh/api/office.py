@@ -4,9 +4,9 @@ from uuid import UUID
 
 from fastapi import APIRouter, Request, Response
 
-from kosh import floor, kitchen, menu, restaurants
+from kosh import customers, floor, kitchen, menu, restaurants
 from kosh.api.access import CODE_COOKIE, MONTH, address_of, anyone, cookie_of, office, owner, set_cookie
-from kosh.api.convert import pairing_code
+from kosh.api.convert import GST_ON_FOOD, gst_code, pairing_code
 from kosh.api.routing import changes, database_of, entered, reads
 from kosh.api.shapes import (
     ChosenOutlet,
@@ -22,7 +22,6 @@ from kosh.api.shapes import (
     PairingCode,
     PairingFor,
     Permission,
-    PersonChange,
     QrCodeRequest,
     Registration,
     RestaurantDetails,
@@ -39,18 +38,19 @@ from kosh.api.shapes import (
     TypedCode,
     WrongTry,
 )
+from kosh.billing import figures
 from kosh.core import audit
 from kosh.core.context import Context
 from kosh.core.problems import Problem, not_found
 from kosh.core.secrets import new_key
 from kosh.core.times import milliseconds, now
+from kosh.counter import here
 from kosh.identity import codes, devices, owners, people
 from kosh.identity.codes import NewOwner
 from kosh.settings import get_settings
 
 router = APIRouter()
 
-GST_ON_FOOD = {"5": "5%, no input credit", "18": "18%, with input credit", "composition": "Composition scheme"}
 ONLINE_WITHIN = 90 * 1000
 USUAL_STATION = "Curry & fry"
 
@@ -61,10 +61,17 @@ async def get_owner(request: Request) -> Owner | None:
     try:
         async with entered(request, office) as context:
             name, mobile = await owners.name_and_mobile(context)
-            details = await restaurants.details(context, await restaurants.first_outlet(context))
+            is_owner = context.is_owner
+            outlet = await restaurants.first_outlet(context) if is_owner else context.outlet_id
+            details = await restaurants.details(context, outlet)
             done = await restaurants.steps_done(context)
-            left = [step for step in restaurants.SETUP_STEPS if step not in done]
-            return Owner(name=name, mobile=mobile, restaurant=details.name, outlet=details.outlet, steps_left=left)
+            return Owner(
+                name=name, mobile=mobile, restaurant=details.name, outlet=details.outlet,
+                # Setting up is the owner's work.
+                steps_left=[step for step in restaurants.SETUP_STEPS if is_owner and step not in done],
+                role="Owner" if is_owner else "Manager",
+                rights=list(await people.rights_of(context, context.person_id)),
+            )  # fmt: skip
     except Problem as problem:
         if problem.code == "signed-out":
             return None
@@ -217,7 +224,7 @@ async def finish_step(context: Context, step: SetupStep) -> None:
 async def save_details(context: Context, body: RestaurantDetails) -> None:
     outlet = await restaurants.first_outlet(context)
     before = (await restaurants.details(context, outlet)).gst_on_food
-    after = next(code for code, text in GST_ON_FOOD.items() if text == body.gst_on_food)
+    after = gst_code(body.gst_on_food)
     await restaurants.save_details(
         context, outlet, name=body.name, outlet_name=body.outlet, gstin=body.gstin, without_gstin=body.no_gstin,
         fssai=body.fssai, address=body.address, phone=body.phone, gst_on_food=after,
@@ -254,28 +261,20 @@ async def remove_setup_dish(context: Context, dish: UUID) -> None:
     context.changed("setup", "menu")
 
 
-@router.put("/people/{person}", status_code=204)
-@changes(owner)
-async def save_person(context: Context, person: UUID, body: PersonChange) -> None:
-    outlet = await restaurants.first_outlet(context)
-    await people.save_person(context, person, outlet, body.name, body.role, body.mobile, body.pin)
-    context.changed("setup", "staff", "session")
-
-
-@router.delete("/people/{person}", status_code=204)
-@changes(owner)
-async def remove_person(context: Context, person: UUID) -> None:
-    await people.remove_person(context, person)
-    context.changed("setup", "staff", "session")
-
-
 # ---------- outlets, devices and roles
 @router.get("/office/outlets")
 @reads(office)
 async def get_outlets(context: Context) -> Outlets:
-    every = [Outlet(id=outlet, name=name) for outlet, name in await restaurants.outlets(context)]
+    every = [
+        Outlet(id=outlet, name=name)
+        for outlet, name in await restaurants.outlets(context)
+        if context.is_owner or outlet == context.outlet
+    ]
     current = next((outlet for outlet in every if outlet.id == context.outlet), every[0])
-    return Outlets(current=current, all=every, is_new=True)  # There are no bills before phase 2.
+    context.outlet = current.id
+    ends = (await here(context)).day_ends
+    is_new = not await figures.has_any(context, [current.id])
+    return Outlets(current=current, all=every, is_new=is_new, day_ends_at=f"{ends:%H:%M}")
 
 
 @router.put("/office/outlets/chosen", status_code=204)
@@ -291,7 +290,8 @@ async def choose_outlet(request: Request, body: ChosenOutlet) -> None:
 async def get_section_counts(context: Context) -> SectionCounts:
     outlet = context.outlet or await restaurants.first_outlet(context)
     dishes, out = await menu.counts(context, outlet)
-    return SectionCounts(dishes=dishes, dishes_out=out, staff=len(await people.people_at(context, outlet)))
+    staff = await people.people_at(context, outlet)
+    return SectionCounts(dishes=dishes, dishes_out=out, staff=len(staff), customers=await customers.how_many(context))
 
 
 @router.get("/office/devices")

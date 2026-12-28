@@ -133,15 +133,22 @@ A Z report is saved as closed and never worked out again. Bills that come later 
 |---|---|
 | 1 (built) | core (`commands`, `jobs`, `audit_log`), identity, restaurants, menu, floor, `kitchen.stations` |
 | 2 (built) | orders, kitchen, billing with its number series, payments, cash, `print_jobs`, `messages`, and customers with dues and points. Also `webhook_inbox`, `checks` and `approvals` |
-| 3 | `order_requests`, `table_visits`, `waiter_calls`, `refunds` |
-| 4 | The rest of customers with `consents`, `menu_imports`, `files`, `credit_notes`, `gstin_corrections`, `payment_accounts`, `printers`, `station_printers`, `message_templates` |
-| 5 | stock, staff, promote |
-| 6 | ai |
+| 3 (built) | `order_requests`, `table_visits`, `waiter_calls`, `refunds` |
+| 4 (built) | `credit_notes` with their lines and taxes, `gstin_corrections`, `files`, `consents`, `customer_groups`, `contact_imports`, `printers`, and the view `sales_entries` |
+| 5 | stock, staff, promote with `message_templates` |
+| 6 | ai, `menu_imports` |
 | 7 | `day_additions`. `commands`, `checks` and the series of each till are already there |
 
 **Changed while building phase 2:** `kitchen.kot_orders` is new, because one kitchen ticket belongs to two bills after a split by dish. Dishes got a product code for the tax invoice (`hsn`), and people got `buzz` for the captain's phone. `events` waits until something reads it.
 
 **Changed while building phase 3:** a payment or a payment request can now belong to an order that has no bill yet (`order_request_id`), because pickup guests pay before the counter accepts. The bill is added once, when the counter accepts. The database itself refuses a refund that is larger than what came in, however many people press at once.
+
+**Changed while building phase 4:**
+
+- The view `billing.sales_entries` is the "sales of a period" of section 7. A bill adds to its day, a credit note takes away from the day it was made. The database refuses credit notes that add up to more than the bill.
+- An owner is also a row in `identity.people`, so "Who did what", refunds and a PIN at the till work the same for everyone.
+- Deleted categories are kept (`archived_at`), because old sales still belong to them.
+- `payment_accounts` and `station_printers` were not needed: Razorpay has one account per server in v1, and a printer names its station itself.
 
 Each table comes with the phase that first uses it. An empty table that nothing writes to cannot be tested, and would only have to change later.
 

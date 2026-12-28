@@ -1,6 +1,7 @@
 """Real PostgreSQL and Redis from compose.yaml. Each test process has its own copy of the database."""
 
 import os
+import tempfile
 import uuid
 from collections.abc import AsyncIterator, Awaitable, Callable
 from typing import Any
@@ -18,6 +19,7 @@ os.environ |= {
     "KOSH_MESSAGES": "console",
     "KOSH_ALLOWED_ORIGINS": "http://kosh.test",
     "KOSH_SIMULATED_PAYMENTS": "true",
+    "KOSH_FILES_FOLDER": os.path.join(tempfile.gettempdir(), f"kosh-files-{WORKER}"),
 }
 
 import httpx  # noqa: E402
@@ -72,7 +74,7 @@ def database_ready() -> None:
         runner.run(make())
     migrate()
     with asyncio.Runner() as runner:
-        runner.run(load(get_settings()))
+        runner.run(load(get_settings(), with_history=False))
 
 
 @pytest.fixture(scope="session")
@@ -227,12 +229,10 @@ class Place:
             details | {"gstin": "27ABCDE1234F1Z5", "noGstin": False, "address": "1 MG Road, Pune"},
         )
         await office.do("PUT", "/setup/areas", [{"id": str(uuid.uuid4()), "name": "Hall", "letter": "T", "tables": 6}])
-        # The page for this comes with the Back office.
-        outlet = (await office.get("/office/outlets"))["current"]["id"]
-        await self.admin(
-            "update restaurants.outlet_settings set ways_to_pay = '{upi,cash,card,later}', upi_id = 'test@upi',"
-            f" opening_cash = 200000, later_limit = 100000 where outlet_id = '{outlet}'"
-        )
+        settings = (await office.get("/office/settings/payments"))["settings"]
+        ways = {"upi": True, "cash": True, "card": True, "online": False, "later": True}
+        settings |= {"on": ways, "upiId": "test@upi", "openingCash": 200000, "laterLimit": 100000}
+        await office.do("PUT", "/office/settings/payments", settings)
         self.manager = await r.add_person("Manager", "9876", "Kavita Joshi")
         self.cashier = await r.add_person("Cashier", "1234", "Sunita Pawar")
         self.captain = await r.add_person("Captain", "3456", "Pooja Kale")
