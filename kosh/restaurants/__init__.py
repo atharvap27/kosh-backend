@@ -70,7 +70,7 @@ async def details(context: Context, outlet: UUID) -> Row[Any]:
 async def for_bills(context: Context, outlet: UUID) -> Row[Any]:
     """What a bill needs to know: who sells, how it is numbered and rounded, and when the day ends."""
     find = (
-        "select r.name, r.gst_on_food, o.name as outlet, o.phone, o.address, o.fssai, o.without_gstin, o.time_zone, o.day_ends_at,"
+        "select r.name, r.city, r.gst_on_food, o.name as outlet, o.phone, o.address, o.fssai, o.without_gstin, o.time_zone, o.day_ends_at,"
         " coalesce(g.gstin, '') as gstin, coalesce(g.legal_name, '') as legal_name, b.prefix, b.rounding, b.paper, b.hindi,"
         " b.upi_qr, b.customer, b.service_charge, b.kitchen_prices, b.message, s.upi_id, s.ways_to_pay, s.opening_cash,"
         " s.later_limit, s.discount_limit, s.z_report_to, s.accountant_mobile"

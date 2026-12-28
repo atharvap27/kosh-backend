@@ -20,7 +20,7 @@ class MessageNotSent(Exception):
 
 async def write_down(
     context: Context,
-    kind: Literal["e-bill", "z-report", "personal", "for-accountant", "purchase-order"],
+    kind: Literal["e-bill", "z-report", "personal", "for-accountant", "purchase-order", "roster", "payslip"],
     subject: UUID,
     mobile: str,
     text: str,

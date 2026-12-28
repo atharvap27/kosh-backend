@@ -24,6 +24,7 @@ from kosh.api import (
     sales,
     settings,
     stock,
+    team,
 )
 from kosh.api.access import address_of, way_of
 from kosh.core.database import Database
@@ -80,6 +81,7 @@ def create_app() -> FastAPI:
         reports,
         settings,
         stock,
+        team,
         guests,
         live,
     ):

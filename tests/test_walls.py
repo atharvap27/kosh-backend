@@ -10,7 +10,7 @@ from tests.conftest import Place
 from tests.test_sales import BOTH, TODAY
 
 OURS = ("core", "restaurants", "identity", "kitchen", "menu", "floor", "messaging",
-        "customers", "orders", "billing", "payments", "cash", "printing", "stock")  # fmt: skip
+        "customers", "orders", "billing", "payments", "cash", "printing", "stock", "staff")  # fmt: skip
 # Tables without a restaurant, and why.
 WITHOUT_RESTAURANT = {
     "restaurants.plans": "the same for everyone",
@@ -157,10 +157,19 @@ OFFICE_PATHS = {
     "/api/office/suppliers/{supplier}/payments": {"amount": 1, "how": "upi", "reference": ""}, "/api/office/purchase-orders/{order}": AN_ORDER,
     "/api/office/purchase-orders/{order}/cancel": {}, "/api/office/purchase-orders/{order}/photo": {},
     "/api/office/purchase-orders/{order}/receive": {"lines": [], "billNumber": "", "payment": "later", "note": "", "photo": None},
+    "/api/office/pay/{month}/payslips/{person}/send": {},
 }  # fmt: skip
 WITHOUT_OWN_ID = {
     "/api/files/{file}": "a photo on the menu, for every guest",
     "/api/office/reports/z/{day}": "a date, looked up in the own outlet",
+    "/api/office/rosters/{monday}": "a week of the own outlet",
+    "/api/office/rosters/{monday}/copy": "the same",
+    "/api/office/rosters/{monday}/publish": "the same",
+    "/api/office/pay/{month}": "a month of the own outlet",
+    "/api/office/pay/{month}/approve": "the same",
+    # test_staff.py tries this one, and the other addresses for staff, with people of another restaurant.
+    "/api/office/pay/{month}/paid": "the same",
+    "/api/office/pay/{month}/exports": "the same",
     "/api/tables/{table}/seat": "a name such as T1, looked up in the own outlet",
     "/api/tables/{table}/move": "the same",
     "/api/kots/{number}": "a number, looked up in the own outlet",
@@ -222,6 +231,7 @@ async def test_the_back_office_does_not_find_things_of_others(place, other_resta
         "sale": bill["id"],
         "customer": customer["id"],
         "person": theirs.manager,
+        "month": "2026-01",
         "job": (await theirs.paper(bill))["id"],
     }
     ids["dish"] = (await office.get("/setup"))["dishes"][0]["id"]
@@ -316,7 +326,11 @@ async def test_only_the_right_app_gets_in(restaurant, app, browser):
         "supplier",
         "order",
     )
-    ids |= {name: str(uuid.uuid4()) for name in names} | {"day": "2026-01-01"}
+    ids |= {name: str(uuid.uuid4()) for name in names} | {
+        "day": "2026-01-01",
+        "monday": "2026-01-05",
+        "month": "2026-01",
+    }
     wish = {"dishes": [CHOICE], "name": "x", "mobile": "9822000199", "askedFor": 1}
     bodies = {
         "/api/till/session": {"person": ids["person"], "pin": "1234"}, "/api/kitchen/session": {"person": ids["person"], "pin": "1234"},
@@ -352,6 +366,9 @@ async def test_only_the_right_app_gets_in(restaurant, app, browser):
         "/api/office/loyalty": (await office.get("/office/loyalty"))["settings"], "/api/office/contacts/columns": {"index": 0, "goesTo": "Name"},
         "/api/office/contacts/people": {"agreed": False},
         "/api/office/stock": {"items": [item]}, "/api/office/wastage": {"itemId": ids["item"], "quantity": 1, "reason": "x"}, "/api/office/purchase-orders/cover": [],
+        "/api/office/attendance": {"day": str(TODAY), "marks": {ids["person"]: "present"}}, "/api/office/shifts": {"person": ids["person"], "day": str(TODAY), "shift": "day"},
+        "/api/office/pay/{month}/paid": {"people": [ids["person"]], "paid": True}, "/api/office/pay/{month}/exports": {"format": "excel"},
+        "/api/office/advances": {"person": ids["person"], "amount": 100},
         "/api/office/sales-export/send": {"from": str(TODAY), "to": str(TODAY)}, "/api/office/exports": {"what": "bills", "from": "2026-01-01", "to": "2026-01-01", "format": "excel", "sheets": []},
     }  # fmt: skip
     questions = {
@@ -360,6 +377,7 @@ async def test_only_the_right_app_gets_in(restaurant, app, browser):
         "/api/bills": "?state=open",
         "/api/office/customer-groups/count": "?kind=visits&value=1",
         "/api/office/contacts": "?file=x",
+        "/api/office/attendance": "?month=2026-01",
     }
     for route in _routes(app):
         if route.path in for_strangers:

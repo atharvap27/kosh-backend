@@ -203,6 +203,181 @@
    ]
   }
  ],
+ "team": {
+  "people": [
+   {
+    "id": "sunita",
+    "monthlyPay": 1900000,
+    "overtimePay": 10000,
+    "joinedOn": "2023-02-13",
+    "overtimeHours": 6,
+    "today": "present",
+    "cameAgo": 287,
+    "days": "pppopppphaopplpppoppppppoppppppppoppppppoppppppoppppppoppoppppppoppppppoppppppoppppppoppppppppoppppppoppppppoppppppoppoppppppoppppppoppppppoppppppoppoppppppoppppppoppppppoppppppoppppppppoppppppoppppppoppppppoppopp",
+    "week": "ddodddd"
+   },
+   {
+    "id": "imran",
+    "monthlyPay": 1800000,
+    "overtimePay": 9500,
+    "joinedOn": "2024-07-01",
+    "overtimeHours": 0,
+    "today": "leave",
+    "cameAgo": null,
+    "days": "hpppoppppppoppppppoppppppopoppppppoppppppoppppapopppappoppoppppppoppppppoppppapopppappopoppppppoppppppoppppapopppappoppoppppppoppppppoppppapopppappoppoppppppoppppppoppppapopppappopoppppppoppppppoppppapopppappoppop",
+    "week": "eoeeeee"
+   },
+   {
+    "id": "kavita",
+    "monthlyPay": 3200000,
+    "overtimePay": 0,
+    "joinedOn": "2021-11-22",
+    "overtimeHours": 0,
+    "today": "present",
+    "cameAgo": 580,
+    "days": "pppppopplpppoppppppoppppppopoppppppoppppppoppppppoppppppoppoppppppoppppppoppppppoppppppopoppppppoppppppoppppppoppppppoppoppppppoppppppoppppppoppppppoppoppppppoppppppoppppppoppppppopoppppppoppppppoppppppoppppppoppo",
+    "week": "odddddd"
+   },
+   {
+    "id": "ramesh",
+    "monthlyPay": 3800000,
+    "overtimePay": 20000,
+    "joinedOn": "2022-06-04",
+    "overtimeHours": 12,
+    "today": "present",
+    "cameAgo": 594,
+    "days": "ppppppoppppppopppappoppplppppoppppppoppppppoppppppopppppppppoppppppoppppppoppppppoppppppppoppppppoppppppoppppppopppppppppoppppppoppppppoppppppopppppppppoppppppoppppppoppppppoppppppppoppppppoppppppoppppppoppppppppp",
+    "week": "eeeeeeo"
+   },
+   {
+    "id": "deepak",
+    "monthlyPay": 2400000,
+    "overtimePay": 12500,
+    "joinedOn": "2023-09-18",
+    "overtimeHours": 9,
+    "today": "present",
+    "cameAgo": 587,
+    "days": "opplppaoppppppopppphpoppppppppoppppppoppppppoppppppoappppppppoppppppoppppppoppppppoapppppppoppppppoppppppoppppppoappppppppoppppppoppppppoppppppoappppppppoppppppoppppppoppppppoapppppppoppppppoppppppoppppppoappppppp",
+    "week": "dddddod"
+   },
+   {
+    "id": "pooja",
+    "monthlyPay": 1850000,
+    "overtimePay": 9500,
+    "joinedOn": "2024-01-08",
+    "overtimeHours": 4,
+    "today": "present",
+    "cameAgo": 224,
+    "days": "poppppppopphpppoppplppoppppppppoppppppoppppppoppppppopppppppppoppppppoppppppoppppppoppppppppoppppppoppppppoppppppopppppppppoppppppoppppppoppppppopppppppppoppppppoppppppoppppppoppppppppoppppppoppppppoppppppoppppppp",
+    "week": "eeeeoee"
+   },
+   {
+    "id": "arjun",
+    "monthlyPay": 1800000,
+    "overtimePay": 9500,
+    "joinedOn": "2025-03-10",
+    "overtimeHours": 0,
+    "today": "present",
+    "cameAgo": 221,
+    "days": "ppohpppppoppppppoppppppopappppppoppppppoppppppopppppaopppppppppoppppppoppppppopppppaoppppppppoppppppoppppppopppppaopppppppppoppppppoppppppopppppaopppppppppoppppppoppppppopppppaoppppppppoppppppoppppppopppppaopppppp",
+    "week": "dddoddd"
+   },
+   {
+    "id": "meena",
+    "monthlyPay": 1300000,
+    "overtimePay": 7000,
+    "joinedOn": "2025-08-04",
+    "overtimeHours": 0,
+    "today": "absent",
+    "cameAgo": null,
+    "days": "pppoppppppopppappoppppppoppppppppoapppppoappppaoppppapoppoppppppoapppppoappppaoppppapoppppppppoapppppoappppaoppppapoppoppppppoapppppoappppaoppppapoppoppppppoapppppoappppaoppppapoppppppppoapppppoappppaoppppapoppopp",
+    "week": "eeoeeee"
+   },
+   {
+    "id": "rekha",
+    "monthlyPay": 1900000,
+    "overtimePay": 10000,
+    "joinedOn": "2023-02-13",
+    "overtimeHours": 5,
+    "today": "present",
+    "cameAgo": 583,
+    "days": "pppaoppppppoppppppoppppppopoppppppoppppppoppppppopppappoppoppppppoppppppoppppppopppappopoppppppoppppppoppppppopppappoppoppppppoppppppoppppppopppappoppoppppppoppppppoppppppopppappopoppppppoppppppoppppppopppappoppop",
+    "week": "doddddd"
+   },
+   {
+    "id": "yusuf",
+    "monthlyPay": 1800000,
+    "overtimePay": 9500,
+    "joinedOn": "2024-07-01",
+    "overtimeHours": 3,
+    "today": "absent",
+    "cameAgo": null,
+    "days": "pppppoppplppoppppppopphpppopoppppppoppppppoppppppoppppppoppoppppppoppppppoppppppoppppppopoppppppoppppppoppppppoppppppoppoppppppoppppppoppppppoppppppoppoppppppoppppppoppppppoppppppopoppppppoppppppoppppppoppppppoppo",
+    "week": "oeeeeee"
+   },
+   {
+    "id": "prakash",
+    "monthlyPay": 3200000,
+    "overtimePay": 0,
+    "joinedOn": "2021-11-22",
+    "overtimeHours": 0,
+    "today": "present",
+    "cameAgo": 571,
+    "days": "ppppppoppppppohpppppopapplpppoppppppoppppppoppppppopppppppppoppppppoppppppoppppppoppppppppoppppppoppppppoppppppopppppppppoppppppoppppppoppppppopppppppppoppppppoppppppoppppppoppppppppoppppppoppppppoppppppoppppppppp",
+    "week": "ddddddo"
+   },
+   {
+    "id": "ganesh",
+    "monthlyPay": 3800000,
+    "overtimePay": 20000,
+    "joinedOn": "2022-06-04",
+    "overtimeHours": 8,
+    "today": "present",
+    "cameAgo": 602,
+    "days": "oppplphopppappoppppppoppppppppoppppppoppppppopappppoappppppppoppppppoppppppopappppoapppppppoppppppoppppppopappppoappppppppoppppppoppppppopappppoappppppppoppppppoppppppopappppoapppppppoppppppoppppppopappppoappppppp",
+    "week": "eeeeeoe"
+   },
+   {
+    "id": "nitin",
+    "monthlyPay": 2400000,
+    "overtimePay": 12500,
+    "joinedOn": "2023-09-18",
+    "overtimeHours": 2,
+    "today": "present",
+    "cameAgo": 230,
+    "days": "aoppppppoppppppopppplpoppppppppoppppppoppppppoppppppopppppppppoppppppoppppppoppppppoppppppppoppppppoppppppoppppppopppppppppoppppppoppppppoppppppopppppppppoppppppoppppppoppppppoppppppppoppppppoppppppoppppppoppppppp",
+    "week": "ddddodd"
+   },
+   {
+    "id": "sana",
+    "monthlyPay": 1850000,
+    "overtimePay": 9500,
+    "joinedOn": "2024-01-08",
+    "overtimeHours": 0,
+    "today": "present",
+    "cameAgo": 226,
+    "days": "ppoppppppoppppppoppppppoppppppppoppppppoppppppopppppaopppppppppoppppppoppppppopppppaoppppppppoppppppoppppppopppppaopppppppppoppppppoppppppopppppaopppppppppoppppppoppppppopppppaoppppppppoppppppoppppppopppppaopppppp",
+    "week": "eeeoeee"
+   }
+  ],
+  "advances": [
+   {
+    "person": "imran",
+    "dayOfMonth": 12,
+    "amount": 200000
+   },
+   {
+    "person": "ramesh",
+    "dayOfMonth": 9,
+    "amount": 500000
+   },
+   {
+    "person": "arjun",
+    "dayOfMonth": 17,
+    "amount": 150000
+   }
+  ]
+ },
  "loyalty": {
   "on": true,
   "rupeesForPoint": 100,

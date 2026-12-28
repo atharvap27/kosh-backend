@@ -80,6 +80,10 @@ def _roles(line: Line) -> str:
     return f"Changed what a role may do: {', '.join(line.after) or 'removed one'}"
 
 
+def _how_many(people: int) -> str:
+    return "1 person" if people == 1 else f"{people} people"
+
+
 def _export(line: Line) -> str:
     said = line.after
     return f"Exported {said['what']}, {said['from']} to {said['to']}" + (
@@ -110,6 +114,14 @@ WORDS: dict[str, tuple[Group, Callable[[Line], str]]] = {
     "person.removed": ("people", lambda line: f"Removed {line.person}"),
     "person.role": ("people", lambda line: f"{line.person} was {line.before['title']}, now {line.after['title']}"),
     "person.pin": ("people", lambda line: "Set their own PIN" if line.is_self else f"New PIN for {line.person}"),
+    "person.pay": (
+        "people", lambda line: f"Pay of {line.person} is {money(line.after['monthly'])} a month and {money(line.after['overtime'])} for an hour of overtime",
+    ),
+    "advance.given": ("people", lambda line: f"Advance of {money(line.amount)} for {line.person}"),
+    "pay.approved": ("people", lambda line: f"Approved the pay for {line.after['month']}, {money(line.amount)}"),
+    "pay.paid": ("people", lambda line: f"Pay for {line.after['month']}: {_how_many(line.after['people'])} marked {line.after['as']}"),
+    "pay.exported": ("people", lambda line: f"Exported the pay for {line.after['month']}, {line.after['format']}"),
+    "attendance.marked": ("people", lambda line: f"Attendance for {line.after['day']} was marked or changed"),
     "pin.locked": ("people", lambda line: f"5 wrong PINs for {line.person}. Locked for 5 minutes"),
     "pin.unlocked": ("people", lambda line: f"Unlocked {line.person}"),
     "roles.changed": ("people", _roles),

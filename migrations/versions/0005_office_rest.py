@@ -9,5 +9,5 @@ depends_on = None
 
 
 def upgrade() -> None:
-    for part in ("stock",):
+    for part in ("stock", "staff"):
         run_file(f"0005_{part}.sql")

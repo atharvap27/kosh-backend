@@ -305,6 +305,9 @@ class PersonChange(Shape):
     pin: Pin | None
     # Null keeps the outlet. A new person starts at the first one.
     outlet: UUID | None = None
+    # Null keeps what was entered before.
+    monthly_pay: Paise | None = None
+    overtime_pay: Paise | None = None
 
 
 class Setup(Shape):
@@ -317,11 +320,25 @@ class Setup(Shape):
     staff: list[SetupPerson]
 
 
+type Mark = Literal["present", "half", "leave", "absent", "off"]
+
+
+class TodayAtWork(Shape):
+    # Null if nobody marked it yet.
+    mark: Mark | None
+    # The first sign-in at a till or a phone.
+    since: int | None
+
+
 class Person(SetupPerson):
     outlet: UUID
     joined_on: date
     # Only for managers, and only if the owner lets them in.
     opens_office: bool
+    # Null if nobody entered it, or if it is not for the one who asks.
+    monthly_pay: int | None
+    overtime_pay: int | None
+    today: TodayAtWork
 
 
 class OfficeAccess(Shape):
@@ -383,6 +400,8 @@ class SectionCounts(Shape):
     customers: int
     # Items that need an order now. Null for people who do not manage the stock.
     running_out: int | None
+    # How many came to work today.
+    working: int
 
 
 class Permission(Shape):

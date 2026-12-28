@@ -44,7 +44,7 @@ from kosh.core.context import Context
 from kosh.core.problems import Problem, not_found
 from kosh.core.secrets import new_key
 from kosh.core.times import milliseconds, now
-from kosh.counter import here, store
+from kosh.counter import here, store, team
 from kosh.identity import codes, devices, owners, people
 from kosh.identity.codes import NewOwner
 from kosh.settings import get_settings
@@ -295,6 +295,7 @@ async def get_section_counts(context: Context) -> SectionCounts:
     running_out = len(await store.running_out(context)) if await may(context, "stock.manage") else None
     return SectionCounts(
         dishes=dishes, dishes_out=out, staff=len(staff), customers=await customers.how_many(context), running_out=running_out,
+        working=await team.working(context, [row.id for row in staff]),
     )  # fmt: skip
 
 

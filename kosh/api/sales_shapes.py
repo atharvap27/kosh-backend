@@ -378,6 +378,8 @@ class OutletSales(Shape):
     best_dish: str
     # From 0 to 1. Null without recipes.
     food_cost: float | None
+    # Null without pay, and for those who may not see it.
+    staff_cost: float | None
 
 
 class SoldDish(DishSales):
