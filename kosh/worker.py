@@ -5,6 +5,7 @@ from uuid import UUID
 
 from celery import Celery
 
+from kosh.assistant import asking  # noqa: F401 - brings its job
 from kosh.core import jobs
 from kosh.core.database import Database
 from kosh.core.logs import set_up_logs

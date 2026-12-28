@@ -7,6 +7,7 @@ from fastapi import APIRouter, FastAPI, Request, Response
 from fastapi.routing import APIRoute
 
 from kosh.api import (
+    assistant,
     bills,
     customers,
     dashboard,
@@ -77,6 +78,7 @@ def create_app() -> FastAPI:
         office,
         menu,
         menu_import,
+        assistant,
         customers,
         people,
         dashboard,

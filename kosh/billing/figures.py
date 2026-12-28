@@ -85,6 +85,26 @@ async def by_hour(context: Context, period: Period, zone: str) -> dict[int, int]
     return {row.hour: row.total for row in rows}
 
 
+async def bills_by_hour(context: Context, period: Period, zone: str) -> dict[int, int]:
+    """How many bills were finished in each hour of the clock."""
+    rows = await context.tx.all(
+        "select extract(hour from b.finished_at at time zone :zone)::integer as hour, count(*) as bills from billing.bills b"  # noqa: S608
+        f" where {COUNTED} group by 1",
+        **period.values, zone=zone,
+    )  # fmt: skip
+    return {row.hour: row.bills for row in rows}
+
+
+async def by_kind(context: Context, period: Period) -> Sequence[Row[Any]]:
+    """`kind`, such as takeaway, with `bills` and `total`, the most first."""
+    return await context.tx.all(
+        "select s.kind, coalesce(c.bills, 0) as bills, s.total from (select b.kind, sum(e.total)::bigint as total"  # noqa: S608
+        f"  from billing.sales_entries e join billing.bills b on b.id = e.bill_id where {_WITHIN} group by 1) s"
+        f" left join (select b.kind, count(*) as bills from billing.bills b where {COUNTED} group by 1) c on c.kind = s.kind order by 3 desc, 1",
+        **period.values,
+    )
+
+
 async def dishes(context: Context, period: Period, most: int | None = None) -> Sequence[Row[Any]]:
     """What sold, before discounts, the highest sales first: `name`, `category`, `food`, `quantity` and `amount`."""
     return await context.tx.all(

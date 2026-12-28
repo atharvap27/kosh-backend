@@ -1,6 +1,6 @@
 """The first page of the Back office: how the restaurant is doing, and what needs the owner."""
 
-from datetime import date, datetime, timedelta
+from datetime import date, timedelta
 from typing import Annotated, Any
 from uuid import UUID
 
@@ -16,7 +16,7 @@ from kosh.billing import figures
 from kosh.billing.figures import Period
 from kosh.core.context import Context
 from kosh.core.times import milliseconds
-from kosh.counter import Here, checking, here, store
+from kosh.counter import checking, here, store
 from kosh.stock import suppliers
 
 router = APIRouter()
@@ -25,14 +25,6 @@ sees_sales = office_right("sales.see")
 
 def totals(row: Row[Any]) -> shape.Totals:
     return shape.Totals(sales=row.total, bills=row.bills, guests=row.guests, discounts=row.discounts)
-
-
-def _same_hour(outlet: Here, last: date, last_before: date) -> datetime | None:
-    """A day that is not over is compared with the other day up to the same time."""
-    if last < outlet.opening_day:
-        return None
-    so_far = outlet.at - cash.start_of(outlet.opening_day, outlet.zone, outlet.day_ends)
-    return cash.start_of(last_before, outlet.zone, outlet.day_ends) + so_far
 
 
 def modes(found: list[figures.Mode]) -> list[shape.ModeAmount]:
@@ -54,7 +46,7 @@ async def get_dashboard(
     if not await figures.has_any(context, mine):
         return None
     now = Period(mine, first, last)
-    before = Period(mine, first_before, last_before, _same_hour(outlet, last, last_before))
+    before = Period(mine, first_before, last_before, outlet.same_time(last, last_before))
     whole_day = Period(mine, first_before, last_before)
     hours: dict[int, int] = {}
     hours_before: dict[int, int] = {}
@@ -115,7 +107,7 @@ async def get_outlets_overview(
         place = await here(context)
         day = await cash.day_row(context, outlet, place.opening_day)
         week = Period([outlet], place.opening_day - timedelta(days=6), place.opening_day)
-        before = Period([outlet], first_before, last_before, _same_hour(place, last, last_before))
+        before = Period([outlet], first_before, last_before, place.same_time(last, last_before))
         result.append(
             shape.OutletFacts(
                 outlet=Outlet(id=outlet, name=name),

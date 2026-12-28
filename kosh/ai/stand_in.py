@@ -1,6 +1,7 @@
 """Fixed answers in place of Gemini's, for tests and for a laptop without internet. Settings allow it only there."""
 
 import io
+import re
 from collections.abc import Callable, Mapping, Sequence
 from typing import Any
 
@@ -39,8 +40,54 @@ def _menu_page(_: Data, files: Sequence[File]) -> dict[str, object]:
     return {"readable": True, "dishes": MENU}
 
 
-ANSWERS: dict[str, Callable[[Data, Sequence[File]], dict[str, object]]] = {"menu.page": _menu_page}
+# The first one that fits a question counts.
+WORDS: list[tuple[str, dict[str, str]]] = [
+    (r"other restaurant|next door", {"cannot": "other-restaurants"}),
+    (r"earns?|salary", {"cannot": "staff-pay"}),
+    (r"stopped coming|nahi aaye", {"what": "guests-away"}),
+    (r"\[customer-", {"what": "one-guest"}),
+    (r"owe|supplier", {"what": "supplier-dues"}),
+    (r"spend|spent|kharch|खर्च", {"what": "spending", "when": "this-month"}),
+    (r"captain|staff", {"what": "staff", "when": "this-month"}),
+    (r"runs? out|khatam", {"what": "stock"}),
+    (r"most|dish|biki", {"what": "dishes", "by": "number", "when": "this-month"}),
+    (r"sales?|made?|make|bikri|bika|बिक्री", {"what": "sales"}),
+]
+TIMES = [(r"yesterday|\bkal\b|कल", "yesterday"), (r"last week|pichhle hafte", "last-week"), (r"week|hafte|हफ़्ते", "this-week"), (r"month|mahine|महीने", "this-month"), (r"today|\baaj\b|आज", "today")]  # fmt: skip
 
 
-def answer(task: str, data: Data, files: Sequence[File]) -> dict[str, object]:
+def _choose(data: Data, _: Sequence[File]) -> dict[str, object]:
+    """Goes by single words, so that it needs no Gemini. It only has to be good enough for tests and for a first look."""
+    question = str(data["question"])
+    language = "hindi" if re.search("[ऀ-ॿ]", question) else "hinglish" if re.search(r"(?i)\b(kitn\w|kal|aaj|kaunsi|hafte|sabse|karo)\b", question) else "english"  # fmt: skip
+    chosen: dict[str, object] = {"language": language, "lookups": [], "price": None, "order": None, "cannot": ""}
+    outlet = next((name for name in data["outlets"] if name.lower() in question.lower()), "")
+    dish = next(
+        (name for name in sorted(data["dishes"], key=len, reverse=True) if name.lower() in question.lower()), ""
+    )
+    price = re.search(r"(?i)\bto ₹?\s*(\d+)", question)
+    if price and dish:
+        return chosen | {"price": {"dish": dish, "outlet": outlet or "all", "how": "to", "amount": float(price[1])}}
+    if re.search(r"(?i)\border\b|ऑर्डर", question):
+        wanted = [{"item": name, "quantity": 0} for name in data["stock items with their unit"] if name.split(",")[0].lower() in question.lower()]  # fmt: skip
+        return chosen | {"order": {"outlet": outlet, "supplier": "", "items": wanted}}
+    found = {"what": "one-dish"} if dish else next((found for words, found in WORDS if re.search(f"(?i){words}", question)), {"cannot": "unclear"})  # fmt: skip
+    if "cannot" in found:
+        return chosen | found
+    when = next((when for words, when in TIMES if re.search(f"(?i){words}", question)), found.get("when", "today"))
+    hidden = re.search(r"\[customer-\d+\]", question)
+    lookup = {"weekday": "", "first": "", "last": "", "outlet": outlet, "name": dish or (hidden[0] if hidden else ""), "from_hour": 0, "to_hour": 24, "order": "most", "by": "money"}  # fmt: skip
+    return chosen | {"lookups": [lookup | found | {"when": when}]}
+
+
+def _write(data: Data, _: Sequence[File]) -> dict[str, object]:
+    return {"text": data["plain answer"], "next": ["Which dish sold most this month?", "What runs out soon?"]}
+
+
+ANSWERS: dict[str, Callable[[Data, Sequence[File]], Mapping[str, object]]] = {
+    "menu.page": _menu_page, "ask.choose": _choose, "ask.write": _write,
+}  # fmt: skip
+
+
+def answer(task: str, data: Data, files: Sequence[File]) -> Mapping[str, object]:
     return ANSWERS[task](data, files)
