@@ -11,6 +11,7 @@ from kosh.core.logs import set_up_logs
 from kosh.counter import offers, online, paying
 from kosh.customers import points
 from kosh.identity import codes
+from kosh.menu import importing  # noqa: F401 - brings its job
 from kosh.payments import refunds
 from kosh.settings import get_settings
 

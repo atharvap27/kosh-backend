@@ -158,7 +158,7 @@ async def save_dish(context: Context, dish: UUID, wanted: Dish) -> None:
     if before and before.photo_id and before.photo_id != wanted.photo:
         await files.remove(context, before.photo_id)
     old = await _prices(context, [dish])
-    await _set_sizes_and_prices(context, dish, wanted)
+    await set_sizes_and_prices(context, dish, wanted, wanted.sizes)
     await _set_sold_at(context, dish, wanted.not_at)
     await _set_groups(context, dish, wanted.add_ons)
     if before is None:
@@ -206,12 +206,12 @@ async def _photo(context: Context, photo: UUID | None) -> UUID | None:
     return photo
 
 
-async def _set_sizes_and_prices(context: Context, dish: UUID, wanted: Dish) -> None:
+async def set_sizes_and_prices(context: Context, dish: UUID, wanted: Dish | Size, wanted_sizes: Sequence[Size]) -> None:
     await context.tx.run("delete from menu.dish_prices where dish_id = :dish and channel is null", dish=dish)
     await context.tx.run("delete from menu.dish_sizes where dish_id = :dish", dish=dish)
     sizes = [
         {"id": uuid7(), "restaurant": context.restaurant_id, "dish": dish, "name": size.name, "hindi": size.hindi, "position": position}
-        for position, size in enumerate(wanted.sizes, 1)
+        for position, size in enumerate(wanted_sizes, 1)
     ]  # fmt: skip
     await context.tx.run_each(
         "insert into menu.dish_sizes (id, restaurant_id, dish_id, name, name_hindi, position)"
@@ -219,8 +219,8 @@ async def _set_sizes_and_prices(context: Context, dish: UUID, wanted: Dish) -> N
         sizes,
     )
     # A dish with sizes also has the price of its first size.
-    priced: list[tuple[object, Dish | Size]] = [(None, wanted.sizes[0] if wanted.sizes else wanted)]
-    priced += [(size["id"], each) for size, each in zip(sizes, wanted.sizes, strict=True)]
+    priced: list[tuple[object, Dish | Size]] = [(None, wanted_sizes[0] if wanted_sizes else wanted)]
+    priced += [(size["id"], each) for size, each in zip(sizes, wanted_sizes, strict=True)]
     await context.tx.run_each(
         "insert into menu.dish_prices (id, restaurant_id, dish_id, size_id, outlet_id, price)"
         " values (:id, :restaurant, :dish, :size, :outlet, :price)",

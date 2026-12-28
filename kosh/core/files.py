@@ -106,7 +106,7 @@ def storage() -> Storage | None:
     return Folder(settings.files_folder) if settings.files_folder else None
 
 
-def _look_at(content: bytes) -> str | None:
+def picture_type(content: bytes) -> str | None:
     if content[:4] == b"RIFF" and content[8:12] == b"WEBP":
         return "image/webp"
     return next((name for start, name in STARTS.items() if content.startswith(start)), None)
@@ -132,7 +132,7 @@ def _name(file: UUID, *, is_small: bool) -> str:
 async def add(context: Context, kind: Kind, content: bytes) -> UUID:
     if len(content) > MOST_BYTES:
         raise Problem(413, "too-large", "This photo is too large. Choose one of at most 2 MB.")
-    content_type = _look_at(content)
+    content_type = picture_type(content)
     if content_type is None:
         raise refused("Kosh takes JPG, PNG and WebP photos.")
     place = storage()

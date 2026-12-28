@@ -52,7 +52,6 @@ from kosh.settings import get_settings
 router = APIRouter()
 
 ONLINE_WITHIN = 90 * 1000
-USUAL_STATION = "Curry & fry"
 
 
 # ---------- signing in
@@ -249,7 +248,7 @@ async def add_setup_dish(context: Context, body: NewDish) -> None:
     details = await restaurants.details(context, await restaurants.first_outlet(context))
     await menu.add_dish(
         context, body.id, name=body.name, category=body.category, price=body.price, food=body.food,
-        gst=menu.food_rate(details.gst_on_food), station=USUAL_STATION,
+        gst=menu.food_rate(details.gst_on_food), station=kitchen.USUAL_STATION,
     )  # fmt: skip
     context.changed("setup", "menu")
 

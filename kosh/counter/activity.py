@@ -89,6 +89,11 @@ def _offer(line: Line) -> str:
     return f"Approved the offer {name} for {people}{f', on {day}' if day else ''}"
 
 
+def _imported(line: Line) -> str:
+    said = line.after
+    return f"Read a menu: {said['added']} new and {said['changed']} changed dishes"
+
+
 def _export(line: Line) -> str:
     said = line.after
     return f"Exported {said['what']}, {said['from']} to {said['to']}" + (
@@ -113,6 +118,7 @@ WORDS: dict[str, tuple[Group, Callable[[Line], str]]] = {
     "gst.changed": ("prices", lambda line: "Changed the GST on food"),
     "dish.added": ("prices", lambda line: f"New dish: {line.after['dish']}"),
     "dish.removed": ("prices", lambda line: f"Removed the dish {line.before['dish']}"),
+    "menu.imported": ("prices", _imported),
     "access.given": ("people", lambda line: f"{line.person} can open the Back office"),
     "access.taken": ("people", lambda line: f"{line.person} can no longer open the Back office"),
     "person.added": ("people", lambda line: f"Added {line.person}, {line.after['title']}"),

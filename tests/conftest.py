@@ -19,6 +19,7 @@ os.environ |= {
     "KOSH_MESSAGES": "console",
     "KOSH_ALLOWED_ORIGINS": "http://kosh.test",
     "KOSH_SIMULATED_PAYMENTS": "true",
+    "KOSH_SIMULATED_AI": "true",
     "KOSH_FILES_FOLDER": os.path.join(tempfile.gettempdir(), f"kosh-files-{WORKER}"),
 }
 
@@ -93,6 +94,20 @@ def database(app: FastAPI) -> Database:
 def admin() -> Callable[[str], Awaitable[None]]:
     """Changes the test database past every rule, such as the clock of a code."""
     return lambda sql: as_admin(sql, DATABASE)
+
+
+@pytest.fixture
+def admin_rows() -> Callable[[str], Awaitable[Any]]:
+    """Looks into the test database past every wall."""
+
+    async def rows(sql: str) -> Any:
+        engine = make_engine(f"{ADMIN}/{DATABASE}", connections=0)
+        async with engine.connect() as connection:
+            found = (await connection.execute(text(sql))).all()
+        await engine.dispose()
+        return found
+
+    return rows
 
 
 class Phones:

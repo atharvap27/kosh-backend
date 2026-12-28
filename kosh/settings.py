@@ -53,6 +53,14 @@ class Settings(BaseSettings):
     supabase_url: str = ""
     supabase_secret_key: SecretStr | None = None
 
+    # Google's Gemini reads menus, answers questions and writes posts. Without a key, only these parts are missing.
+    gemini_key: SecretStr | None = None
+    gemini_model: str = "gemini-3.8-flash"
+    # What one restaurant may use in a month, at Google's price for paying customers. The free key costs nothing.
+    ai_dollars_a_month: int = 5
+    # A stand-in with fixed answers. Only for tests and for trying things on the laptop.
+    simulated_ai: bool = False
+
     # The outlet that the pickup website sells for. Without a value it is the first outlet of the demo restaurant.
     pickup_outlet: UUID = UUID("3266a22d-942e-517f-a66f-b41f68875703")
 
@@ -79,6 +87,12 @@ class Settings(BaseSettings):
             raise ValueError("KOSH_RAZORPAY_KEY_SECRET is missing")
         if self.simulated_payments and self.place == "online":
             raise ValueError("KOSH_SIMULATED_PAYMENTS says that money came when nobody paid. It is only for the laptop")
+        if self.gemini_key and not self.sample_data_only:
+            raise ValueError(
+                "KOSH_GEMINI_KEY is a free key, and Google may read what goes to it. That is only for sample data"
+            )
+        if self.simulated_ai and self.place == "online":
+            raise ValueError("KOSH_SIMULATED_AI gives made-up answers. It is only for the laptop")
         if self.supabase_secret_key and not self.supabase_url.startswith("https://"):
             raise ValueError("KOSH_SUPABASE_URL is missing. It looks like https://abcdefgh.supabase.co")
         if self.files_folder and self.place == "online":
@@ -94,6 +108,10 @@ class Settings(BaseSettings):
     @property
     def payments(self) -> Literal["razorpay", "simulated", "none"]:
         return "razorpay" if self.razorpay_key_id else "simulated" if self.simulated_payments else "none"
+
+    @property
+    def ai(self) -> Literal["gemini", "simulated", "none"]:
+        return "gemini" if self.gemini_key else "simulated" if self.simulated_ai else "none"
 
     @property
     def origins(self) -> list[str]:
