@@ -1,6 +1,8 @@
 """Celery. `celery -A kosh.worker worker -B` starts the worker with the clock inside, so there is only ever one clock."""
 
 import asyncio
+from collections.abc import Coroutine
+from typing import Any
 from uuid import UUID
 
 from celery import Celery
@@ -10,6 +12,7 @@ from kosh.assistant.ideas import looking
 from kosh.core import jobs
 from kosh.core.database import Database
 from kosh.core.logs import set_up_logs
+from kosh.core.redis import close_redis
 from kosh.counter import offers, online, paying
 from kosh.customers import points
 from kosh.identity import codes
@@ -69,51 +72,62 @@ celery.conf.update(
 )
 
 
+def _do(work: Coroutine[Any, Any, object]) -> None:
+    """Each task has its own event loop, so nothing may stay open after it."""
+
+    async def and_close() -> None:
+        try:
+            await work
+        finally:
+            await close_redis()
+
+    asyncio.run(and_close())
+
+
 def _database() -> Database:
-    # Each task has its own event loop, so nothing may stay open after it.
     return Database(get_settings().database_url.get_secret_value(), connections=0)
 
 
 @celery.task(name="kosh.run_job")
 def run_job(job: str) -> None:
-    asyncio.run(jobs.do(_database(), UUID(job)))
+    _do(jobs.do(_database(), UUID(job)))
 
 
 @celery.task(name="kosh.hand_over_forgotten")
 def hand_over_forgotten() -> None:
-    asyncio.run(jobs.hand_over_forgotten(_database()))
+    _do(jobs.hand_over_forgotten(_database()))
 
 
 @celery.task(name="kosh.look_at_payments")
 def look_at_payments() -> None:
-    asyncio.run(paying.look_at_waiting(_database()))
+    _do(paying.look_at_waiting(_database()))
 
 
 @celery.task(name="kosh.look_at_orders")
 def look_at_orders() -> None:
-    asyncio.run(online.give_up(_database()))
+    _do(online.give_up(_database()))
 
 
 @celery.task(name="kosh.look_at_refunds")
 def look_at_refunds() -> None:
-    asyncio.run(refunds.look_at_open(_database()))
+    _do(refunds.look_at_open(_database()))
 
 
 @celery.task(name="kosh.look_at_posts")
 def look_at_posts() -> None:
-    asyncio.run(offers.look_at_posts(_database()))
+    _do(offers.look_at_posts(_database()))
 
 
 @celery.task(name="kosh.let_points_run_out")
 def let_points_run_out() -> None:
-    asyncio.run(points.let_run_out(_database()))
+    _do(points.let_run_out(_database()))
 
 
 @celery.task(name="kosh.look_for_ideas")
 def look_for_ideas() -> None:
-    asyncio.run(looking.look_everywhere(_database()))
+    _do(looking.look_everywhere(_database()))
 
 
 @celery.task(name="kosh.forget_old")
 def forget_old() -> None:
-    asyncio.run(codes.forget_old(_database()))
+    _do(codes.forget_old(_database()))

@@ -9,6 +9,7 @@ from kosh.ai import stand_in
 from kosh.assistant.ideas import deciding, finding, looking, showing
 from kosh.core.context import Context
 from kosh.counter import store as steps
+from kosh.demo.ids import demo_id
 from tests.conftest import problem
 from tests.test_ai import id_of
 from tests.test_sales import BOTH, TODAY
@@ -30,7 +31,11 @@ def few(monkeypatch):
     monkeypatch.setattr(finding, "COME_BACK", 1)
 
 
-async def move(admin, days, where="true"):
+# The sample restaurant is in the same database, and has a test of its own.
+OURS = f"restaurant_id <> '{demo_id('restaurant')}'"
+
+
+async def move(admin, days, where=OURS):
     """Everything that was sold so far was sold some days earlier."""
     await admin("alter table billing.bills disable trigger keeps_its_content")
     await admin(
@@ -198,7 +203,7 @@ async def test_regulars_are_invited_back(place, office, database, admin, few):
     await place.till.do("PUT", f"/bills/{bill['id']}/customer", {"customer": person["id"], "company": None})
     await place.pay(bill, 21000)
     await move(admin, 60)
-    await admin("update customers.customers set visits = 6, last_visit_at = now() - interval '60 days'")
+    await admin(f"update customers.customers set visits = 6, last_visit_at = now() - interval '60 days' where {OURS}")
     await office.do("PUT", f"/office/customers/{person['id']}/consent", {"agreed": True})
     assert await look(place, database) == 1
     [idea] = await waiting(office)

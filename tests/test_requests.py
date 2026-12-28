@@ -8,6 +8,7 @@ import pytest
 import structlog
 from pydantic import SecretStr
 
+from kosh import worker
 from kosh.api.live import live as live_socket
 from kosh.core import jobs, live
 from kosh.core.logs import hide_secrets
@@ -80,6 +81,12 @@ async def test_a_ticket_works_once(restaurant):
     ticket = (await restaurant.office.do("POST", "/live/ticket"))["ticket"]
     assert (await live.use_ticket(ticket)).session is not None
     assert await live.use_ticket(ticket) is None
+
+
+def test_the_worker_tells_the_screens_after_every_job():
+    """Each job has an event loop of its own. The second one once used the closed connection of the first."""
+    for _ in range(3):
+        worker._do(live.tell(uuid.uuid7(), ["bills"], None))
 
 
 async def test_a_job_runs_once_and_is_tried_again_when_it_fails(database):

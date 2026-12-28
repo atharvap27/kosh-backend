@@ -14,7 +14,7 @@ from kosh.api.routing import changes, reads
 from kosh.assistant import writing
 from kosh.core import files
 from kosh.core.context import Context
-from kosh.core.times import from_milliseconds, milliseconds
+from kosh.core.times import from_milliseconds, milliseconds, now
 from kosh.counter import here, offers
 from kosh.menu import editing
 from kosh.promote import suggested
@@ -25,10 +25,11 @@ may_manage = office_right("customers.manage")
 
 
 def _post(row: Row[Any], written: int, sent: int) -> shape.Post:
+    goes_on = row.state == "sending" and row.goes_at > now()
     return shape.Post(
         id=row.id, offer=row.offer, language=row.language, caption=row.caption, caption_hindi=row.caption_hindi,
         poster=shape.Poster(**row.poster, photo=row.photo_id), channels=row.channels, group=row.audience,
-        status=row.state, at=milliseconds(row.went_at or row.goes_at), written=written, sent=sent,
+        status="goes-on" if goes_on else row.state, at=milliseconds(row.went_at or row.goes_at), written=written, sent=sent,
     )  # fmt: skip
 
 

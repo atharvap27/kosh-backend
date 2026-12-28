@@ -8,7 +8,8 @@ from pydantic import Field, StringConstraints
 from kosh.api.shapes import Food, Line, Shape, Text
 
 type PostLanguage = Literal["english", "hindi", "both"]
-type PostStatus = Literal["draft", "scheduled", "sending", "done"]
+# "sending" is right now. "goes-on" waits for tomorrow, because only so many people get a message in a day.
+type PostStatus = Literal["draft", "scheduled", "sending", "goes-on", "done"]
 # Kosh is not connected to the others.
 type Channel = Literal["whatsapp"]
 # WhatsApp takes 1024 letters.

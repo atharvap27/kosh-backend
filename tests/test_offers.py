@@ -89,7 +89,9 @@ async def test_a_quiet_lunch_by_the_clock(place, database, admin):
     await admin("alter table billing.bills disable trigger keeps_its_content")
     restaurant = await id_of(database, place.restaurant)
     for moment, amount in ((at, {TODAY: 21000}), (at + timedelta(hours=2), {})):
-        await admin(f"update billing.bills set finished_at = '{moment.isoformat()}'")
+        await admin(
+            f"update billing.bills set finished_at = '{moment.isoformat()}' where restaurant_id = '{restaurant}'"
+        )
         async with database.transaction(restaurant) as tx:
             outlet = await tx.value("select id from restaurants.outlets")
             context, period = Context(tx, restaurant, outlet), Period([outlet], TODAY, TODAY)
