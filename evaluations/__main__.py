@@ -1,5 +1,8 @@
 """python -m evaluations menus [photo, real or hard] | questions [first] [last] | look-ups
 
+Without a word behind it, `menus` reads only our own sample menus. `real` sends menus of real restaurants to Google, so it needs
+the owner's yes.
+
 `look-ups` needs no Gemini: it only checks that Kosh finds the right numbers when it is told what to look up.
 """
 
@@ -25,13 +28,24 @@ from kosh.settings import get_settings
 TARGET = 95
 # Google's free keys take only a few requests in a minute.
 SECONDS_FOR_EACH = 13
+SAMPLES = ("photo", "hard")
+# When Google is busy, the test waits and asks again.
+WAITS, MOST_WAITS = 60, 15
 TADKA = demo_id("restaurant")
 
 
 async def _slowly[Item](items: Iterable[Item], calls: int, work: Callable[[Item], Awaitable[None]]) -> None:
     for item in items:
         started = monotonic()
-        await work(item)
+        for waits in range(MOST_WAITS + 1):
+            try:
+                await work(item)
+                break
+            except ai.NoAnswer as problem:
+                if problem.code != "ai-busy" or waits == MOST_WAITS:
+                    raise
+                print("Google is busy. The test goes on in a minute.", flush=True)
+                await asyncio.sleep(WAITS)
         await asyncio.sleep(max(0, calls * SECONDS_FOR_EACH - (monotonic() - started)))
 
 
@@ -47,11 +61,13 @@ async def read_menus(database: Database, groups: Sequence[str]) -> None:
         group, path, expected = case
         right, dishes, unnoticed = menus.score(expected, await menus.read(database, TADKA, path))
         totals[group] = [a + b for a, b in zip(totals[group], (right, dishes, len(unnoticed)), strict=True)]
-        print(f"{path.name}: {right} of {dishes}", *(f"  without a warning: {each}" for each in unnoticed), sep="\n")
+        print(f"{path.name}: {right} of {dishes}", *(f"  without a warning: {each}" for each in unnoticed), sep="\n", flush=True)  # fmt: skip
 
-    await _slowly([(group, *case) for group in groups for case in menus.cases(group)], 1, one)
-    for group, (right, dishes, unnoticed) in totals.items():
-        print(_result(f"Menus, {menus.GROUPS[group]}", right, dishes), f"{unnoticed} mistakes without a warning.")
+    try:
+        await _slowly([(group, *case) for group in groups for case in menus.cases(group)], 1, one)
+    finally:
+        for group, (right, dishes, unnoticed) in totals.items():
+            print(_result(f"Menus, {menus.GROUPS[group]}", right, dishes), f"{unnoticed} mistakes without a warning.")
 
 
 async def _place(database: Database) -> tuple[dict[str, UUID], Context]:
@@ -81,10 +97,13 @@ async def ask_questions(database: Database, first: int, last: int) -> None:
             context.tx = tx
             row = await talks.turn(context, turn)
         if row is None or row.state != "answered":
-            raise SystemExit(f"No answer to question {asked.id}: {row and row.problem}\nGo on later with: kosh check-ai questions {asked.id}")  # fmt: skip
+            print(
+                f"No answer to question {asked.id}: {row and row.problem} To go on later: kosh check-ai questions {asked.id}"
+            )
+            raise ai.NoAnswer("ai-busy", "Google does not answer.")
         is_right = questions.is_right(asked, truth, row.answer["text"], row.looked_up["choice"])
         right += is_right
-        print(f"{asked.id} {'right' if is_right else 'WRONG'}: {asked.question}\n    {row.answer['text']}")
+        print(f"{asked.id} {'right' if is_right else 'WRONG'}: {asked.question}\n    {row.answer['text']}", flush=True)
         if not is_right:
             print(f"    Right: {truth}\n    Looked up: {row.looked_up['choice']}")
 
@@ -128,7 +147,7 @@ async def main(what: str, *more: str) -> None:
             first, last = (*(int(each) for each in more), *(1, 1000)[len(more) :])
             await ask_questions(database, first, last)
         elif what == "menus":
-            await read_menus(database, more or list(menus.GROUPS))
+            await read_menus(database, more or SAMPLES)
         else:
             raise SystemExit(__doc__)
     finally:

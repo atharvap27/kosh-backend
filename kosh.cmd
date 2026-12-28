@@ -15,7 +15,7 @@ echo   kosh restore FILE           restores a copy, only into an empty database
 echo   kosh prepare-online         makes the online database ready, and the values for Render and Vercel
 echo   kosh backup-online          saves a copy of the online data in the folder backups
 echo   kosh restore-online FILE    restores a copy online, only into an empty database
-echo   kosh check-ai menus         how well Gemini reads 28 test menus, about 7 minutes
+echo   kosh check-ai menus         how well Gemini reads 16 sample menus, about 4 minutes
 echo   kosh check-ai questions     how well Ask Kosh answers 100 test questions, about 45 minutes
 echo To start Kosh, open start-kosh.cmd.
 exit /b

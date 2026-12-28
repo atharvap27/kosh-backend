@@ -51,7 +51,7 @@ Open a terminal in this folder.
 | `.\kosh backup` | Saves a copy of all data in `backups` |
 | `.\kosh try-backup FILE` | Restores a copy into a throwaway database, to be sure that it works |
 | `.\kosh restore FILE` | Restores a copy, only into an empty database |
-| `.\kosh check-ai menus` | Reads 28 test menus with your Gemini key and says how many dishes and prices are right. About 7 minutes |
+| `.\kosh check-ai menus` | Reads 16 sample menus with your Gemini key and says how many dishes and prices are right. About 4 minutes, longer when Google is busy |
 | `.\kosh check-ai questions` | Asks Ask Kosh 100 questions and checks the answers. About 45 minutes, because a free key is slow |
 | `.\kosh check-ai look-ups` | Checks the numbers behind the 100 questions. Needs no key |
 | `.\kosh prepare-online` | Gets the online database ready, and writes the values for Render and Vercel |
