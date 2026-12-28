@@ -115,7 +115,7 @@ async def _do(request: Request, number: int, content: dict[str, Any]) -> _Done:
     except OperationalError, InterfaceError:
         raise
     except (Problem, ValidationError, DBAPIError, LookupError, ValueError, TypeError, RuntimeError) as error:
-        why = error.detail if isinstance(error, Problem) else type(error).__name__
+        why = _why(error)
         log.warning("change set aside", number=number, what=str(content.get("what"))[:60], why=why)
         async with database_of(request).transaction() as tx:
             context = Context(tx, command=done.command)
@@ -184,6 +184,16 @@ def _person_here(context: Context, person: UUID) -> UUID:
         if context.device is None
         else catching_up.missing_id(context.device, person.int)
     )
+
+
+def _why(error: Exception) -> str:
+    """For the log and for support, so without anything that somebody typed."""
+    if isinstance(error, Problem):
+        return error.detail
+    if isinstance(error, ValidationError):
+        places = [".".join(map(str, each["loc"])) for each in error.errors(include_input=False, include_url=False)]
+        return f"Does not fit: {', '.join(places)}"
+    return type(error).__name__
 
 
 def _values(work: Endpoint, command: shape.Command) -> dict[str, Any]:
