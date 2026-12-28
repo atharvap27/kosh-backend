@@ -213,6 +213,16 @@ class CheckAnswer(Shape):
     answer: Literal["give-back", "keep", "gave-back", "seen"]
 
 
+class RunningOut(Shape):
+    name: str
+    at: int
+
+
+class SupplierDue(Shape):
+    amount: int
+    pay_by: date
+
+
 class DashboardFacts(Shape):
     now: Totals
     before: Totals
@@ -225,6 +235,9 @@ class DashboardFacts(Shape):
     busy_tables: int
     short_till: ShortTill | None
     checks: list[Check]
+    # Both are empty for people who do not manage the stock.
+    running_out: list[RunningOut]
+    dues: list[SupplierDue]
 
 
 class OutletFacts(Shape):
@@ -233,6 +246,8 @@ class OutletFacts(Shape):
     before: Totals
     week_sales: int
     open: bool
+    # From 0 to 1. Null without recipes.
+    food_cost: float | None
 
 
 # ---------- reports
@@ -361,3 +376,31 @@ class OutletSales(Shape):
     name: str
     totals: Totals
     best_dish: str
+    # From 0 to 1. Null without recipes.
+    food_cost: float | None
+    # Null without pay, and for those who may not see it.
+    staff_cost: float | None
+
+
+class SoldDish(DishSales):
+    # What one plate costs now, from 0 to 1 of its price. Null without a recipe.
+    food_cost: float | None
+
+
+class StockUse(Shape):
+    id: UUID
+    name: str
+    unit: Literal["kg", "litre", "pieces"]
+    # Thousandths of the unit: what the recipes say, and what went out in all.
+    planned: int
+    actual: int
+    # Of the difference.
+    worth: int
+
+
+class FoodCostDay(Shape):
+    day: date
+    # Before GST: all sales, and those of dishes with a recipe.
+    sales: int
+    covered: int
+    cost: int

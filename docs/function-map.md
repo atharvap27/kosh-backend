@@ -249,16 +249,16 @@ All need the right *stock*. All writes send the topic `stock`.
 | Function | Endpoint |
 |---|---|
 | `getStock`, `getStockItem` | `GET /office/stock`, `/{id}` |
-| `addStockItems`, `readStockSheet` | `POST /office/stock`, `/stock/read-sheet` |
+| `addStockItems`, `readStockSheet` | `POST /office/stock`, `/stock/sheet` with the file |
 | `adjustStock` | `POST /office/stock/{id}/adjust` |
 | `getStockCount`, `saveCountLine`, `finishCount` | `GET /office/stock-count`, `PUT .../lines/{id}`, `POST .../finish` |
 | `getOrders`, `getOrder` | `GET /office/purchase-orders`, `/{id}` |
-| `startOrder`, `getOrderCover`, `getRunOutWith` | `GET /office/purchase-orders/start`, `POST .../cover`, `GET /office/stock/{id}/run-out` |
-| `saveOrder`, `cancelOrder`, `receiveOrder` | `PUT /office/purchase-orders/{id}`, `POST .../cancel`, `.../receive` |
+| `startOrder`, `getOrderCover` | `GET /office/purchase-orders/start`, `POST .../cover` |
+| `saveOrder`, `cancelOrder`, `receiveOrder` | `PUT /office/purchase-orders/{id}`, `POST .../cancel`, `.../receive`. The photo of the supplier's bill: `POST /office/purchase-orders/photos`, `GET .../{id}/photo` |
 | `getRecipes`, `getRecipe`, `saveRecipe`, `removeRecipe` | `GET /office/recipes`, and `GET`, `PUT`, `DELETE /office/recipes/{dishId}` |
 | `getSuppliers`, `saveSupplier`, `paySupplier` | `GET /office/suppliers`, `PUT .../{id}`, `POST .../{id}/payments` |
 | `getWastage`, `addWastage` | `GET` and `POST /office/wastage` |
-| `getStockSheet`, `quantityText`, `stockUnits`, `stockKinds`, `countPlaces`, `countReasons`, `orderAmount`, `payByFor`, `wastageReasons` | Stays in the app |
+| `getStockSheet`, `quantityText`, `stockUnits`, `stockKinds`, `getRunOutWith`, `countPlaces`, `countReasons`, `orderAmount`, `payByFor`, `wastageReasons` | Stays in the app |
 
 A supplier's order becomes "confirmed" only when someone says so. Nobody confirms by himself in live mode.
 
@@ -266,20 +266,21 @@ A supplier's order becomes "confirmed" only when someone says so. Nobody confirm
 
 | Function | Endpoint | Who | Topic |
 |---|---|---|---|
-| `getPeople` | `GET /office/people`. Pay is not part of it until phase 5 | office: roster | staff |
-| `saveStaff`, `removeStaff`, `setPin` | `PUT` and `DELETE /people/{id}`, `PUT /people/{id}/pin` | owner | staff |
+| `getPeople` | `GET /office/people`. Pay is only in it for people with the right *pay* | office: roster | staff |
+| `saveStaff`, `removeStaff`, `setPin` | `PUT` (also the day someone joined) and `DELETE /people/{id}`, `PUT /people/{id}/pin` | owner | staff |
 | `setOfficeAccess` (new) | `PUT /people/{id}/office-access`: the manager switch. Off signs the manager out at once | owner | staff, session |
 | `getActivity` (new) | `GET /office/activity`: who did what | owner | office |
 | `getAttendance`, `markAttendance` | `GET` and `PUT /office/attendance` | office: roster | staff |
-| `getRoster`, `setShift` | `GET /office/rosters/{monday}`, `PUT .../shifts` | office: roster | staff |
-| `fixRoster`, `copyLastWeek`, `publishRoster` | `POST /office/rosters/{monday}/fix`, `/copy`, `/publish` | office: roster | staff, messages |
+| `getRoster`, `setShift` | `GET /office/rosters/{monday}`, `PUT /office/shifts` | office: roster | staff |
+| `copyLastWeek`, `publishRoster` | `POST /office/rosters/{monday}/copy`, `/publish` | office: roster | staff, messages |
 | `getPay` | `GET /office/pay/{month}` | office: pay | staff |
-| `approvePay`, `markPaid`, `giveAdvance` | `POST /office/pay/{month}/approve`, `/paid`, `POST /office/advances` | office: pay | staff |
-| `exportPay`, `getBankFile` | `POST /office/pay/{month}/export`, `/bank-file` | office: pay | none |
-| `getPayslip`, `sendPayslip` | `GET /office/pay/{month}/payslips/{person}`, `POST .../send` | office: pay | messages |
+| `approvePay`, `markPaid`, `giveAdvance` | `POST /office/pay/{month}/approve`, `PUT .../paid`, `POST /office/advances` | office: pay | staff |
+| `setOvertime` (new) | `PUT /office/pay/{month}/overtime`: the hours of one person in the whole month, until the pay is approved | office: pay | staff |
+| `exportPay`, `getBankFile` | The app makes the files. `POST /office/pay/{month}/exports` writes down who did it | office: pay | none |
+| `getPayslip`, `sendPayslip` | From `GET /office/pay/{month}`, `POST .../payslips/{person}/send` | office: pay | messages |
 | `getRoles`, `getRoleNames` | `GET /office/roles` | office: any | staff |
 | `saveRoles` | `PUT /office/roles` | owner | staff |
-| `peopleToday`, `shiftText`, `needsCaptain`, `putCaptainOnSaturday`, `payMonths`, `roleNames`, `attendanceNames`, `weekText` | Stays in the app | | |
+| `fixRoster`, `shiftText`, `payMonths`, `overtimeAmount`, `roleNames`, `attendanceNames`, `weekText` | Stays in the app | | |
 
 ## Back office: customers
 
@@ -289,7 +290,7 @@ All need the right *customers*. All writes send the topic `customers`. Mobile nu
 |---|---|
 | `getCustomers`, `getCustomer` | `GET /office/customers`, `/{id}`. The search text goes in a header |
 | `saveCustomer`, `deleteCustomer`, `saveNote`, `setAgreed` | `POST /office/customers`, `PUT` and `DELETE /office/customers/{id}`, `PUT .../note`, `.../consent`. Deleting is refused while money is owed |
-| `sendMessage` | `POST /office/customers/{id}/messages`: a personal message to one guest, also without the tick, with a warning on the screen. Offers to a group come with Promote in phase 5, and only for people with the tick |
+| `sendMessage` | `POST /office/customers/{id}/messages`: a personal message to one guest, also without the tick, with a warning on the screen. Offers to a group come from Promote, and only for people with the tick |
 | `getGroups`, `countGroup`, `addGroup`, `deleteGroup` | `GET /office/customer-groups`, `GET .../count`, `POST`, `DELETE .../{id}` |
 | `getLoyalty`, `saveLoyalty` | `GET` and `PUT /office/loyalty` |
 | `readContacts`, `getContactImport`, `setContactColumn` | `POST /office/contacts` with the file, `GET`, `PUT .../columns` |
@@ -302,12 +303,15 @@ All need the right *customers*. All writes send the topic `promote`.
 
 | Function | Endpoint |
 |---|---|
-| `getPromote`, `getPost` | `GET /office/promote`, `/office/posts/{id}` |
-| `refuseOffer`, `bringBackOffers` | `POST /office/offers/{id}/refuse`, `/office/offers/restore` |
-| `writePost` | `POST /office/posts/write` |
-| `startPost`, `savePost`, `deletePost` | `POST /office/posts`, `PUT` and `DELETE /office/posts/{id}` |
-| `publishPost`, `unschedulePost` | `POST /office/posts/{id}/publish`, `/unschedule`. v1 offers the poster and the words, and never says "posted" |
-| `channelNames`, `captionChanges`, `changeCaption` | Stays in the app. Changing a caption with Gemini comes in phase 6 |
+| `getPromote`, `getPost`, `getPosterDishes`, `startPost` | `GET /office/promote`: the posts, the dishes for a poster, and how many people agreed to offers |
+| `writePost`, `changeCaption`, `captionChanges`, `captionOf`, `channelNames` | Stays in the app: the words follow the offer that the owner typed. Writing with Gemini comes in phase 6 |
+| `savePost`, `deletePost` | `PUT` and `DELETE /office/posts/{id}`. A photo goes to `POST /office/posts/photos` first |
+| `publishPost`, `unschedulePost` | `POST /office/posts/{id}/publish` with a time or right away, `/unschedule`. Only WhatsApp can be chosen. The answer says whether messages leave Kosh. Today they never do, and the screen says "Only saved" |
+| `refuseOffer`, `bringBackOffers` | Phase 6, with the ideas: `POST /office/offers/{id}/refuse`, `/office/offers/restore` |
+
+- Kosh looks up who agreed when the post goes out, not when it is written.
+- At most 250 people a day for each restaurant. That is how many a new business may write to on WhatsApp. The rest follows the next day at 10 am.
+- A group cannot be deleted while a post waits for it.
 
 ## Back office: reports
 
@@ -315,7 +319,7 @@ All need the right *sales*. The address of each is below `/office/reports`.
 
 | Function | Endpoint |
 |---|---|
-| `getReport` | `GET /gst`, `/z`, `/items`, `/categories`, `/payments`, `/leaks`, `/staff`, `/outlets` with `first` and `last`. The app makes the tables from the facts. Stock and food cost come in phase 5 |
+| `getReport` | `GET /gst`, `/z`, `/items`, `/categories`, `/payments`, `/leaks`, `/staff`, `/outlets` with `first` and `last`. The app makes the tables from the facts. `/stock` and `/food-cost` are for the same right |
 | `exportReport` | `POST /office/exports`: the server makes the PDF from the table on the screen, because it can also write Hindi. Excel is made in the app, and the server only writes it down |
 | `getDayReport` | `GET /z/{day}`: as it was closed |
 | `getGstr1` | `GET /gst/file` |

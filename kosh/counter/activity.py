@@ -80,6 +80,15 @@ def _roles(line: Line) -> str:
     return f"Changed what a role may do: {', '.join(line.after) or 'removed one'}"
 
 
+def _how_many(people: int) -> str:
+    return "1 person" if people == 1 else f"{people} people"
+
+
+def _offer(line: Line) -> str:
+    name, people, day = line.after["name"], _how_many(line.after["people"]), line.after["day"]
+    return f"Approved the offer {name} for {people}{f', on {day}' if day else ''}"
+
+
 def _export(line: Line) -> str:
     said = line.after
     return f"Exported {said['what']}, {said['from']} to {said['to']}" + (
@@ -110,6 +119,16 @@ WORDS: dict[str, tuple[Group, Callable[[Line], str]]] = {
     "person.removed": ("people", lambda line: f"Removed {line.person}"),
     "person.role": ("people", lambda line: f"{line.person} was {line.before['title']}, now {line.after['title']}"),
     "person.pin": ("people", lambda line: "Set their own PIN" if line.is_self else f"New PIN for {line.person}"),
+    "person.joined": ("people", lambda line: f"{line.person} joined on {line.after['day']}"),
+    "person.pay": (
+        "people", lambda line: f"Pay of {line.person} is {money(line.after['monthly'])} a month and {money(line.after['overtime'])} for an hour of overtime",
+    ),
+    "advance.given": ("people", lambda line: f"Advance of {money(line.amount)} for {line.person}"),
+    "overtime.set": ("people", lambda line: f"Overtime of {line.person} in {line.after['month']}: {line.after['hours']} hours"),
+    "pay.approved": ("people", lambda line: f"Approved the pay for {line.after['month']}, {money(line.amount)}"),
+    "pay.paid": ("people", lambda line: f"Pay for {line.after['month']}: {_how_many(line.after['people'])} marked {line.after['as']}"),
+    "pay.exported": ("people", lambda line: f"Exported the pay for {line.after['month']}, {line.after['format']}"),
+    "attendance.marked": ("people", lambda line: f"Attendance for {line.after['day']} was marked or changed"),
     "pin.locked": ("people", lambda line: f"5 wrong PINs for {line.person}. Locked for 5 minutes"),
     "pin.unlocked": ("people", lambda line: f"Unlocked {line.person}"),
     "roles.changed": ("people", _roles),
@@ -128,9 +147,19 @@ WORDS: dict[str, tuple[Group, Callable[[Line], str]]] = {
     "gstin.corrected": (
         "other", lambda line: f"GSTIN on bill {line.bill}: {line.before['gstin']}, now {line.after['gstin']}",
     ),
+    "stock.adjusted": (
+        "other", lambda line: f"Stock of {line.after['item']}: {line.before['quantity']}, now {line.after['quantity']}{_because(line)}",
+    ),
+    "stock.counted": ("other", lambda line: f"Counted the stock. {line.after['changed']} items were different"),
+    "stock.thrown-away": (
+        "other", lambda line: f"Threw away {line.after['quantity']} {line.after['item']}, {money(line.amount)}{_because(line)}",
+    ),
+    "purchase.received": ("other", lambda line: f"Received PO {line.after['number']} from {line.after['supplier']}, {money(line.amount)}"),
+    "supplier.paid": ("other", lambda line: f"{money(line.amount)} to {line.after['supplier']} marked paid, {line.after['how']}"),
     "customer.removed": ("other", lambda line: "Deleted a customer with their number and notes"),
     "contacts.added": ("other", lambda line: f"Added {line.after['people']} customers from a file"),
     "customer.message": ("other", lambda line: "Wrote a message to a customer"),
+    "offer.approved": ("other", _offer),
     "settings.changed": ("other", _settings),
     "plan.changed": ("other", lambda line: f"Chose the plan {line.after['plan']}"),
     "outlet.added": ("other", lambda line: f"Added the outlet {line.after['name']}"),

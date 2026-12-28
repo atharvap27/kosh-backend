@@ -150,12 +150,12 @@ async def tills_that_counted(context: Context, day_id: UUID) -> set[UUID]:
 
 
 # ---------- cash that left the drawer
-async def pay_out(context: Context, day: date, amount: int, what_for: str, note: str) -> UUID:
+async def pay_out(context: Context, till: UUID, day: date, amount: int, what_for: str, note: str) -> UUID:
     movement = uuid7()
     await context.tx.run(
         "insert into cash.cash_movements (id, restaurant_id, outlet_id, business_day, device_id, kind, amount, what_for, note, person_id)"
         " values (:id, :restaurant, :outlet, :day, :till, 'paid-out', :amount, :what_for, :note, :person)",
-        id=movement, restaurant=context.restaurant_id, outlet=context.outlet, day=day, till=context.device, amount=amount,
+        id=movement, restaurant=context.restaurant_id, outlet=context.outlet, day=day, till=till, amount=amount,
         what_for=what_for, note=note, person=context.person,
     )  # fmt: skip
     return movement

@@ -217,10 +217,25 @@ async def pay_out(context: Context, amount: int, what_for: str, note: str) -> No
     """Cash that left the drawer while the day runs. There cannot be more of it than is in the drawer."""
     outlet = await here(context)
     row = await _to_close(context, outlet, lock=True)
-    count = await _my_count(context, outlet, row)
-    if amount > (await drawer_of(context, count, _till(context), row.day)).expected:
+    await _my_count(context, outlet, row)
+    await _take(context, outlet, row, _till(context), amount, what_for, note)
+
+
+async def pay_from_office(context: Context, amount: int, what_for: str, note: str) -> None:
+    """The Back office says that someone took cash from the till, such as for a supplier."""
+    outlet, till = await here(context), await devices.busiest_till(context)
+    if till is None:
+        raise refused("There is no till that could have this cash.")
+    await _take(context, outlet, await _to_close(context, outlet, lock=True), till, amount, what_for, note)
+
+
+async def _take(
+    context: Context, outlet: Here, row: Row[Any], till: UUID, amount: int, what_for: str, note: str
+) -> None:
+    count = await cash.count_of(context, row.id, till, outlet.details.opening_cash)
+    if amount > (await drawer_of(context, count, till, row.day)).expected:
         raise refused("There is not that much cash in the drawer.")
-    movement = await cash.pay_out(context, row.day, amount, what_for, note)
+    movement = await cash.pay_out(context, till, row.day, amount, what_for, note)
     await approvals.note(context, "cash.paid-out", movement, None, amount=amount, what_for=what_for)
     context.changed("day")
 

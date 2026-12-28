@@ -37,7 +37,7 @@ from kosh.core.context import Context
 from kosh.core.problems import Problem, not_found
 from kosh.core.redis import limit
 from kosh.core.times import milliseconds, now
-from kosh.counter import SERVICE_CHARGE
+from kosh.counter import SERVICE_CHARGE, team
 from kosh.identity import devices, people, pins
 
 router = APIRouter()
@@ -228,6 +228,7 @@ async def _sign_in(
         if not isinstance(result, Ok):
             return result
         key = await pins.sign_in(context, body.person)
+        await team.came_in(context, body.person)
         context.changed("session")
         return SignedIn(session=await _session(context, staff_member(row)), key=key)
 

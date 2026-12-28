@@ -1,5 +1,5 @@
 """Loads Tadka House, the sample restaurant of the front end, from tadka.json. Loading it again changes nothing,
-except that a restaurant from before there were customers and past sales gets them.
+except that a restaurant from an older Kosh gets the customers, past sales, store and attendance that it does not have yet.
 
 `pnpm --filter @kosh/shared demo` in kosh-frontend writes tadka.json from the sample files.
 """
@@ -16,6 +16,8 @@ from kosh.core.database import Database
 from kosh.customers.people import birthday
 from kosh.demo.history import load_history
 from kosh.demo.ids import demo_id
+from kosh.demo.store import load_store
+from kosh.demo.team import load_team
 from kosh.identity import owners, people
 from kosh.kitchen import add_usual_stations
 from kosh.settings import Settings
@@ -33,6 +35,8 @@ async def load(settings: Settings, *, with_history: bool = True) -> str:
             await _load_customers(context, data)
             if with_history:
                 await load_history(context)
+            await load_store(context, data)
+            await load_team(context, data)
             if not is_new:
                 return "The demo restaurant is already there."
     finally:

@@ -44,11 +44,11 @@ A request sets the restaurant for its transaction only. Lookups that happen befo
 | **payments** | `payment_requests`, `payments`, `refunds` | `payouts`, `payout_lines` (compare with the bank) |
 | **cash** | `business_days`, `cash_counts`, `cash_count_notes` (how many ₹500 notes), `cash_movements`, `day_reports`, `day_additions` | `shifts` |
 | **customers** | `customers`, `consents`, `loyalty_programs`, `points_entries`, `due_entries`, `customer_groups`, `contact_imports` | `feedback`, `addresses` |
-| **stock** | `stock_items`, `stock_entries`, `stock_counts`, `stock_count_lines`, `recipes`, `recipe_lines`, `suppliers`, `supplier_entries`, `purchase_orders`, `purchase_order_lines`, `deliveries`, `delivery_lines` | `transfers`, `transfer_lines`, `supplier_bill_scans`, `batches` (expiry, central kitchen) |
-| **staff** | `employments`, `attendance`, `roster_weeks`, `shifts_planned`, `pay_months`, `payslips`, `payslip_lines`, `advances_to_staff` | `punches`, `leave_types`, `leave_entries`, `leave_requests` |
-| **promote** | `offers`, `posts` | `social_accounts`, `post_results`, `campaigns` |
+| **stock** | `items`, `outlet_items`, `entries`, `count_lines`, `recipes`, `recipe_lines`, `suppliers`, `supplier_entries`, `purchase_orders`, `purchase_order_lines` | `transfers`, `transfer_lines`, `supplier_bill_scans`, `batches` (expiry, central kitchen) |
+| **staff** | `employments`, `attendance`, `overtime`, `roster_weeks`, `shifts_planned`, `advances`, `pay_months`, `payslips` | `payslip_lines` (with the first deduction that needs it), `punches`, `leave_types`, `leave_entries`, `leave_requests` |
+| **promote** | `posts`, and `offers` with the ideas of phase 6 | `social_accounts`, `post_results`, `campaigns` |
 | **ai** | `ideas`, `conversations`, `turns`, `actions`, `ai_calls` | `forecasts`, `briefs`, `festivals` |
-| **messaging** | `message_templates`, `messages` | `sender_accounts` (each restaurant's own number) |
+| **messaging** | `messages` | `message_templates` (once Meta approves texts), `sender_accounts` (each restaurant's own number) |
 | **printing** | `printers`, `station_printers`, `print_jobs` | nothing new: a real printer uses the same jobs |
 | **reports** | none: reads the others through their public functions | `sales_daily`, `dish_sales_daily`, `stock_use_daily` (when reports get slow), `exports`, `ledger_names` (Tally) |
 
@@ -135,7 +135,7 @@ A Z report is saved as closed and never worked out again. Bills that come later 
 | 2 (built) | orders, kitchen, billing with its number series, payments, cash, `print_jobs`, `messages`, and customers with dues and points. Also `webhook_inbox`, `checks` and `approvals` |
 | 3 (built) | `order_requests`, `table_visits`, `waiter_calls`, `refunds` |
 | 4 (built) | `credit_notes` with their lines and taxes, `gstin_corrections`, `files`, `consents`, `customer_groups`, `contact_imports`, `printers`, and the view `sales_entries` |
-| 5 | stock, staff, promote with `message_templates` |
+| 5 (built) | stock, staff and `posts` |
 | 6 | ai, `menu_imports` |
 | 7 | `day_additions`. `commands`, `checks` and the series of each till are already there |
 
@@ -149,6 +149,15 @@ A Z report is saved as closed and never worked out again. Bills that come later 
 - An owner is also a row in `identity.people`, so "Who did what", refunds and a PIN at the till work the same for everyone.
 - Deleted categories are kept (`archived_at`), because old sales still belong to them.
 - `payment_accounts` and `station_printers` were not needed: Razorpay has one account per server in v1, and a printer names its station itself.
+
+**Changed while building phase 5:**
+
+- **Quantities** are whole numbers in thousandths: 1.5 kg is 1500. So sums never drift, as with money.
+- Items, recipes and suppliers belong to the restaurant. How much there is, its price and its place belong to an outlet (`outlet_items`). `entries` is a list that only grows, like points and dues.
+- A delivery is part of its purchase order, because v1 has one delivery for each order. So there are no tables for deliveries.
+- What someone earns is one current row. An approved month keeps its own copy in `payslips`, and only "paid" can change there.
+- A post waits in `posts` with the time when it goes out. Who got it is in `messages`, one row for each person.
+- Old points: the clock adds a line "expired" for what nobody used in time. What was used counts against the oldest points.
 
 Each table comes with the phase that first uses it. An empty table that nothing writes to cannot be tested, and would only have to change later.
 

@@ -123,11 +123,10 @@ class _Outlet:
         for each in made:
             await self._change(each)
         if not await self.tx.value("select 1 from cash.day_reports where outlet_id = :id", id=self.context.outlet):
-            # The database has not counted the new bills yet. It would go through all of them once for each payment.
-            await self.tx.run("set local enable_nestloop = off")
+            await plan_for_many(self.tx)
             for ago in range(DAYS_WITH_REPORT, 0, -1):
                 await self._close(until - timedelta(days=ago))
-            await self.tx.run("set local enable_nestloop = on")
+            await plan_as_usual(self.tx)
 
     async def _look_up(self) -> None:
         rows = await self.tx.all(
@@ -261,12 +260,12 @@ class _Outlet:
         return approval
 
     async def _save(self) -> None:
-        await _insert(self.tx, "billing.number_series", [
+        await insert_many(self.tx, "billing.number_series", [
             {**self.same, "id": series, "device_id": self.till, "letter": LETTER, "kind": "bill", "financial_year": year, "last_number": last}
             for year, (series, last) in self.series.items()
         ])  # fmt: skip
         for table, rows in self.rows.items():
-            await _insert(self.tx, table, rows)
+            await insert_many(self.tx, table, rows)
         self.rows.clear()
 
     # ---------- what happened to them later, and the end of each day
@@ -292,7 +291,7 @@ class _Outlet:
         self, context: Context, action: str, subject: UUID, at: datetime, amount: int, **after: object
     ) -> None:
         line = {"id": uuid7(), "at": at, "action": action, "person_id": context.person, "device_id": self.till}
-        await _insert(
+        await insert_many(
             self.tx, "core.audit_log", [{**self.same, **line, "subject_id": subject, "amount": amount, "after": after}]
         )
 
@@ -305,7 +304,7 @@ class _Outlet:
         )  # fmt: skip
         context, row = replace(self.context, person=person), uuid7()
         opened = self._at(on, -30)
-        await _insert(
+        await insert_many(
             self.tx, "cash.business_days", [{**self.same, "id": row, "day": on, "opened_at": opened, "closed_at": at}]
         )
         opening, till = self.outlet.details.opening_cash, self.context.device
@@ -343,7 +342,19 @@ def _in_notes(amount: int) -> Iterator[tuple[int, int]]:
             yield value, pieces
 
 
-async def _insert(tx: Transaction, table: str, rows: Sequence[Mapping[str, object]]) -> None:
+async def plan_for_many(tx: Transaction) -> None:
+    """The database has not counted the new bills yet. It would go through all of them once for each payment."""
+    await tx.run("set local enable_nestloop = off")
+    # That looks so much work to it that it would first compile each question, for half a second.
+    await tx.run("set local jit = off")
+
+
+async def plan_as_usual(tx: Transaction) -> None:
+    await tx.run("set local enable_nestloop to default")
+    await tx.run("set local jit to default")
+
+
+async def insert_many(tx: Transaction, table: str, rows: Sequence[Mapping[str, object]]) -> None:
     """Many rows with few questions to the database, because the online one is far away."""
     for start in range(0, len(rows), AT_ONCE):
         part = rows[start : start + AT_ONCE]

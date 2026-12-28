@@ -16,7 +16,7 @@ from kosh.billing.states import place_of_supply
 from kosh.core import checks
 from kosh.core.context import Context
 from kosh.core.problems import Problem, not_found, refused
-from kosh.counter import SERVICE_CHARGE, SERVICE_GST, Here, here
+from kosh.counter import SERVICE_CHARGE, SERVICE_GST, Here, here, ingredients
 from kosh.floor import visits
 from kosh.identity import approvals, people
 from kosh.kitchen import Cancelled, Sent
@@ -208,6 +208,8 @@ async def cancel_dish(
             context, order_id, line.dish_id, line.details, quantity, Cancelled(reason, was_wasted, approval)
         )
         orders.take_off(order, line, quantity)
+        if was_wasted:
+            await ingredients.cooked_for_nothing(context, line.dish_id, quantity)
         await approvals.note(
             context, "dish.cancelled", order_id, approval, amount=amount, dish=line.name, quantity=quantity, reason=reason,
             wasted=was_wasted, place=await long_place(context, order),

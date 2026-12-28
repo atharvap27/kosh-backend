@@ -1,6 +1,7 @@
 """People who work in the restaurant, their roles, and what each role may do."""
 
 from collections.abc import Sequence
+from datetime import date, time, timedelta
 from typing import Any
 from uuid import UUID, uuid7
 
@@ -134,6 +135,21 @@ async def people_at(context: Context, outlet: UUID, right: str | None = None) ->
     )  # fmt: skip
 
 
+async def team(
+    context: Context, outlet: UUID, zone: str, day_ends: time, since: date | None, also: Sequence[UUID]
+) -> Sequence[Row[Any]]:
+    """Everyone who works at an outlet, with `joined_on` and `left_on`. With `since`, also those who left on that day or later.
+    `also` names others, wherever they work now."""
+    return await context.tx.all(
+        "select * from (select p.id, p.name, p.title, p.mobile, p.created_at,"
+        " coalesce(p.joined_on, (p.created_at at time zone :zone - cast(:ends as interval))::date) as joined_on,"
+        " (p.archived_at at time zone :zone - cast(:ends as interval))::date as left_on,"
+        " exists (select from identity.person_roles r where r.person_id = p.id and r.outlet_id = :outlet) as is_here from identity.people p) x"
+        " where (x.is_here and (x.left_on is null or x.left_on >= :since)) or x.id = any(:also) order by x.created_at, x.id",
+        outlet=outlet, zone=zone, ends=timedelta(hours=day_ends.hour, minutes=day_ends.minute), since=since, also=list(also),
+    )  # fmt: skip
+
+
 async def owners_with_pin(context: Context) -> Sequence[Row[Any]]:
     return await context.tx.all(
         "select p.id, p.name, p.title, p.mobile from identity.people p join identity.memberships m on m.person_id = p.id"
@@ -153,6 +169,10 @@ async def wants_buzz(context: Context, person: UUID) -> bool:
 
 async def set_buzz(context: Context, person: UUID, buzz: bool) -> None:
     await context.tx.run("update identity.people set buzz = :buzz where id = :id", id=person, buzz=buzz)
+
+
+async def set_joined_on(context: Context, person: UUID, day: date) -> None:
+    await context.tx.run("update identity.people set joined_on = :day where id = :id", id=person, day=day)
 
 
 async def save_person(

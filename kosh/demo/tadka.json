@@ -24,6 +24,7 @@
      "pickup": "00:00"
     }
    ],
+   "dayEndsAt": null,
    "ways": [
     "upi",
     "cash",
@@ -144,6 +145,7 @@
      "pickup": "23:00"
     }
    ],
+   "dayEndsAt": null,
    "ways": [
     "upi",
     "cash",
@@ -201,6 +203,181 @@
    ]
   }
  ],
+ "team": {
+  "people": [
+   {
+    "id": "sunita",
+    "monthlyPay": 1900000,
+    "overtimePay": 10000,
+    "joinedOn": "2023-02-13",
+    "overtimeHours": 6,
+    "today": "present",
+    "cameAgo": 287,
+    "days": "pppopppphaopplpppoppppppoppppppppoppppppoppppppoppppppoppoppppppoppppppoppppppoppppppoppppppppoppppppoppppppoppppppoppoppppppoppppppoppppppoppppppoppoppppppoppppppoppppppoppppppoppppppppoppppppoppppppoppppppoppopp",
+    "week": "ddodddd"
+   },
+   {
+    "id": "imran",
+    "monthlyPay": 1800000,
+    "overtimePay": 9500,
+    "joinedOn": "2024-07-01",
+    "overtimeHours": 0,
+    "today": "leave",
+    "cameAgo": null,
+    "days": "hpppoppppppoppppppoppppppopoppppppoppppppoppppapopppappoppoppppppoppppppoppppapopppappopoppppppoppppppoppppapopppappoppoppppppoppppppoppppapopppappoppoppppppoppppppoppppapopppappopoppppppoppppppoppppapopppappoppop",
+    "week": "eoeeeee"
+   },
+   {
+    "id": "kavita",
+    "monthlyPay": 3200000,
+    "overtimePay": 0,
+    "joinedOn": "2021-11-22",
+    "overtimeHours": 0,
+    "today": "present",
+    "cameAgo": 580,
+    "days": "pppppopplpppoppppppoppppppopoppppppoppppppoppppppoppppppoppoppppppoppppppoppppppoppppppopoppppppoppppppoppppppoppppppoppoppppppoppppppoppppppoppppppoppoppppppoppppppoppppppoppppppopoppppppoppppppoppppppoppppppoppo",
+    "week": "odddddd"
+   },
+   {
+    "id": "ramesh",
+    "monthlyPay": 3800000,
+    "overtimePay": 20000,
+    "joinedOn": "2022-06-04",
+    "overtimeHours": 12,
+    "today": "present",
+    "cameAgo": 594,
+    "days": "ppppppoppppppopppappoppplppppoppppppoppppppoppppppopppppppppoppppppoppppppoppppppoppppppppoppppppoppppppoppppppopppppppppoppppppoppppppoppppppopppppppppoppppppoppppppoppppppoppppppppoppppppoppppppoppppppoppppppppp",
+    "week": "eeeeeeo"
+   },
+   {
+    "id": "deepak",
+    "monthlyPay": 2400000,
+    "overtimePay": 12500,
+    "joinedOn": "2023-09-18",
+    "overtimeHours": 9,
+    "today": "present",
+    "cameAgo": 587,
+    "days": "opplppaoppppppopppphpoppppppppoppppppoppppppoppppppoappppppppoppppppoppppppoppppppoapppppppoppppppoppppppoppppppoappppppppoppppppoppppppoppppppoappppppppoppppppoppppppoppppppoapppppppoppppppoppppppoppppppoappppppp",
+    "week": "dddddod"
+   },
+   {
+    "id": "pooja",
+    "monthlyPay": 1850000,
+    "overtimePay": 9500,
+    "joinedOn": "2024-01-08",
+    "overtimeHours": 4,
+    "today": "present",
+    "cameAgo": 224,
+    "days": "poppppppopphpppoppplppoppppppppoppppppoppppppoppppppopppppppppoppppppoppppppoppppppoppppppppoppppppoppppppoppppppopppppppppoppppppoppppppoppppppopppppppppoppppppoppppppoppppppoppppppppoppppppoppppppoppppppoppppppp",
+    "week": "eeeeoee"
+   },
+   {
+    "id": "arjun",
+    "monthlyPay": 1800000,
+    "overtimePay": 9500,
+    "joinedOn": "2025-03-10",
+    "overtimeHours": 0,
+    "today": "present",
+    "cameAgo": 221,
+    "days": "ppohpppppoppppppoppppppopappppppoppppppoppppppopppppaopppppppppoppppppoppppppopppppaoppppppppoppppppoppppppopppppaopppppppppoppppppoppppppopppppaopppppppppoppppppoppppppopppppaoppppppppoppppppoppppppopppppaopppppp",
+    "week": "dddoddd"
+   },
+   {
+    "id": "meena",
+    "monthlyPay": 1300000,
+    "overtimePay": 7000,
+    "joinedOn": "2025-08-04",
+    "overtimeHours": 0,
+    "today": "absent",
+    "cameAgo": null,
+    "days": "pppoppppppopppappoppppppoppppppppoapppppoappppaoppppapoppoppppppoapppppoappppaoppppapoppppppppoapppppoappppaoppppapoppoppppppoapppppoappppaoppppapoppoppppppoapppppoappppaoppppapoppppppppoapppppoappppaoppppapoppopp",
+    "week": "eeoeeee"
+   },
+   {
+    "id": "rekha",
+    "monthlyPay": 1900000,
+    "overtimePay": 10000,
+    "joinedOn": "2023-02-13",
+    "overtimeHours": 5,
+    "today": "present",
+    "cameAgo": 583,
+    "days": "pppaoppppppoppppppoppppppopoppppppoppppppoppppppopppappoppoppppppoppppppoppppppopppappopoppppppoppppppoppppppopppappoppoppppppoppppppoppppppopppappoppoppppppoppppppoppppppopppappopoppppppoppppppoppppppopppappoppop",
+    "week": "doddddd"
+   },
+   {
+    "id": "yusuf",
+    "monthlyPay": 1800000,
+    "overtimePay": 9500,
+    "joinedOn": "2024-07-01",
+    "overtimeHours": 3,
+    "today": "absent",
+    "cameAgo": null,
+    "days": "pppppoppplppoppppppopphpppopoppppppoppppppoppppppoppppppoppoppppppoppppppoppppppoppppppopoppppppoppppppoppppppoppppppoppoppppppoppppppoppppppoppppppoppoppppppoppppppoppppppoppppppopoppppppoppppppoppppppoppppppoppo",
+    "week": "oeeeeee"
+   },
+   {
+    "id": "prakash",
+    "monthlyPay": 3200000,
+    "overtimePay": 0,
+    "joinedOn": "2021-11-22",
+    "overtimeHours": 0,
+    "today": "present",
+    "cameAgo": 571,
+    "days": "ppppppoppppppohpppppopapplpppoppppppoppppppoppppppopppppppppoppppppoppppppoppppppoppppppppoppppppoppppppoppppppopppppppppoppppppoppppppoppppppopppppppppoppppppoppppppoppppppoppppppppoppppppoppppppoppppppoppppppppp",
+    "week": "ddddddo"
+   },
+   {
+    "id": "ganesh",
+    "monthlyPay": 3800000,
+    "overtimePay": 20000,
+    "joinedOn": "2022-06-04",
+    "overtimeHours": 8,
+    "today": "present",
+    "cameAgo": 602,
+    "days": "oppplphopppappoppppppoppppppppoppppppoppppppopappppoappppppppoppppppoppppppopappppoapppppppoppppppoppppppopappppoappppppppoppppppoppppppopappppoappppppppoppppppoppppppopappppoapppppppoppppppoppppppopappppoappppppp",
+    "week": "eeeeeoe"
+   },
+   {
+    "id": "nitin",
+    "monthlyPay": 2400000,
+    "overtimePay": 12500,
+    "joinedOn": "2023-09-18",
+    "overtimeHours": 2,
+    "today": "present",
+    "cameAgo": 230,
+    "days": "aoppppppoppppppopppplpoppppppppoppppppoppppppoppppppopppppppppoppppppoppppppoppppppoppppppppoppppppoppppppoppppppopppppppppoppppppoppppppoppppppopppppppppoppppppoppppppoppppppoppppppppoppppppoppppppoppppppoppppppp",
+    "week": "ddddodd"
+   },
+   {
+    "id": "sana",
+    "monthlyPay": 1850000,
+    "overtimePay": 9500,
+    "joinedOn": "2024-01-08",
+    "overtimeHours": 0,
+    "today": "present",
+    "cameAgo": 226,
+    "days": "ppoppppppoppppppoppppppoppppppppoppppppoppppppopppppaopppppppppoppppppoppppppopppppaoppppppppoppppppoppppppopppppaopppppppppoppppppoppppppopppppaopppppppppoppppppoppppppopppppaoppppppppoppppppoppppppopppppaopppppp",
+    "week": "eeeoeee"
+   }
+  ],
+  "advances": [
+   {
+    "person": "imran",
+    "dayOfMonth": 12,
+    "amount": 200000
+   },
+   {
+    "person": "ramesh",
+    "dayOfMonth": 9,
+    "amount": 500000
+   },
+   {
+    "person": "arjun",
+    "dayOfMonth": 17,
+    "amount": 150000
+   }
+  ]
+ },
  "loyalty": {
   "on": true,
   "rupeesForPoint": 100,
@@ -392,6 +569,7 @@
    "category": "Starters",
    "station": "Tandoor",
    "gst": "5%",
+   "hsn": "",
    "description": "Soft paneer in spiced yoghurt, from the tandoor",
    "descriptionHindi": "मसालेदार दही में नरम पनीर, तंदूर से",
    "food": "veg",
@@ -422,6 +600,7 @@
    "category": "Starters",
    "station": "Curry & fry",
    "gst": "5%",
+   "hsn": "",
    "description": "Spinach, peas and potato, crisp outside",
    "descriptionHindi": "पालक, मटर और आलू, ऊपर से करारे",
    "food": "veg",
@@ -451,6 +630,7 @@
    "category": "Starters",
    "station": "Tandoor",
    "gst": "5%",
+   "hsn": "",
    "description": "Mushrooms in garlic yoghurt, from the tandoor",
    "descriptionHindi": "लहसुन वाले दही में मशरूम, तंदूर से",
    "food": "veg",
@@ -481,6 +661,7 @@
    "category": "Starters",
    "station": "Curry & fry",
    "gst": "5%",
+   "hsn": "",
    "description": "Hung curd, crisp outside and soft inside",
    "descriptionHindi": "गाढ़ा दही, बाहर से करारा, अंदर से नरम",
    "food": "veg",
@@ -510,6 +691,7 @@
    "category": "Starters",
    "station": "Tandoor",
    "gst": "5%",
+   "hsn": "",
    "description": "Boneless chicken in yoghurt and spices",
    "descriptionHindi": "दही और मसालों में बिना हड्डी का चिकन",
    "food": "non-veg",
@@ -540,6 +722,7 @@
    "category": "Starters",
    "station": "Tandoor",
    "gst": "5%",
+   "hsn": "",
    "description": "Marinated overnight, cooked on the bone",
    "descriptionHindi": "रात भर मसाले में रखा, हड्डी के साथ पका",
    "food": "non-veg",
@@ -586,6 +769,7 @@
    "category": "Starters",
    "station": "Tandoor",
    "gst": "5%",
+   "hsn": "",
    "description": "Minced mutton with herbs, grilled on a skewer",
    "descriptionHindi": "हरे मसाले वाला मटन कीमा, सीख पर सिका",
    "food": "non-veg",
@@ -616,6 +800,7 @@
    "category": "Starters",
    "station": "Curry & fry",
    "gst": "5%",
+   "hsn": "",
    "description": "Fish in gram flour batter with ajwain",
    "descriptionHindi": "अजवाइन वाले बेसन में तली मछली",
    "food": "non-veg",
@@ -646,6 +831,7 @@
    "category": "Veg mains",
    "station": "Curry & fry",
    "gst": "5%",
+   "hsn": "",
    "description": "Black lentils cooked all night with butter",
    "descriptionHindi": "रात भर मक्खन के साथ पकी काली दाल",
    "food": "veg",
@@ -674,6 +860,7 @@
    "category": "Veg mains",
    "station": "Curry & fry",
    "gst": "5%",
+   "hsn": "",
    "description": "Yellow lentils with garlic, cumin and ghee",
    "descriptionHindi": "लहसुन, जीरे और घी के तड़के वाली पीली दाल",
    "food": "veg",
@@ -702,6 +889,7 @@
    "category": "Veg mains",
    "station": "Curry & fry",
    "gst": "5%",
+   "hsn": "",
    "description": "Paneer in a rich tomato and butter gravy",
    "descriptionHindi": "टमाटर और मक्खन की गाढ़ी ग्रेवी में पनीर",
    "food": "veg",
@@ -730,6 +918,7 @@
    "category": "Veg mains",
    "station": "Curry & fry",
    "gst": "5%",
+   "hsn": "",
    "description": "Paneer in a smooth spinach gravy, light spice",
    "descriptionHindi": "पालक की ग्रेवी में पनीर, कम तीखा",
    "food": "veg",
@@ -758,6 +947,7 @@
    "category": "Veg mains",
    "station": "Curry & fry",
    "gst": "5%",
+   "hsn": "",
    "description": "Paneer with peppers and onion, medium spicy",
    "descriptionHindi": "शिमला मिर्च और प्याज़ के साथ पनीर, थोड़ा तीखा",
    "food": "veg",
@@ -784,6 +974,7 @@
    "category": "Veg mains",
    "station": "Curry & fry",
    "gst": "5%",
+   "hsn": "",
    "description": "Chickpeas in a dark, tangy gravy",
    "descriptionHindi": "खट्टी और मसालेदार ग्रेवी में छोले",
    "food": "veg",
@@ -812,6 +1003,7 @@
    "category": "Veg mains",
    "station": "Curry & fry",
    "gst": "5%",
+   "hsn": "",
    "description": "Dry potato and cauliflower with ginger",
    "descriptionHindi": "अदरक के साथ आलू और गोभी की सूखी सब्ज़ी",
    "food": "veg",
@@ -838,6 +1030,7 @@
    "category": "Veg mains",
    "station": "Curry & fry",
    "gst": "5%",
+   "hsn": "",
    "description": "Smoky brinjal, mashed with tomato and onion",
    "descriptionHindi": "भुना बैंगन, टमाटर और प्याज़ के साथ",
    "food": "veg",
@@ -864,6 +1057,7 @@
    "category": "Veg mains",
    "station": "Curry & fry",
    "gst": "5%",
+   "hsn": "",
    "description": "Paneer and potato dumplings in a mild, creamy gravy",
    "descriptionHindi": "मलाई वाली हल्की ग्रेवी में पनीर और आलू के कोफ़्ते",
    "food": "veg",
@@ -890,6 +1084,7 @@
    "category": "Non-veg mains",
    "station": "Curry & fry",
    "gst": "5%",
+   "hsn": "",
    "description": "Tandoor chicken in tomato, butter and cream",
    "descriptionHindi": "टमाटर, मक्खन और मलाई में तंदूरी चिकन",
    "food": "non-veg",
@@ -919,6 +1114,7 @@
    "category": "Non-veg mains",
    "station": "Curry & fry",
    "gst": "5%",
+   "hsn": "",
    "description": "Chicken with peppers and crushed spices, spicy",
    "descriptionHindi": "शिमला मिर्च और कुटे मसालों में चिकन, तीखा",
    "food": "non-veg",
@@ -948,6 +1144,7 @@
    "category": "Non-veg mains",
    "station": "Curry & fry",
    "gst": "5%",
+   "hsn": "",
    "description": "Home style curry with onion and tomato",
    "descriptionHindi": "प्याज़ और टमाटर की घर जैसी करी",
    "food": "non-veg",
@@ -976,6 +1173,7 @@
    "category": "Non-veg mains",
    "station": "Curry & fry",
    "gst": "5%",
+   "hsn": "",
    "description": "Slow cooked mutton from Kashmir",
    "descriptionHindi": "धीमी आँच पर पका कश्मीरी मटन",
    "food": "non-veg",
@@ -1004,6 +1202,7 @@
    "category": "Non-veg mains",
    "station": "Curry & fry",
    "gst": "5%",
+   "hsn": "",
    "description": "Three eggs in an onion and tomato gravy",
    "descriptionHindi": "प्याज़ और टमाटर की ग्रेवी में तीन अंडे",
    "food": "egg",
@@ -1030,6 +1229,7 @@
    "category": "Non-veg mains",
    "station": "Curry & fry",
    "gst": "5%",
+   "hsn": "",
    "description": "Minced mutton with green peas",
    "descriptionHindi": "हरी मटर के साथ मटन कीमा",
    "food": "non-veg",
@@ -1058,6 +1258,7 @@
    "category": "Breads",
    "station": "Tandoor",
    "gst": "5%",
+   "hsn": "",
    "description": "Whole wheat bread from the tandoor",
    "descriptionHindi": "तंदूर में सिकी गेहूँ की रोटी",
    "food": "veg",
@@ -1086,6 +1287,7 @@
    "category": "Breads",
    "station": "Tandoor",
    "gst": "5%",
+   "hsn": "",
    "description": "Soft, brushed with butter",
    "descriptionHindi": "नरम, मक्खन लगा हुआ",
    "food": "veg",
@@ -1114,6 +1316,7 @@
    "category": "Breads",
    "station": "Tandoor",
    "gst": "5%",
+   "hsn": "",
    "description": "Soft, with garlic and coriander",
    "descriptionHindi": "नरम, लहसुन और हरे धनिये के साथ",
    "food": "veg",
@@ -1142,6 +1345,7 @@
    "category": "Breads",
    "station": "Tandoor",
    "gst": "5%",
+   "hsn": "",
    "description": "Flaky, in many layers, with butter",
    "descriptionHindi": "कई परतों वाला, मक्खन के साथ",
    "food": "veg",
@@ -1170,6 +1374,7 @@
    "category": "Breads",
    "station": "Tandoor",
    "gst": "5%",
+   "hsn": "",
    "description": "Filled with spiced potato",
    "descriptionHindi": "मसालेदार आलू से भरा",
    "food": "veg",
@@ -1198,6 +1403,7 @@
    "category": "Breads",
    "station": "Tandoor",
    "gst": "5%",
+   "hsn": "",
    "description": "Gram flour and wheat, lightly spiced",
    "descriptionHindi": "बेसन और गेहूँ की, हल्के मसाले वाली",
    "food": "veg",
@@ -1226,6 +1432,7 @@
    "category": "Rice",
    "station": "Rice",
    "gst": "5%",
+   "hsn": "",
    "description": "Basmati rice with vegetables and paneer",
    "descriptionHindi": "सब्ज़ियों और पनीर के साथ बासमती चावल",
    "food": "veg",
@@ -1254,6 +1461,7 @@
    "category": "Rice",
    "station": "Rice",
    "gst": "5%",
+   "hsn": "",
    "description": "Basmati rice and chicken, cooked together in a sealed pot",
    "descriptionHindi": "बंद बर्तन में साथ पका बासमती चावल और चिकन",
    "food": "non-veg",
@@ -1283,6 +1491,7 @@
    "category": "Rice",
    "station": "Rice",
    "gst": "5%",
+   "hsn": "",
    "description": "Basmati rice with cumin",
    "descriptionHindi": "जीरे के तड़के वाला बासमती चावल",
    "food": "veg",
@@ -1311,6 +1520,7 @@
    "category": "Rice",
    "station": "Rice",
    "gst": "5%",
+   "hsn": "",
    "description": "Plain basmati rice",
    "descriptionHindi": "सादा बासमती चावल",
    "food": "veg",
@@ -1337,6 +1547,7 @@
    "category": "Rice",
    "station": "Rice",
    "gst": "5%",
+   "hsn": "",
    "description": "Basmati rice and mutton, cooked together in a sealed pot",
    "descriptionHindi": "बंद बर्तन में साथ पका बासमती चावल और मटन",
    "food": "non-veg",
@@ -1365,6 +1576,7 @@
    "category": "Drinks",
    "station": "Drinks & sweets",
    "gst": "5%",
+   "hsn": "",
    "description": "Tea with milk, ginger and cardamom",
    "descriptionHindi": "दूध, अदरक और इलायची वाली चाय",
    "food": "veg",
@@ -1391,6 +1603,7 @@
    "category": "Drinks",
    "station": "Drinks & sweets",
    "gst": "5%",
+   "hsn": "",
    "description": "Thick sweet yoghurt drink",
    "descriptionHindi": "मीठे दही से बनी, गाढ़ी और ठंडी",
    "food": "veg",
@@ -1417,6 +1630,7 @@
    "category": "Drinks",
    "station": "Drinks & sweets",
    "gst": "5%",
+   "hsn": "",
    "description": "Light yoghurt drink with mint and cumin",
    "descriptionHindi": "पुदीने और जीरे वाली हल्की छाछ",
    "food": "veg",
@@ -1443,6 +1657,7 @@
    "category": "Drinks",
    "station": "Drinks & sweets",
    "gst": "5%",
+   "hsn": "",
    "description": "Fresh lime with soda, lightly sweet",
    "descriptionHindi": "ताज़ा नींबू और सोडा, हल्का मीठा",
    "food": "veg",
@@ -1469,6 +1684,7 @@
    "category": "Drinks",
    "station": "Drinks & sweets",
    "gst": "5%",
+   "hsn": "",
    "description": "Tangy cumin and mint water",
    "descriptionHindi": "जीरे और पुदीने का चटपटा पानी",
    "food": "veg",
@@ -1495,6 +1711,7 @@
    "category": "Desserts",
    "station": "Drinks & sweets",
    "gst": "5%",
+   "hsn": "",
    "description": "Warm milk dumplings in cardamom syrup",
    "descriptionHindi": "इलायची की चाशनी में गरम गुलाब जामुन",
    "food": "veg",
@@ -1521,6 +1738,7 @@
    "category": "Desserts",
    "station": "Drinks & sweets",
    "gst": "5%",
+   "hsn": "",
    "description": "Grated carrot, cooked slowly in milk",
    "descriptionHindi": "दूध में धीरे-धीरे पकी गाजर",
    "food": "veg",
@@ -1547,6 +1765,7 @@
    "category": "Desserts",
    "station": "Drinks & sweets",
    "gst": "5%",
+   "hsn": "",
    "description": "Kulfi with vermicelli and rose syrup",
    "descriptionHindi": "सेवई और गुलाब के शरबत के साथ कुल्फ़ी",
    "food": "veg",
@@ -1565,5 +1784,2467 @@
    ],
    "sizes": []
   }
- ]
+ ],
+ "store": {
+  "suppliers": [
+   {
+    "id": "market",
+    "name": "Market Yard Veg",
+    "sells": "Vegetables",
+    "mobile": "9823000211",
+    "days": 4,
+    "due": 348000,
+    "payIn": -2
+   },
+   {
+    "id": "farm",
+    "name": "Fresh Farm Poultry",
+    "sells": "Chicken, eggs",
+    "mobile": "9823000212",
+    "days": 7,
+    "due": 996000,
+    "payIn": 2
+   },
+   {
+    "id": "shree",
+    "name": "Shree Dairy",
+    "sells": "Milk, paneer, butter",
+    "mobile": "9823000210",
+    "days": 11,
+    "due": 1124000,
+    "payIn": 4
+   },
+   {
+    "id": "laxmi",
+    "name": "Laxmi Traders",
+    "sells": "Rice, flour, dal, oil",
+    "mobile": "9823000213",
+    "days": 17,
+    "due": 2164000,
+    "payIn": 12
+   },
+   {
+    "id": "coastal",
+    "name": "Coastal Fish",
+    "sells": "Fish",
+    "mobile": "9823000214",
+    "days": 7,
+    "due": 0,
+    "payIn": null
+   }
+  ],
+  "items": [
+   {
+    "id": "paneer",
+    "name": "Paneer",
+    "unit": "kg",
+    "kind": "Dairy",
+    "place": "Cold room",
+    "price": 32000,
+    "priceBefore": 32000,
+    "supplier": "shree"
+   },
+   {
+    "id": "chicken",
+    "name": "Chicken, boneless",
+    "unit": "kg",
+    "kind": "Meat",
+    "place": "Cold room",
+    "price": 29000,
+    "priceBefore": 29000,
+    "supplier": "farm"
+   },
+   {
+    "id": "butter",
+    "name": "Butter",
+    "unit": "kg",
+    "kind": "Dairy",
+    "place": "Cold room",
+    "price": 54000,
+    "priceBefore": 54000,
+    "supplier": "shree"
+   },
+   {
+    "id": "cream",
+    "name": "Cream",
+    "unit": "litre",
+    "kind": "Dairy",
+    "place": "Cold room",
+    "price": 23000,
+    "priceBefore": 21500,
+    "supplier": "shree"
+   },
+   {
+    "id": "yoghurt",
+    "name": "Yoghurt",
+    "unit": "kg",
+    "kind": "Dairy",
+    "place": "Cold room",
+    "price": 7000,
+    "priceBefore": 7000,
+    "supplier": "shree"
+   },
+   {
+    "id": "coriander",
+    "name": "Coriander",
+    "unit": "kg",
+    "kind": "Vegetables",
+    "place": "Cold room",
+    "price": 8000,
+    "priceBefore": 8000,
+    "supplier": "market"
+   },
+   {
+    "id": "mint",
+    "name": "Mint",
+    "unit": "kg",
+    "kind": "Vegetables",
+    "place": "Cold room",
+    "price": 7000,
+    "priceBefore": 7000,
+    "supplier": "market"
+   },
+   {
+    "id": "chilli",
+    "name": "Green chilli",
+    "unit": "kg",
+    "kind": "Vegetables",
+    "place": "Cold room",
+    "price": 6000,
+    "priceBefore": 6000,
+    "supplier": "market"
+   },
+   {
+    "id": "tomato",
+    "name": "Tomato",
+    "unit": "kg",
+    "kind": "Vegetables",
+    "place": "Cold room",
+    "price": 3400,
+    "priceBefore": 3800,
+    "supplier": "market"
+   },
+   {
+    "id": "basmati",
+    "name": "Basmati rice",
+    "unit": "kg",
+    "kind": "Dry goods",
+    "place": "Dry store",
+    "price": 11800,
+    "priceBefore": 11800,
+    "supplier": "laxmi"
+   },
+   {
+    "id": "maida",
+    "name": "Maida",
+    "unit": "kg",
+    "kind": "Dry goods",
+    "place": "Dry store",
+    "price": 4200,
+    "priceBefore": 4200,
+    "supplier": "laxmi"
+   },
+   {
+    "id": "urad",
+    "name": "Black urad dal",
+    "unit": "kg",
+    "kind": "Dry goods",
+    "place": "Dry store",
+    "price": 12400,
+    "priceBefore": 12400,
+    "supplier": "laxmi"
+   },
+   {
+    "id": "oil",
+    "name": "Cooking oil",
+    "unit": "litre",
+    "kind": "Dry goods",
+    "place": "Dry store",
+    "price": 14200,
+    "priceBefore": 14200,
+    "supplier": "laxmi"
+   },
+   {
+    "id": "milk",
+    "name": "Milk",
+    "unit": "litre",
+    "kind": "Dairy",
+    "place": "Cold room",
+    "price": 5600,
+    "priceBefore": 5600,
+    "supplier": "shree"
+   },
+   {
+    "id": "khoya",
+    "name": "Khoya",
+    "unit": "kg",
+    "kind": "Dairy",
+    "place": "Freezer",
+    "price": 38000,
+    "priceBefore": 38000,
+    "supplier": "shree"
+   },
+   {
+    "id": "cheese",
+    "name": "Cheese",
+    "unit": "kg",
+    "kind": "Dairy",
+    "place": "Cold room",
+    "price": 46000,
+    "priceBefore": 46000,
+    "supplier": "shree"
+   },
+   {
+    "id": "ghee",
+    "name": "Ghee",
+    "unit": "kg",
+    "kind": "Dairy",
+    "place": "Dry store",
+    "price": 62000,
+    "priceBefore": 62000,
+    "supplier": "shree"
+   },
+   {
+    "id": "buttermilk",
+    "name": "Buttermilk",
+    "unit": "litre",
+    "kind": "Dairy",
+    "place": "Cold room",
+    "price": 4000,
+    "priceBefore": 4000,
+    "supplier": "shree"
+   },
+   {
+    "id": "onion",
+    "name": "Onion",
+    "unit": "kg",
+    "kind": "Vegetables",
+    "place": "Dry store",
+    "price": 2800,
+    "priceBefore": 2800,
+    "supplier": "market"
+   },
+   {
+    "id": "potato",
+    "name": "Potato",
+    "unit": "kg",
+    "kind": "Vegetables",
+    "place": "Dry store",
+    "price": 2200,
+    "priceBefore": 2200,
+    "supplier": "market"
+   },
+   {
+    "id": "cauliflower",
+    "name": "Cauliflower",
+    "unit": "kg",
+    "kind": "Vegetables",
+    "place": "Cold room",
+    "price": 4000,
+    "priceBefore": 4000,
+    "supplier": "market"
+   },
+   {
+    "id": "spinach",
+    "name": "Spinach",
+    "unit": "kg",
+    "kind": "Vegetables",
+    "place": "Cold room",
+    "price": 3000,
+    "priceBefore": 3000,
+    "supplier": "market"
+   },
+   {
+    "id": "brinjal",
+    "name": "Brinjal",
+    "unit": "kg",
+    "kind": "Vegetables",
+    "place": "Cold room",
+    "price": 4000,
+    "priceBefore": 4000,
+    "supplier": "market"
+   },
+   {
+    "id": "mushroom",
+    "name": "Mushroom",
+    "unit": "kg",
+    "kind": "Vegetables",
+    "place": "Cold room",
+    "price": 18000,
+    "priceBefore": 18000,
+    "supplier": "market"
+   },
+   {
+    "id": "capsicum",
+    "name": "Capsicum",
+    "unit": "kg",
+    "kind": "Vegetables",
+    "place": "Cold room",
+    "price": 5000,
+    "priceBefore": 5000,
+    "supplier": "market"
+   },
+   {
+    "id": "peas",
+    "name": "Green peas",
+    "unit": "kg",
+    "kind": "Vegetables",
+    "place": "Freezer",
+    "price": 9000,
+    "priceBefore": 9000,
+    "supplier": "market"
+   },
+   {
+    "id": "carrot",
+    "name": "Carrot",
+    "unit": "kg",
+    "kind": "Vegetables",
+    "place": "Cold room",
+    "price": 4400,
+    "priceBefore": 4400,
+    "supplier": "market"
+   },
+   {
+    "id": "ginger",
+    "name": "Ginger",
+    "unit": "kg",
+    "kind": "Vegetables",
+    "place": "Cold room",
+    "price": 9000,
+    "priceBefore": 9000,
+    "supplier": "market"
+   },
+   {
+    "id": "garlic",
+    "name": "Garlic",
+    "unit": "kg",
+    "kind": "Vegetables",
+    "place": "Dry store",
+    "price": 12000,
+    "priceBefore": 12000,
+    "supplier": "market"
+   },
+   {
+    "id": "lemon",
+    "name": "Lemon",
+    "unit": "kg",
+    "kind": "Vegetables",
+    "place": "Cold room",
+    "price": 9000,
+    "priceBefore": 9000,
+    "supplier": "market"
+   },
+   {
+    "id": "cucumber",
+    "name": "Cucumber",
+    "unit": "kg",
+    "kind": "Vegetables",
+    "place": "Cold room",
+    "price": 2000,
+    "priceBefore": 2000,
+    "supplier": "market"
+   },
+   {
+    "id": "curry-leaves",
+    "name": "Curry leaves",
+    "unit": "kg",
+    "kind": "Vegetables",
+    "place": "Cold room",
+    "price": 14000,
+    "priceBefore": 14000,
+    "supplier": "market"
+   },
+   {
+    "id": "chicken-bone",
+    "name": "Chicken with bone",
+    "unit": "kg",
+    "kind": "Meat",
+    "place": "Cold room",
+    "price": 21000,
+    "priceBefore": 21000,
+    "supplier": "farm"
+   },
+   {
+    "id": "eggs",
+    "name": "Eggs",
+    "unit": "pieces",
+    "kind": "Meat",
+    "place": "Cold room",
+    "price": 600,
+    "priceBefore": 600,
+    "supplier": "farm"
+   },
+   {
+    "id": "mutton",
+    "name": "Mutton",
+    "unit": "kg",
+    "kind": "Meat",
+    "place": "Cold room",
+    "price": 78000,
+    "priceBefore": 78000,
+    "supplier": "farm"
+   },
+   {
+    "id": "keema",
+    "name": "Mutton keema",
+    "unit": "kg",
+    "kind": "Meat",
+    "place": "Freezer",
+    "price": 72000,
+    "priceBefore": 72000,
+    "supplier": "farm"
+   },
+   {
+    "id": "fish",
+    "name": "Basa fish",
+    "unit": "kg",
+    "kind": "Meat",
+    "place": "Freezer",
+    "price": 48000,
+    "priceBefore": 48000,
+    "supplier": "coastal"
+   },
+   {
+    "id": "atta",
+    "name": "Wheat flour",
+    "unit": "kg",
+    "kind": "Dry goods",
+    "place": "Dry store",
+    "price": 3800,
+    "priceBefore": 3800,
+    "supplier": "laxmi"
+   },
+   {
+    "id": "besan",
+    "name": "Besan",
+    "unit": "kg",
+    "kind": "Dry goods",
+    "place": "Dry store",
+    "price": 8500,
+    "priceBefore": 8500,
+    "supplier": "laxmi"
+   },
+   {
+    "id": "toor",
+    "name": "Toor dal",
+    "unit": "kg",
+    "kind": "Dry goods",
+    "place": "Dry store",
+    "price": 13000,
+    "priceBefore": 13000,
+    "supplier": "laxmi"
+   },
+   {
+    "id": "rajma",
+    "name": "Rajma",
+    "unit": "kg",
+    "kind": "Dry goods",
+    "place": "Dry store",
+    "price": 13000,
+    "priceBefore": 13000,
+    "supplier": "laxmi"
+   },
+   {
+    "id": "chickpeas",
+    "name": "Chickpeas",
+    "unit": "kg",
+    "kind": "Dry goods",
+    "place": "Dry store",
+    "price": 9200,
+    "priceBefore": 9200,
+    "supplier": "laxmi"
+   },
+   {
+    "id": "cashew",
+    "name": "Cashew",
+    "unit": "kg",
+    "kind": "Dry goods",
+    "place": "Dry store",
+    "price": 86000,
+    "priceBefore": 86000,
+    "supplier": "laxmi"
+   },
+   {
+    "id": "sugar",
+    "name": "Sugar",
+    "unit": "kg",
+    "kind": "Dry goods",
+    "place": "Dry store",
+    "price": 4400,
+    "priceBefore": 4400,
+    "supplier": "laxmi"
+   },
+   {
+    "id": "salt",
+    "name": "Salt",
+    "unit": "kg",
+    "kind": "Dry goods",
+    "place": "Dry store",
+    "price": 2000,
+    "priceBefore": 2000,
+    "supplier": "laxmi"
+   },
+   {
+    "id": "tea",
+    "name": "Tea leaves",
+    "unit": "kg",
+    "kind": "Dry goods",
+    "place": "Dry store",
+    "price": 42000,
+    "priceBefore": 42000,
+    "supplier": "laxmi"
+   },
+   {
+    "id": "vermicelli",
+    "name": "Vermicelli",
+    "unit": "kg",
+    "kind": "Dry goods",
+    "place": "Dry store",
+    "price": 8000,
+    "priceBefore": 8000,
+    "supplier": "laxmi"
+   },
+   {
+    "id": "turmeric",
+    "name": "Turmeric powder",
+    "unit": "kg",
+    "kind": "Dry goods",
+    "place": "Dry store",
+    "price": 24000,
+    "priceBefore": 24000,
+    "supplier": "laxmi"
+   },
+   {
+    "id": "red-chilli",
+    "name": "Red chilli powder",
+    "unit": "kg",
+    "kind": "Dry goods",
+    "place": "Dry store",
+    "price": 32000,
+    "priceBefore": 32000,
+    "supplier": "laxmi"
+   },
+   {
+    "id": "coriander-powder",
+    "name": "Coriander powder",
+    "unit": "kg",
+    "kind": "Dry goods",
+    "place": "Dry store",
+    "price": 21000,
+    "priceBefore": 21000,
+    "supplier": "laxmi"
+   },
+   {
+    "id": "garam-masala",
+    "name": "Garam masala",
+    "unit": "kg",
+    "kind": "Dry goods",
+    "place": "Dry store",
+    "price": 78000,
+    "priceBefore": 78000,
+    "supplier": "laxmi"
+   },
+   {
+    "id": "cumin",
+    "name": "Cumin",
+    "unit": "kg",
+    "kind": "Dry goods",
+    "place": "Dry store",
+    "price": 41000,
+    "priceBefore": 41000,
+    "supplier": "laxmi"
+   },
+   {
+    "id": "cardamom",
+    "name": "Cardamom",
+    "unit": "kg",
+    "kind": "Dry goods",
+    "place": "Dry store",
+    "price": 290000,
+    "priceBefore": 290000,
+    "supplier": "laxmi"
+   },
+   {
+    "id": "kasuri",
+    "name": "Kasuri methi",
+    "unit": "kg",
+    "kind": "Dry goods",
+    "place": "Dry store",
+    "price": 46000,
+    "priceBefore": 46000,
+    "supplier": "laxmi"
+   },
+   {
+    "id": "charcoal",
+    "name": "Charcoal",
+    "unit": "kg",
+    "kind": "Dry goods",
+    "place": "Dry store",
+    "price": 4600,
+    "priceBefore": 4600,
+    "supplier": "laxmi"
+   },
+   {
+    "id": "soda",
+    "name": "Soda bottles",
+    "unit": "pieces",
+    "kind": "Dry goods",
+    "place": "Bar",
+    "price": 800,
+    "priceBefore": 800,
+    "supplier": "laxmi"
+   },
+   {
+    "id": "water",
+    "name": "Water bottles",
+    "unit": "pieces",
+    "kind": "Dry goods",
+    "place": "Bar",
+    "price": 1000,
+    "priceBefore": 1000,
+    "supplier": "laxmi"
+   },
+   {
+    "id": "cola",
+    "name": "Cola cans",
+    "unit": "pieces",
+    "kind": "Dry goods",
+    "place": "Bar",
+    "price": 2800,
+    "priceBefore": 2800,
+    "supplier": "laxmi"
+   },
+   {
+    "id": "rose-syrup",
+    "name": "Rose syrup",
+    "unit": "litre",
+    "kind": "Dry goods",
+    "place": "Bar",
+    "price": 21000,
+    "priceBefore": 21000,
+    "supplier": "laxmi"
+   },
+   {
+    "id": "jaljeera",
+    "name": "Jaljeera powder",
+    "unit": "kg",
+    "kind": "Dry goods",
+    "place": "Bar",
+    "price": 38000,
+    "priceBefore": 38000,
+    "supplier": "laxmi"
+   },
+   {
+    "id": "kulfi",
+    "name": "Kulfi sticks",
+    "unit": "pieces",
+    "kind": "Dairy",
+    "place": "Freezer",
+    "price": 2800,
+    "priceBefore": 2800,
+    "supplier": "shree"
+   },
+   {
+    "id": "ice",
+    "name": "Ice",
+    "unit": "kg",
+    "kind": "Dry goods",
+    "place": "Freezer",
+    "price": 600,
+    "priceBefore": 600,
+    "supplier": "coastal"
+   },
+   {
+    "id": "boxes",
+    "name": "Takeaway boxes",
+    "unit": "pieces",
+    "kind": "Dry goods",
+    "place": "Dry store",
+    "price": 700,
+    "priceBefore": 700,
+    "supplier": "laxmi"
+   },
+   {
+    "id": "napkins",
+    "name": "Paper napkins",
+    "unit": "pieces",
+    "kind": "Dry goods",
+    "place": "Dry store",
+    "price": 100,
+    "priceBefore": 100,
+    "supplier": "laxmi"
+   }
+  ],
+  "outlets": {
+   "main": {
+    "paneer": [
+     6000,
+     20000
+    ],
+    "chicken": [
+     9000,
+     25000
+    ],
+    "butter": [
+     4000,
+     10000
+    ],
+    "cream": [
+     5000,
+     12000
+    ],
+    "yoghurt": [
+     11000,
+     14000
+    ],
+    "coriander": [
+     1500,
+     4000
+    ],
+    "mint": [
+     800,
+     1000
+    ],
+    "chilli": [
+     2000,
+     2000
+    ],
+    "tomato": [
+     28000,
+     30000
+    ],
+    "basmati": [
+     62000,
+     50000
+    ],
+    "maida": [
+     45000,
+     50000
+    ],
+    "urad": [
+     18000,
+     20000
+    ],
+    "oil": [
+     38000,
+     30000
+    ],
+    "milk": [
+     34000,
+     30000
+    ],
+    "khoya": [
+     6000,
+     5000
+    ],
+    "cheese": [
+     3000,
+     3000
+    ],
+    "ghee": [
+     9000,
+     8000
+    ],
+    "buttermilk": [
+     12000,
+     12000
+    ],
+    "onion": [
+     46000,
+     40000
+    ],
+    "potato": [
+     38000,
+     30000
+    ],
+    "cauliflower": [
+     9000,
+     8000
+    ],
+    "spinach": [
+     8000,
+     6000
+    ],
+    "brinjal": [
+     6000,
+     6000
+    ],
+    "mushroom": [
+     5000,
+     5000
+    ],
+    "capsicum": [
+     7000,
+     5000
+    ],
+    "peas": [
+     11000,
+     10000
+    ],
+    "carrot": [
+     10000,
+     8000
+    ],
+    "ginger": [
+     4000,
+     3000
+    ],
+    "garlic": [
+     5000,
+     4000
+    ],
+    "lemon": [
+     6000,
+     5000
+    ],
+    "cucumber": [
+     5000,
+     4000
+    ],
+    "curry-leaves": [
+     600,
+     500
+    ],
+    "chicken-bone": [
+     22000,
+     20000
+    ],
+    "eggs": [
+     190000,
+     300000
+    ],
+    "mutton": [
+     14000,
+     12000
+    ],
+    "keema": [
+     8000,
+     6000
+    ],
+    "fish": [
+     7000,
+     6000
+    ],
+    "atta": [
+     40000,
+     40000
+    ],
+    "besan": [
+     16000,
+     20000
+    ],
+    "toor": [
+     17000,
+     15000
+    ],
+    "rajma": [
+     9000,
+     10000
+    ],
+    "chickpeas": [
+     14000,
+     15000
+    ],
+    "cashew": [
+     7000,
+     5000
+    ],
+    "sugar": [
+     24000,
+     25000
+    ],
+    "salt": [
+     15000,
+     10000
+    ],
+    "tea": [
+     3000,
+     2000
+    ],
+    "vermicelli": [
+     4000,
+     3000
+    ],
+    "turmeric": [
+     2400,
+     2000
+    ],
+    "red-chilli": [
+     3000,
+     2000
+    ],
+    "coriander-powder": [
+     2800,
+     2000
+    ],
+    "garam-masala": [
+     2000,
+     1500
+    ],
+    "cumin": [
+     2500,
+     2000
+    ],
+    "cardamom": [
+     500,
+     300
+    ],
+    "kasuri": [
+     1200,
+     1000
+    ],
+    "charcoal": [
+     60000,
+     60000
+    ],
+    "soda": [
+     96000,
+     100000
+    ],
+    "water": [
+     140000,
+     150000
+    ],
+    "cola": [
+     72000,
+     72000
+    ],
+    "rose-syrup": [
+     4000,
+     3000
+    ],
+    "jaljeera": [
+     1400,
+     1000
+    ],
+    "kulfi": [
+     64000,
+     60000
+    ],
+    "ice": [
+     40000,
+     40000
+    ],
+    "boxes": [
+     320000,
+     300000
+    ],
+    "napkins": [
+     1900000,
+     2000000
+    ]
+   },
+   "baner": {
+    "paneer": [
+     39600,
+     14000
+    ],
+    "chicken": [
+     21200,
+     18000
+    ],
+    "butter": [
+     8100,
+     7000
+    ],
+    "cream": [
+     10300,
+     9000
+    ],
+    "yoghurt": [
+     9900,
+     10000
+    ],
+    "coriander": [
+     3100,
+     3000
+    ],
+    "mint": [
+     600,
+     1000
+    ],
+    "chilli": [
+     1800,
+     2000
+    ],
+    "tomato": [
+     31500,
+     21000
+    ],
+    "basmati": [
+     25200,
+     35000
+    ],
+    "maida": [
+     22500,
+     35000
+    ],
+    "urad": [
+     6100,
+     14000
+    ],
+    "oil": [
+     21200,
+     21000
+    ],
+    "milk": [
+     27000,
+     21000
+    ],
+    "khoya": [
+     4100,
+     4000
+    ],
+    "cheese": [
+     1400,
+     3000
+    ],
+    "ghee": [
+     3600,
+     6000
+    ],
+    "buttermilk": [
+     9000,
+     9000
+    ],
+    "onion": [
+     36000,
+     28000
+    ],
+    "potato": [
+     24800,
+     21000
+    ],
+    "cauliflower": [
+     7200,
+     6000
+    ],
+    "spinach": [
+     6800,
+     5000
+    ],
+    "brinjal": [
+     4500,
+     5000
+    ],
+    "mushroom": [
+     4100,
+     4000
+    ],
+    "capsicum": [
+     5400,
+     4000
+    ],
+    "peas": [
+     5900,
+     7000
+    ],
+    "carrot": [
+     6300,
+     6000
+    ],
+    "ginger": [
+     2700,
+     3000
+    ],
+    "garlic": [
+     3600,
+     3000
+    ],
+    "lemon": [
+     4100,
+     4000
+    ],
+    "cucumber": [
+     3600,
+     3000
+    ],
+    "curry-leaves": [
+     200,
+     1000
+    ],
+    "chicken-bone": [
+     16200,
+     14000
+    ],
+    "eggs": [
+     153000,
+     210000
+    ],
+    "mutton": [
+     9900,
+     9000
+    ],
+    "keema": [
+     5000,
+     5000
+    ],
+    "fish": [
+     3100,
+     5000
+    ],
+    "atta": [
+     15800,
+     28000
+    ],
+    "besan": [
+     4500,
+     14000
+    ],
+    "toor": [
+     5400,
+     11000
+    ],
+    "rajma": [
+     2300,
+     7000
+    ],
+    "chickpeas": [
+     4500,
+     11000
+    ],
+    "cashew": [
+     3100,
+     4000
+    ],
+    "sugar": [
+     9000,
+     18000
+    ],
+    "salt": [
+     4100,
+     7000
+    ],
+    "tea": [
+     900,
+     2000
+    ],
+    "vermicelli": [
+     900,
+     3000
+    ],
+    "turmeric": [
+     500,
+     2000
+    ],
+    "red-chilli": [
+     900,
+     2000
+    ],
+    "coriander-powder": [
+     700,
+     2000
+    ],
+    "garam-masala": [
+     500,
+     2000
+    ],
+    "cumin": [
+     500,
+     2000
+    ],
+    "cardamom": [
+     100,
+     1000
+    ],
+    "kasuri": [
+     300,
+     1000
+    ],
+    "charcoal": [
+     31500,
+     42000
+    ],
+    "soda": [
+     63000,
+     70000
+    ],
+    "water": [
+     81000,
+     105000
+    ],
+    "cola": [
+     31500,
+     51000
+    ],
+    "rose-syrup": [
+     900,
+     3000
+    ],
+    "jaljeera": [
+     300,
+     1000
+    ],
+    "kulfi": [
+     31500,
+     42000
+    ],
+    "ice": [
+     27000,
+     28000
+    ],
+    "boxes": [
+     153000,
+     210000
+    ],
+    "napkins": [
+     945000,
+     1400000
+    ]
+   }
+  },
+  "recipes": {
+   "101": [
+    [
+     "paneer",
+     200,
+     0
+    ],
+    [
+     "yoghurt",
+     50,
+     0
+    ],
+    [
+     "capsicum",
+     50,
+     0
+    ],
+    [
+     "onion",
+     40,
+     0
+    ],
+    [
+     null,
+     0,
+     1688
+    ]
+   ],
+   "102": [
+    [
+     "spinach",
+     100,
+     0
+    ],
+    [
+     "potato",
+     120,
+     0
+    ],
+    [
+     "peas",
+     80,
+     0
+    ],
+    [
+     "paneer",
+     60,
+     0
+    ],
+    [
+     "besan",
+     30,
+     0
+    ],
+    [
+     "cashew",
+     12,
+     0
+    ],
+    [
+     null,
+     0,
+     1709
+    ]
+   ],
+   "103": [
+    [
+     "mushroom",
+     280,
+     0
+    ],
+    [
+     "yoghurt",
+     50,
+     0
+    ],
+    [
+     "cream",
+     30,
+     0
+    ],
+    [
+     null,
+     0,
+     1720
+    ]
+   ],
+   "104": [
+    [
+     "yoghurt",
+     250,
+     0
+    ],
+    [
+     "paneer",
+     80,
+     0
+    ],
+    [
+     "cashew",
+     15,
+     0
+    ],
+    [
+     null,
+     0,
+     2000
+    ]
+   ],
+   "105": [
+    [
+     "chicken",
+     340,
+     0
+    ],
+    [
+     "yoghurt",
+     60,
+     0
+    ],
+    [
+     null,
+     0,
+     1920
+    ]
+   ],
+   "106": [
+    [
+     "chicken-bone",
+     420,
+     0
+    ],
+    [
+     "yoghurt",
+     80,
+     0
+    ],
+    [
+     null,
+     0,
+     1820
+    ]
+   ],
+   "107": [
+    [
+     "keema",
+     190,
+     0
+    ],
+    [
+     "onion",
+     40,
+     0
+    ],
+    [
+     null,
+     0,
+     2208
+    ]
+   ],
+   "108": [
+    [
+     "fish",
+     320,
+     0
+    ],
+    [
+     "besan",
+     50,
+     0
+    ],
+    [
+     null,
+     0,
+     2015
+    ]
+   ],
+   "201": [
+    [
+     "urad",
+     80,
+     0
+    ],
+    [
+     "rajma",
+     20,
+     0
+    ],
+    [
+     "butter",
+     45,
+     0
+    ],
+    [
+     "cream",
+     50,
+     0
+    ],
+    [
+     "tomato",
+     100,
+     0
+    ],
+    [
+     null,
+     0,
+     1028
+    ]
+   ],
+   "202": [
+    [
+     "toor",
+     110,
+     0
+    ],
+    [
+     "tomato",
+     80,
+     0
+    ],
+    [
+     "onion",
+     50,
+     0
+    ],
+    [
+     "butter",
+     20,
+     0
+    ],
+    [
+     null,
+     0,
+     1678
+    ]
+   ],
+   "203": [
+    [
+     "paneer",
+     160,
+     0
+    ],
+    [
+     "butter",
+     25,
+     0
+    ],
+    [
+     "cream",
+     40,
+     0
+    ],
+    [
+     "tomato",
+     200,
+     0
+    ],
+    [
+     "cashew",
+     8,
+     0
+    ],
+    [
+     null,
+     0,
+     842
+    ]
+   ],
+   "204": [
+    [
+     "paneer",
+     150,
+     0
+    ],
+    [
+     "spinach",
+     300,
+     0
+    ],
+    [
+     "cream",
+     30,
+     0
+    ],
+    [
+     "onion",
+     50,
+     0
+    ],
+    [
+     null,
+     0,
+     1570
+    ]
+   ],
+   "205": [
+    [
+     "paneer",
+     170,
+     0
+    ],
+    [
+     "capsicum",
+     100,
+     0
+    ],
+    [
+     "tomato",
+     150,
+     0
+    ],
+    [
+     "butter",
+     20,
+     0
+    ],
+    [
+     "onion",
+     80,
+     0
+    ],
+    [
+     null,
+     0,
+     2046
+    ]
+   ],
+   "206": [
+    [
+     "chickpeas",
+     120,
+     0
+    ],
+    [
+     "tomato",
+     120,
+     0
+    ],
+    [
+     "onion",
+     80,
+     0
+    ],
+    [
+     "butter",
+     20,
+     0
+    ],
+    [
+     null,
+     0,
+     1584
+    ]
+   ],
+   "207": [
+    [
+     "potato",
+     180,
+     0
+    ],
+    [
+     "cauliflower",
+     200,
+     0
+    ],
+    [
+     "tomato",
+     80,
+     0
+    ],
+    [
+     null,
+     0,
+     1932
+    ]
+   ],
+   "208": [
+    [
+     "brinjal",
+     350,
+     0
+    ],
+    [
+     "tomato",
+     120,
+     0
+    ],
+    [
+     "onion",
+     80,
+     0
+    ],
+    [
+     "peas",
+     30,
+     0
+    ],
+    [
+     null,
+     0,
+     1698
+    ]
+   ],
+   "209": [
+    [
+     "paneer",
+     120,
+     0
+    ],
+    [
+     "potato",
+     80,
+     0
+    ],
+    [
+     "cashew",
+     30,
+     0
+    ],
+    [
+     "cream",
+     50,
+     0
+    ],
+    [
+     null,
+     0,
+     1654
+    ]
+   ],
+   "301": [
+    [
+     "chicken",
+     220,
+     0
+    ],
+    [
+     "butter",
+     35,
+     0
+    ],
+    [
+     "cream",
+     60,
+     0
+    ],
+    [
+     "tomato",
+     250,
+     0
+    ],
+    [
+     "cashew",
+     20,
+     0
+    ],
+    [
+     null,
+     0,
+     580
+    ]
+   ],
+   "302": [
+    [
+     "chicken",
+     260,
+     0
+    ],
+    [
+     "capsicum",
+     80,
+     0
+    ],
+    [
+     "tomato",
+     200,
+     0
+    ],
+    [
+     "onion",
+     100,
+     0
+    ],
+    [
+     "butter",
+     20,
+     0
+    ],
+    [
+     null,
+     0,
+     1820
+    ]
+   ],
+   "303": [
+    [
+     "chicken",
+     260,
+     0
+    ],
+    [
+     "onion",
+     120,
+     0
+    ],
+    [
+     "tomato",
+     150,
+     0
+    ],
+    [
+     "yoghurt",
+     50,
+     0
+    ],
+    [
+     null,
+     0,
+     1864
+    ]
+   ],
+   "304": [
+    [
+     "mutton",
+     260,
+     0
+    ],
+    [
+     "onion",
+     100,
+     0
+    ],
+    [
+     "yoghurt",
+     80,
+     0
+    ],
+    [
+     null,
+     0,
+     2480
+    ]
+   ],
+   "305": [
+    [
+     "eggs",
+     3000,
+     0
+    ],
+    [
+     "onion",
+     100,
+     0
+    ],
+    [
+     "tomato",
+     150,
+     0
+    ],
+    [
+     null,
+     0,
+     1810
+    ]
+   ],
+   "306": [
+    [
+     "keema",
+     170,
+     0
+    ],
+    [
+     "peas",
+     80,
+     0
+    ],
+    [
+     "onion",
+     80,
+     0
+    ],
+    [
+     null,
+     0,
+     1816
+    ]
+   ],
+   "401": [
+    [
+     "atta",
+     70,
+     0
+    ],
+    [
+     null,
+     0,
+     334
+    ]
+   ],
+   "402": [
+    [
+     "maida",
+     90,
+     0
+    ],
+    [
+     "butter",
+     12,
+     0
+    ],
+    [
+     "yoghurt",
+     10,
+     0
+    ],
+    [
+     null,
+     0,
+     304
+    ]
+   ],
+   "403": [
+    [
+     "maida",
+     90,
+     0
+    ],
+    [
+     "butter",
+     14,
+     0
+    ],
+    [
+     "garlic",
+     12,
+     0
+    ],
+    [
+     "coriander",
+     5,
+     0
+    ],
+    [
+     null,
+     0,
+     482
+    ]
+   ],
+   "404": [
+    [
+     "atta",
+     100,
+     0
+    ],
+    [
+     "butter",
+     14,
+     0
+    ],
+    [
+     null,
+     0,
+     464
+    ]
+   ],
+   "405": [
+    [
+     "maida",
+     90,
+     0
+    ],
+    [
+     "potato",
+     100,
+     0
+    ],
+    [
+     "butter",
+     14,
+     0
+    ],
+    [
+     null,
+     0,
+     646
+    ]
+   ],
+   "406": [
+    [
+     "besan",
+     50,
+     0
+    ],
+    [
+     "atta",
+     40,
+     0
+    ],
+    [
+     null,
+     0,
+     423
+    ]
+   ],
+   "501": [
+    [
+     "basmati",
+     150,
+     0
+    ],
+    [
+     "peas",
+     40,
+     0
+    ],
+    [
+     "carrot",
+     50,
+     0
+    ],
+    [
+     "potato",
+     60,
+     0
+    ],
+    [
+     "paneer",
+     50,
+     0
+    ],
+    [
+     "yoghurt",
+     50,
+     0
+    ],
+    [
+     null,
+     0,
+     1768
+    ]
+   ],
+   "502": [
+    [
+     "basmati",
+     150,
+     0
+    ],
+    [
+     "chicken",
+     200,
+     0
+    ],
+    [
+     "yoghurt",
+     60,
+     0
+    ],
+    [
+     "onion",
+     100,
+     0
+    ],
+    [
+     null,
+     0,
+     2130
+    ]
+   ],
+   "503": [
+    [
+     "basmati",
+     150,
+     0
+    ],
+    [
+     "butter",
+     10,
+     0
+    ],
+    [
+     null,
+     0,
+     890
+    ]
+   ],
+   "504": [
+    [
+     "basmati",
+     150,
+     0
+    ],
+    [
+     null,
+     0,
+     230
+    ]
+   ],
+   "505": [
+    [
+     "basmati",
+     150,
+     0
+    ],
+    [
+     "mutton",
+     160,
+     0
+    ],
+    [
+     "yoghurt",
+     60,
+     0
+    ],
+    [
+     "onion",
+     100,
+     0
+    ],
+    [
+     null,
+     0,
+     2250
+    ]
+   ],
+   "601": [
+    [
+     "milk",
+     100,
+     0
+    ],
+    [
+     "tea",
+     4,
+     0
+    ],
+    [
+     "sugar",
+     10,
+     0
+    ],
+    [
+     null,
+     0,
+     128
+    ]
+   ],
+   "602": [
+    [
+     "yoghurt",
+     250,
+     0
+    ],
+    [
+     "sugar",
+     30,
+     0
+    ],
+    [
+     "cream",
+     20,
+     0
+    ],
+    [
+     null,
+     0,
+     558
+    ]
+   ],
+   "603": [
+    [
+     "yoghurt",
+     120,
+     0
+    ],
+    [
+     "mint",
+     10,
+     0
+    ],
+    [
+     null,
+     0,
+     190
+    ]
+   ],
+   "604": [
+    [
+     "lemon",
+     40,
+     0
+    ],
+    [
+     "sugar",
+     20,
+     0
+    ],
+    [
+     "soda",
+     1000,
+     0
+    ],
+    [
+     null,
+     0,
+     352
+    ]
+   ],
+   "605": [
+    [
+     "lemon",
+     30,
+     0
+    ],
+    [
+     "mint",
+     10,
+     0
+    ],
+    [
+     null,
+     0,
+     460
+    ]
+   ],
+   "701": [
+    [
+     "khoya",
+     45,
+     0
+    ],
+    [
+     "sugar",
+     60,
+     0
+    ],
+    [
+     "maida",
+     10,
+     0
+    ],
+    [
+     null,
+     0,
+     784
+    ]
+   ],
+   "702": [
+    [
+     "carrot",
+     200,
+     0
+    ],
+    [
+     "milk",
+     150,
+     0
+    ],
+    [
+     "sugar",
+     40,
+     0
+    ],
+    [
+     "khoya",
+     20,
+     0
+    ],
+    [
+     "cashew",
+     5,
+     0
+    ],
+    [
+     null,
+     0,
+     714
+    ]
+   ],
+   "703": [
+    [
+     "kulfi",
+     1000,
+     0
+    ],
+    [
+     "milk",
+     100,
+     0
+    ],
+    [
+     "vermicelli",
+     20,
+     0
+    ],
+    [
+     null,
+     0,
+     1080
+    ]
+   ]
+  },
+  "orders": [
+   {
+    "number": 88,
+    "supplier": "market",
+    "status": "confirmed",
+    "sentAgo": 0,
+    "deliverIn": 1,
+    "receivedAgo": null,
+    "billNumber": "",
+    "lines": [
+     [
+      "onion",
+      40000,
+      null
+     ],
+     [
+      "potato",
+      30000,
+      null
+     ],
+     [
+      "cauliflower",
+      8000,
+      null
+     ],
+     [
+      "spinach",
+      6000,
+      null
+     ],
+     [
+      "chilli",
+      2000,
+      null
+     ],
+     [
+      "ginger",
+      3000,
+      null
+     ],
+     [
+      "garlic",
+      4000,
+      null
+     ],
+     [
+      "capsicum",
+      5000,
+      null
+     ],
+     [
+      "cucumber",
+      4000,
+      null
+     ]
+    ]
+   },
+   {
+    "number": 87,
+    "supplier": "farm",
+    "status": "confirmed",
+    "sentAgo": 1,
+    "deliverIn": 1,
+    "receivedAgo": null,
+    "billNumber": "",
+    "lines": [
+     [
+      "chicken-bone",
+      20000,
+      null
+     ],
+     [
+      "eggs",
+      750000,
+      null
+     ]
+    ]
+   },
+   {
+    "number": 86,
+    "supplier": "shree",
+    "status": "received",
+    "sentAgo": 2,
+    "deliverIn": -1,
+    "receivedAgo": 1,
+    "billNumber": "SH/2612/446",
+    "lines": [
+     [
+      "paneer",
+      16000,
+      14000
+     ],
+     [
+      "butter",
+      6000,
+      6000
+     ],
+     [
+      "cream",
+      8000,
+      8000
+     ],
+     [
+      "milk",
+      30000,
+      30000
+     ]
+    ]
+   },
+   {
+    "number": 85,
+    "supplier": "laxmi",
+    "status": "received",
+    "sentAgo": 5,
+    "deliverIn": -4,
+    "receivedAgo": 4,
+    "billNumber": "LA/2612/445",
+    "lines": [
+     [
+      "basmati",
+      50000,
+      50000
+     ],
+     [
+      "maida",
+      50000,
+      50000
+     ],
+     [
+      "urad",
+      20000,
+      20000
+     ],
+     [
+      "oil",
+      30000,
+      30000
+     ],
+     [
+      "sugar",
+      25000,
+      25000
+     ],
+     [
+      "chickpeas",
+      15000,
+      15000
+     ],
+     [
+      "besan",
+      20000,
+      20000
+     ]
+    ]
+   },
+   {
+    "number": 84,
+    "supplier": "market",
+    "status": "received",
+    "sentAgo": 6,
+    "deliverIn": -5,
+    "receivedAgo": 5,
+    "billNumber": "MA/2612/444",
+    "lines": [
+     [
+      "onion",
+      40000,
+      40000
+     ],
+     [
+      "potato",
+      30000,
+      30000
+     ],
+     [
+      "tomato",
+      15000,
+      15000
+     ],
+     [
+      "cauliflower",
+      6000,
+      6000
+     ],
+     [
+      "spinach",
+      5000,
+      5000
+     ],
+     [
+      "coriander",
+      4000,
+      4000
+     ],
+     [
+      "mint",
+      2000,
+      2000
+     ],
+     [
+      "chilli",
+      2000,
+      2000
+     ],
+     [
+      "ginger",
+      3000,
+      3000
+     ],
+     [
+      "garlic",
+      3000,
+      3000
+     ],
+     [
+      "carrot",
+      5000,
+      5000
+     ]
+    ]
+   }
+  ],
+  "wastage": [
+   {
+    "item": "paneer",
+    "quantity": 1400,
+    "reason": "Spoiled",
+    "by": "ramesh",
+    "ago": 0
+   },
+   {
+    "item": "tomato",
+    "quantity": 1200,
+    "reason": "Spoiled",
+    "by": "ramesh",
+    "ago": 1
+   },
+   {
+    "item": "paneer",
+    "quantity": 3100,
+    "reason": "Spoiled",
+    "by": "ramesh",
+    "ago": 0
+   },
+   {
+    "item": "cream",
+    "quantity": 1000,
+    "reason": "Expired",
+    "by": "ramesh",
+    "ago": 0
+   }
+  ]
+ }
 }
