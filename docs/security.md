@@ -55,6 +55,12 @@ A list that the app can only add to. The database refuses to change or delete a 
 
 It covers: cancelled dishes, discounts above the limit, printed bills that were cancelled or replaced, refunds and voids, printing again, prices, roles and PINs, Back office access, cash paid out, a day closed with open questions, devices, deleted customers, exports, and every AI suggestion that was approved. The owner reads it in the Back office. A customer appears only as a number, never by name.
 
+**Changed while building phase 4:**
+
+- An owner has a PIN too. It is needed to void a bill, and works at the till like a manager's PIN. Five wrong tries lock it for 5 minutes. A manager with the right to void uses their own PIN.
+- A manager's sign-in checks the access at every request. When the owner takes it back, the next tap signs that person out, and their open page closes within seconds.
+- Photos of dishes are open to anyone who has their address, because guests see them without signing in. The address is a long random ID. Contact files are never kept as files: their rows wait in the database until they are added or cancelled.
+
 ## 6. How staff could steal, and what stops or shows it
 
 | Trick | What stops it | What shows it |

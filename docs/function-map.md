@@ -208,37 +208,38 @@ The pickup website must know its restaurant. Online and on the laptop there is o
 
 | Function | Endpoint | Who | Topic |
 |---|---|---|---|
-| `getDashboard` | `GET /office/dashboard` | office: sales | bills, day |
-| no function yet | `GET /office/checks`, `POST /office/checks/{id}/answer`: the "Needs checking" list, shown under "Needs you" | owner | office |
+| `getDashboard` | `GET /office/dashboard` with `first` and `last`. The server sends plain facts, and the app makes the words and charts from them in `shared/src/office/pages/`, the same code as in sample mode | office: sales | bills, day, office |
+| `answerCheck` (new) | `POST /office/checks/{id}/answer`: a question about a payment, shown under "Needs you" | owner | office |
 | `getOutlets`, `chooseOutlet` | `GET /office/outlets`, `PUT /office/outlets/chosen` | office: any | outlets |
 | `addOutlet` | `POST /office/outlets` | owner | outlets |
 | `getOutletsOverview` | `GET /office/outlets/overview` | owner | bills |
 | `getSectionCounts` | `GET /office/counts` | office: any | office |
-| `getIdeas`, `getIdea` | `GET /office/ideas`, `/{id}` | office: sales | ideas |
-| `approveIdea`, `dismissIdea`, `bringBackIdea` | `POST /office/ideas/{id}/approve`, `/dismiss`, `/restore` | office: right for what it changes | ideas |
-| `getSales`, `getSale` | `GET /office/sales`, `/{id}` | office: sales | bills |
+| `getIdeas`, `getIdea`, `approveIdea`, `dismissIdea`, `bringBackIdea` | Phase 6: `/office/ideas` | office: sales | ideas |
+| `getSales`, `getSale` | `GET /office/sales`, `/{id}`. The search text goes in a header, because it may be a mobile number | office: sales | bills |
 | `refundSale` | `POST /office/sales/{id}/refund` | office: void | bills, day |
-| `voidSale` | `POST /office/sales/{id}/void` | office: void + owner's PIN | bills, day |
-| `sendSaleOnWhatsApp`, `reprintSale` | `POST /office/sales/{id}/send`, `/print` | office: sales | messages |
-| `exportSales`, `sendToAccountant` | `POST /office/sales/export`, `/send-to-accountant` | office: sales | none |
-| `refundFor`, `saleStatusName`, `todayRange` | Stays in the app. `refundFor` is a preview; the server decides the amount | | |
+| `voidSale` | `POST /office/sales/{id}/void` | office: void + own PIN | bills, day |
+| `sendSaleOnWhatsApp`, `reprintSale` | `POST /office/sales/{id}/send`, `/print`, then `GET /office/prints/{job}/file` | office: sales | messages |
+| `exportSales`, `sendToAccountant` | `GET /office/sales-export`, `POST /office/sales-export/send`. The app makes the Excel or Tally file itself and tells `POST /office/exports`, so "Who did what" shows what left Kosh | office: sales | none |
+| `refundFor`, `waysBack`, `saleStatusName`, `todayRange` | Stays in the app. `refundFor` is a preview; the server decides the amount | | |
 
-`sendToAccountant` sends to the accountant's number, a new field in Settings, Payments. If it is empty, the server refuses and says why.
+- A refund or void never changes the bill. It makes a credit note with its own number, and lowers the sales of the day it was made, so a closed day stays as it was.
+- Money goes back the way it came. Cash comes out of the till and lowers its expected cash. Razorpay is asked for online payments. For UPI and card payments that were marked by hand, the screen says that a person must send the money.
+- `sendToAccountant` needs the accountant's number from Settings, Payments. If it is empty, the server refuses and says why.
 
 ## Back office: menu
 
+The menu belongs to the whole restaurant. A manager with this right changes it for every outlet.
+
 | Function | Endpoint | Who | Topic |
 |---|---|---|---|
-| `getMenuData` | `GET /office/menu` | office: menu | menu |
-| `startDish` | `GET /office/menu/next-codes` | office: menu | none |
+| `getMenuData`, `startDish` | `GET /office/menu`. The app works out the next free code | office: menu | menu |
 | `saveDish`, `deleteDish` | `PUT` and `DELETE /office/dishes/{id}`, now with the product code (HSN) | office: menu | menu |
 | `setDishInStock` | `PUT /office/dishes/{id}/stock` | office: menu | menu |
-| `saveCategory`, `moveCategory`, `deleteCategory` | `PUT /office/categories/{id}`, `/position`, `DELETE` | office: menu | menu |
+| `saveCategory`, `moveCategory`, `deleteCategory` | `PUT /office/categories`, `/categories/place`, `POST /office/categories/removal` | office: menu | menu |
 | `saveAddOn`, `deleteAddOn` | `PUT` and `DELETE /office/add-ons/{id}` | office: menu | menu |
 | `savePrices` | `PUT /office/prices` | office: menu | menu |
-| `importMenu`, `getMenuImport` | `POST /menu-imports` with the files, `GET /menu-imports/current` | office: menu | menu-import |
-| `readPageAgain`, `cancelMenuImport` | `POST /menu-imports/current/pages/{name}/again`, `DELETE /menu-imports/current` | office: menu | menu-import |
-| `saveMenuImport` | `POST /menu-imports/current/save` | office: menu | menu |
+| the photo of a dish | `POST /office/files`. Anyone who knows its long random ID can see it, like the guest menu | office: menu | none |
+| `importMenu`, `getMenuImport`, `readPageAgain`, `cancelMenuImport`, `saveMenuImport` | Phase 6: `/menu-imports` | office: menu | menu-import |
 | `priceAt`, `changePrice` | Stays in the app | | |
 
 ## Back office: stock
@@ -265,10 +266,10 @@ A supplier's order becomes "confirmed" only when someone says so. Nobody confirm
 
 | Function | Endpoint | Who | Topic |
 |---|---|---|---|
-| `getPeople` | `GET /office/people` | office: roster | staff |
+| `getPeople` | `GET /office/people`. Pay is not part of it until phase 5 | office: roster | staff |
 | `saveStaff`, `removeStaff`, `setPin` | `PUT` and `DELETE /people/{id}`, `PUT /people/{id}/pin` | owner | staff |
-| no function yet | `PUT /people/{id}/office-access`: the manager switch | owner | staff, session |
-| no function yet | `GET /office/activity`: who did what | owner | office |
+| `setOfficeAccess` (new) | `PUT /people/{id}/office-access`: the manager switch. Off signs the manager out at once | owner | staff, session |
+| `getActivity` (new) | `GET /office/activity`: who did what | owner | office |
 | `getAttendance`, `markAttendance` | `GET` and `PUT /office/attendance` | office: roster | staff |
 | `getRoster`, `setShift` | `GET /office/rosters/{monday}`, `PUT .../shifts` | office: roster | staff |
 | `fixRoster`, `copyLastWeek`, `publishRoster` | `POST /office/rosters/{monday}/fix`, `/copy`, `/publish` | office: roster | staff, messages |
@@ -282,17 +283,17 @@ A supplier's order becomes "confirmed" only when someone says so. Nobody confirm
 
 ## Back office: customers
 
-All need the right *customers*. All writes send the topic `customers`.
+All need the right *customers*. All writes send the topic `customers`. Mobile numbers and names are never part of an address.
 
 | Function | Endpoint |
 |---|---|
-| `getCustomers`, `getCustomer` | `GET /office/customers`, `/{id}` |
-| `saveCustomer`, `deleteCustomer`, `saveNote`, `setAgreed` | `PUT` and `DELETE /office/customers/{id}`, `PUT .../note`, `.../agreed`. Deleting is refused while money is owed |
-| `sendMessage` | `POST /office/customers/messages`: only to people with the tick for offers, with a daily limit. On from v1 |
-| `getGroups`, `countGroup`, `addGroup`, `deleteGroup` | `GET /office/groups`, `POST .../count`, `POST`, `DELETE .../{id}` |
+| `getCustomers`, `getCustomer` | `GET /office/customers`, `/{id}`. The search text goes in a header |
+| `saveCustomer`, `deleteCustomer`, `saveNote`, `setAgreed` | `POST /office/customers`, `PUT` and `DELETE /office/customers/{id}`, `PUT .../note`, `.../consent`. Deleting is refused while money is owed |
+| `sendMessage` | `POST /office/customers/{id}/messages`: a personal message to one guest, also without the tick, with a warning on the screen. Offers to a group come with Promote in phase 5, and only for people with the tick |
+| `getGroups`, `countGroup`, `addGroup`, `deleteGroup` | `GET /office/customer-groups`, `GET .../count`, `POST`, `DELETE .../{id}` |
 | `getLoyalty`, `saveLoyalty` | `GET` and `PUT /office/loyalty` |
-| `readContacts`, `getContactImport`, `setContactColumn` | `POST /office/contact-import`, `GET`, `PUT .../columns/{index}` |
-| `getWrongContacts`, `addContacts`, `cancelContacts` | `GET .../wrong`, `POST .../save`, `DELETE` |
+| `readContacts`, `getContactImport`, `setContactColumn` | `POST /office/contacts` with the file, `GET`, `PUT .../columns` |
+| `getWrongContacts`, `addContacts`, `cancelContacts` | `GET .../wrong`, `POST .../people`, `DELETE /office/contacts` |
 | `everyone`, `groupsOf`, `visitsEvery`, `pointsWorth`, `contactFields`, `sinceText` | Stays in the app |
 
 ## Back office: promote
@@ -310,13 +311,18 @@ All need the right *customers*. All writes send the topic `promote`.
 
 ## Back office: reports
 
-| Function | Endpoint | Who | Topic |
-|---|---|---|---|
-| `getReport`, `exportReport` | `GET /office/reports/{name}`, `POST .../export` | office: sales | bills, day |
-| `getDayReport` | `GET /office/day-reports/{day}` | office: sales | day |
-| `getGstr1` | `GET /office/gstr1` | office: sales | bills |
-| `getWrongGstins`, `fixGstin` | `GET /office/wrong-gstins`, `PUT /office/sales/{id}/gstin`: saved as a correction, the bill itself stays | office: sales | bills |
-| `reportNames`, `canCompare`, `usualRange`, `rangeBefore`, `isGstin` | Stays in the app. `isGstin` also learns the check digit | | |
+All need the right *sales*. The address of each is below `/office/reports`.
+
+| Function | Endpoint |
+|---|---|
+| `getReport` | `GET /gst`, `/z`, `/items`, `/categories`, `/payments`, `/leaks`, `/staff`, `/outlets` with `first` and `last`. The app makes the tables from the facts. Stock and food cost come in phase 5 |
+| `exportReport` | `POST /office/exports`: the server makes the PDF from the table on the screen, because it can also write Hindi. Excel is made in the app, and the server only writes it down |
+| `getDayReport` | `GET /z/{day}`: as it was closed |
+| `getGstr1` | `GET /gst/file` |
+| `getWrongGstins`, `fixGstin` | `GET /gst/wrong-gstins`, `PUT /gst/bills/{id}/gstin`: saved as a correction, the bill itself stays |
+| `reportNames`, `canCompare`, `usualRange`, `rangeBefore`, `isGstin` | Stays in the app. `isGstin` also checks the last digit |
+
+The GSTR-1 file follows the government's published format. It was not tried with the portal's own tool, because that needs a real GSTIN. **An accountant must check it before the first real return.**
 
 ## Back office: settings
 
@@ -325,13 +331,14 @@ All are for the owner. All writes send the topic `settings` or `devices`.
 | Function | Endpoint |
 |---|---|
 | `getOutletSettings`, `saveOutletSettings` | `GET` and `PUT /office/settings/outlet`, now with "Business day ends at" |
-| `getBillSettings`, `saveBillSettings`, `printSampleBill` | `GET` and `PUT /office/settings/bill`, `POST .../sample` |
-| `getDevices`, `removeDevice` | `GET /office/devices`, `DELETE .../{id}`: signs it out at once; it may only still send what is waiting ([security.md](security.md), section 4). `getDevices` also gives the number of unsent items |
+| `getBillSettings`, `saveBillSettings`, `printSampleBill` | `GET` and `PUT /office/settings/bill`, `GET .../sample`: a PDF |
+| `getDevices`, `removeDevice` | `GET /office/devices` and `/office/printers`, `DELETE /office/devices/{id}`: signs it out at once. What is still waiting on it comes in phase 7 ([security.md](security.md), section 4) |
 | `setPairingApp` | `PUT /pairing-code/app` |
-| `addPrinter`, `testOfficePrinter`, `printerHasPaper` | `POST /printers`, `/{id}/test`, `/{id}/has-paper` |
-| `getPaymentSettings`, `savePaymentSettings` | `GET` and `PUT /office/settings/payments`, now with the owner's PIN (never sent back) and the accountant's number |
-| `getApps`, `setAppConnected` | `GET /office/apps`, `PUT .../{id}`. Nothing real to connect in v1, so the page says "not available yet" |
-| `getPlan`, `getPlanBill`, `changePlan` | `GET /office/plan`, `POST .../bills`, `PUT /office/plan`. No money is taken in v1 |
+| `addPrinter`, `testOfficePrinter` | `POST /office/printers`, `GET .../{id}/test`: a PDF, until a real printer is connected. `DELETE .../{id}` removes one |
+| `getPaymentSettings`, `savePaymentSettings` | `GET` and `PUT /office/settings/payments`, now with the accountant's number, and whether online payments are a test |
+| `setOwnerPin` (new) | `PUT /office/pin`. Only "has a PIN" is ever sent back |
+| `getApps`, `setAppConnected` | Stays in the app: nothing real to connect in v1, so the page says "Not available yet" |
+| `getPlan`, `changePlan` | `GET` and `PUT /office/plan`. No money is taken in v1, so there are no bills and no `getPlanBill` |
 | `deviceStatus`, `deviceApps`, `planChoices` | Stays in the app |
 
 ## Ask Kosh

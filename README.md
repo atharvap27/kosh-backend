@@ -2,9 +2,9 @@
 
 The server for the four Kosh apps in `../kosh-frontend`: Counter, Kitchen, Back office and Guest. Python, FastAPI, PostgreSQL and Redis.
 
-**Now working (phases 1 to 3):** signing in, setting up a restaurant, devices, PINs, roles, menu and tables. The Counter, the kitchen and the captain's phone work for a whole evening: bills, tickets, tables, payments, split bills, customers with points and dues, PDF prints and closing the day. Guests order from their own phones: at the table with the QR code, or for pickup with payment in Razorpay's test window. They can call a waiter, and money for a refused order goes back by itself.
+**Now working (phases 1 to 4):** signing in, setting up a restaurant, devices, PINs, roles, menu and tables. The Counter, the kitchen and the captain's phone work for a whole evening: bills, tickets, tables, payments, split bills, customers with points and dues, PDF prints and closing the day. Guests order from their own phones: at the table with the QR code, or for pickup with payment in Razorpay's test window. They can call a waiter, and money for a refused order goes back by itself. In the Back office: dashboard, sales with refunds and voids, reports with files for Excel, Tally and GST, menu with photos, customers, staff with "Who did what", settings, and a sign-in for managers.
 
-**Not connected yet:** most pages of the Back office (phases 4 and 5), and WhatsApp messages: Kosh writes them down but sends none, and no screen says that it did. Those pages say "Not connected yet". There is only sample data: Kosh is not ready for real customers.
+**Not connected yet:** stock, buying, attendance, roster, pay and Promote (phase 5), suggestions, Ask Kosh and reading a menu from photos (phase 6), and WhatsApp messages: Kosh writes them down but sends none, and no screen says that it did. Those pages say "Not connected yet". There is only sample data: Kosh is not ready for real customers.
 
 ## Start it
 
@@ -81,7 +81,11 @@ This works with real test keys, on the laptop and online, with the webhook.
 
 **To order as a guest at a table:** in the Back office, open `/office/#/setup/tables` and press "Download QR codes". Online, scan a code with a phone. On the laptop, copy one code with Windows + Shift + S and open `open-payment.cmd`. For pickup, open `/guest/`. The sample restaurant takes orders during its opening hours.
 
-A restaurant that you register yourself takes only cash until the page for payment settings is connected in phase 4.
+A restaurant that you register yourself takes only cash at first. In the Back office, open Settings, Payments, to turn on UPI, cards, pay later or paying online.
+
+**Photos of dishes:** on the laptop they work without any setting. Online they are refused with a clear message until you add two settings on Render, service `kosh-api`, under Environment: `KOSH_SUPABASE_URL` and `KOSH_SUPABASE_SECRET_KEY`. Both are in Supabase under Project Settings, API Keys.
+
+**A manager in the Back office:** as the owner, open Staff, choose the manager, and turn on "Can open the Back office". In the sample restaurant, Kavita signs in with 98220 00112, and the code appears in the same window as yours. This works only after you turned it on.
 
 **Gemini** comes in phase 6. On Google's free tier, Google may read and keep what it gets, so only sample data may go there: never customer names, mobile numbers, staff pay or PINs.
 
