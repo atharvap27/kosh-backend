@@ -5,7 +5,6 @@ from uuid import UUID
 
 from kosh import kitchen, menu, orders
 from kosh.core.context import Context
-from kosh.core.times import now
 from kosh.counter import Here
 from kosh.counter.bills import COOKS_FOR
 from kosh.kitchen import Marked
@@ -14,12 +13,12 @@ from kosh.kitchen import Marked
 async def mark(context: Context, lines: Sequence[tuple[int, UUID]], *, ready: bool) -> None:
     # The orders first, as everywhere else, so that nobody waits for each other in a circle.
     open_orders = await orders.lock_open(context, await kitchen.orders_of(context, [number for number, _ in lines]))
-    await _show_on_bills(context, open_orders, await kitchen.mark(context, lines, now(), ready=ready), ready=ready)
+    await _show_on_bills(context, open_orders, await kitchen.mark(context, lines, context.at, ready=ready), ready=ready)
 
 
 async def reopen(context: Context, number: int) -> None:
     open_orders = await orders.lock_open(context, await kitchen.orders_of(context, [number]))
-    await _show_on_bills(context, open_orders, await kitchen.reopen(context, number, now()), ready=False)
+    await _show_on_bills(context, open_orders, await kitchen.reopen(context, number, context.at), ready=False)
 
 
 async def _show_on_bills(
@@ -29,7 +28,9 @@ async def _show_on_bills(
         waiting = await kitchen.still_waiting(context, order.id)
         for each in marked:
             if order.id in each.orders:
-                orders.follow_kitchen(order, each.dishes, waiting, ready=ready, now=now(), expected=now() + COOKS_FOR)
+                orders.follow_kitchen(
+                    order, each.dishes, waiting, ready=ready, now=context.at, expected=context.at + COOKS_FOR
+                )
         await orders.save(context, order)
     context.changed("kitchen", "bills")
 

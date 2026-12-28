@@ -4,7 +4,7 @@ from datetime import date
 from typing import Annotated, Any, Literal
 from uuid import UUID
 
-from pydantic import Field, StringConstraints
+from pydantic import ConfigDict, Field, StringConstraints
 
 from kosh.api.bill_shapes import Bill, BillCount, LineShare, PartPayments, PaymentMode, Reason
 from kosh.api.shapes import Food, Mobile, Outlet, Paise, Pin, Shape
@@ -54,6 +54,39 @@ class SaleChange(Shape):
     money: list[MoneyBack]
 
 
+type CheckKind = Literal[
+    "changed-twice", "device-removed", "different-sum", "extra-payment", "late", "missing-bill", "not-allowed", "paid-twice",
+    "refund-failed", "wrong-clock",
+]  # fmt: skip
+
+
+class CheckDetails(Shape):
+    """What else there is to say. Each kind uses some of these."""
+
+    model_config = ConfigDict(extra="ignore")
+
+    # Which part of the bill, such as "dishes" or "printed".
+    what: str | None = None
+    # What somebody did, by the name of the server's function or of the approval.
+    doing: str | None = None
+    action: str | None = None
+    dish: str | None = None
+    # How many minutes a clock was ahead.
+    minutes: int | None = None
+    # Between which times a missing number was used.
+    after: int | None = None
+    before: int | None = None
+
+
+class SaleNote(Shape):
+    """Something unusual about this bill, such as that it came after the day was closed."""
+
+    kind: CheckKind
+    at: int
+    amount: int
+    details: CheckDetails
+
+
 class Sale(Shape):
     bill: Bill
     day: date
@@ -65,6 +98,7 @@ class Sale(Shape):
     lines_back: list[LineShare]
     # The ways in which money of this bill goes back by hand.
     by_hand: list[PaymentMode]
+    notes: list[SaleNote]
 
 
 class RefundRequest(Shape):
@@ -202,9 +236,6 @@ class Cancelling(Shape):
     agreed: int
 
 
-type CheckKind = Literal["extra-payment", "not-allowed", "paid-twice", "refund-failed"]
-
-
 class Check(Shape):
     id: UUID
     kind: CheckKind
@@ -217,10 +248,21 @@ class Check(Shape):
     # Who did it, of something that was not allowed.
     by: str
     mode: PaymentMode | None
+    till: str
+    details: CheckDetails
+
+
+class PaperBill(Shape):
+    total: Annotated[int, Field(gt=0, le=10_000_000_00)]
+    day: date
+    # Percent.
+    gst: Literal[0, 5, 18, 40]
 
 
 class CheckAnswer(Shape):
-    answer: Literal["give-back", "keep", "gave-back", "seen"]
+    answer: Literal["give-back", "keep", "gave-back", "seen", "was-printed", "never-printed", "look-again"]
+    # If a missing bill was printed.
+    paper: PaperBill | None = None
 
 
 class RunningOut(Shape):

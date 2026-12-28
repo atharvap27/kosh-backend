@@ -82,7 +82,8 @@ async def add(context: Context, mobile: str, name: str) -> Row[Any]:
 
 async def visited(context: Context, customer: UUID, order: UUID, points_earned: int, points_used: int) -> None:
     await context.tx.run(
-        "update customers.customers set visits = visits + 1, last_visit_at = now() where id = :id", id=customer
+        "update customers.customers set visits = visits + 1, last_visit_at = greatest(last_visit_at, core.at()) where id = :id",
+        id=customer,
     )
     await context.tx.run_each(
         "insert into customers.points_entries (id, restaurant_id, customer_id, points, kind, order_id)"
@@ -128,6 +129,14 @@ async def dues(context: Context, customer: UUID) -> list[Due]:
         id=customer,
     )
     return [Due(row.order_id, row.at, row.amount) for row in rows]
+
+
+async def all_dues(context: Context) -> dict[UUID, int]:
+    """Everyone who owes something, for a till that may have to go on alone."""
+    rows = await context.tx.all(
+        "select customer_id, sum(amount)::bigint as amount from customers.due_entries group by customer_id having sum(amount) > 0"
+    )
+    return {row.customer_id: row.amount for row in rows}
 
 
 async def owed_for(context: Context, order: UUID) -> int:

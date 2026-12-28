@@ -10,6 +10,7 @@ from sqlalchemy import Row
 
 from kosh.core.context import Context
 from kosh.core.problems import not_found
+from kosh.core.times import now
 
 USUAL_STATION = "Curry & fry"
 USUAL_STATIONS = ["Tandoor", "Curry & fry", "Rice", "Drinks & sweets"]
@@ -17,6 +18,8 @@ WHOLE = 1000
 # Until the kitchen has finished something today.
 USUAL_MINUTES = 20
 FINISHED_SHOWS_FOR = timedelta(minutes=30)
+# A ticket that comes later than this may be cooked already, or not wanted any more.
+LATE_AFTER = timedelta(minutes=10)
 
 
 class Sent(NamedTuple):
@@ -82,18 +85,19 @@ async def send(
     asked_by: str,
     serve: str | None,
     promised_at: datetime | None,
+    kot: UUID | None = None,
 ) -> int:
     """The answer is the number of the KOT. Numbers run on without a gap at each outlet."""
     await context.tx.run("select pg_advisory_xact_lock(hashtextextended(:id, 6))", id=str(context.outlet))
-    kot, same = uuid7(), {"restaurant": context.restaurant_id}
+    kot, same = kot or uuid7(), {"restaurant": context.restaurant_id}
     number: int = await context.tx.value(
         "insert into kitchen.kots (id, restaurant_id, outlet_id, number, business_day, kind, place, asked_by, serve,"
-        " is_second, sent_by, promised_at) values (:id, :restaurant, :outlet,"
+        " is_second, sent_by, promised_at, is_late) values (:id, :restaurant, :outlet,"
         " (select coalesce(max(number), 0) + 1 from kitchen.kots where outlet_id = :outlet),"
         " :day, :kind, :place, :asked_by, :serve, exists (select from kitchen.kots k join kitchen.kot_orders o on o.kot_id = k.id"
-        " where o.order_id = :order and k.finished_at is null), :person, :promised) returning number",
+        " where o.order_id = :order and k.finished_at is null), :person, :promised, :late) returning number",
         **same, id=kot, outlet=context.outlet, day=day, kind=kind, place=place, asked_by=asked_by, serve=serve,
-        order=order_id, person=context.person, promised=promised_at,
+        order=order_id, person=context.person, promised=promised_at, late=now() - context.at > LATE_AFTER,
     )  # fmt: skip
     await context.tx.run(
         "insert into kitchen.kot_orders values (:restaurant, :kot, :order)", **same, kot=kot, order=order_id
@@ -107,6 +111,17 @@ async def send(
         ],
     )
     return number
+
+
+async def told(context: Context, kots: Sequence[UUID]) -> None:
+    """Someone told the kitchen about these, because the tickets could not reach it."""
+    await context.tx.run(
+        "update kitchen.kots set told_at = :at, is_late = false where id = any(:ids) and outlet_id = :outlet and told_at is null",
+        at=context.at, ids=list(kots), outlet=context.outlet,
+    )  # fmt: skip
+    if len(await numbers_of(context, kots)) < len(set(kots)):
+        raise not_found("This ticket")
+    context.changed("kitchen")
 
 
 # ---------- the screen
@@ -142,6 +157,11 @@ async def ticket_by_id(context: Context, kot: UUID) -> Row[Any]:
     if row is None:
         raise not_found("This ticket")
     return row
+
+
+async def numbers_of(context: Context, kots: Sequence[UUID]) -> dict[UUID, int]:
+    rows = await context.tx.all("select id, number from kitchen.kots where id = any(:ids)", ids=list(kots))
+    return {row.id: row.number for row in rows}
 
 
 async def summary(context: Context, day: date) -> tuple[int, int]:
@@ -324,13 +344,13 @@ async def _split_line(context: Context, line: UUID, quantity: int) -> UUID:
 
 async def _mark_cancelled(context: Context, lines: Sequence[UUID], kots: Sequence[UUID], why: Cancelled) -> None:
     await context.tx.run(
-        "update kitchen.kot_lines set cancelled_at = now(), cancelled_by = :person, cancel_reason = :reason,"
+        "update kitchen.kot_lines set cancelled_at = core.at(), cancelled_by = :person, cancel_reason = :reason,"
         " was_wasted = :wasted, approval_id = :approval where id = any(:ids)",
         person=context.person, reason=why.reason, wasted=why.was_wasted, approval=why.approval, ids=list(lines),
     )  # fmt: skip
     # The ticket says who changed it, and why.
     await context.tx.run(
-        "update kitchen.kots set changed_at = now(), changed_by = :person, change_reason = :reason where id = any(:ids)",
+        "update kitchen.kots set changed_at = core.at(), changed_by = :person, change_reason = :reason where id = any(:ids)",
         person=context.person, reason=why.reason, ids=list(kots),
     )  # fmt: skip
 

@@ -44,14 +44,18 @@ def _dish(line: Line) -> str:
 
 
 def _check(line: Line) -> str:
-    said = {"give-back": "give it back", "keep": "keep it", "gave-back": "given back by hand"}.get(
-        line.after["answer"], "seen"
-    )
+    said = {
+        "give-back": "give it back", "keep": "keep it", "gave-back": "given back by hand", "was-printed": "written up from the paper",
+        "never-printed": "never printed", "look-again": "it is there now",
+    }.get(line.after["answer"], "seen")  # fmt: skip
     about = {
         "extra-payment": "A guest paid too much", "refund-failed": "A refund did not arrive",
-        "not-allowed": "A bill became smaller after it was paid", "paid-twice": "A payment came twice",
+        "not-allowed": "Something was done without a manager", "paid-twice": "A payment came twice",
+        "missing-bill": f"Bill {line.after.get('bill')} never came", "changed-twice": "Two devices changed one bill",
+        "different-sum": "A paper had another sum", "late": "A bill came after the day was closed",
+        "wrong-clock": "The clock of a till was wrong", "device-removed": "A till went away with bills on it",
     }[line.after["kind"]]  # fmt: skip
-    return f"{about}, {money(line.amount)}: {said}"
+    return f"{about}{f', {money(line.amount)}' if line.amount else ''}: {said}"
 
 
 def _price(line: Line) -> str:
@@ -113,6 +117,7 @@ WORDS: dict[str, tuple[Group, Callable[[Line], str]]] = {
         "refunds",
         lambda line: f"Bill {line.bill} was printed again and is lower. {money(line.after['before'])}, now {money(line.after['now'])}",
     ),
+    "bill.taken-over": ("other", lambda line: f"Took over bill {line.bill} from another till, {money(line.amount)}"),
     "bill.unpaid": ("refunds", lambda line: f"Bill {line.bill} was not paid, {money(line.amount)}{_because(line)}"),
     "check.answered": ("refunds", _check),
     "price.changed": ("prices", _price),
@@ -185,6 +190,8 @@ class Done(NamedTuple):
     who: str
     what: str
     agreed_by: str
+    # The till checked the PIN itself, without a connection.
+    agreed_offline: bool
     # The name of the device, or null for the Back office.
     device: str | None
 
@@ -194,11 +201,11 @@ async def lines(context: Context, group: Group | None, before: UUID | None, most
     actions = [action for action, (own, _) in WORDS.items() if group in (None, own)]
     rows: Sequence[Row[Any]] = await context.tx.all(
         "select a.id, a.at, a.action, coalesce(a.amount, 0) as amount, coalesce(a.before, '{}') as before, coalesce(a.after, '{}') as after,"
-        " a.person_id = a.subject_id as is_self, coalesce(w.name, 'Kosh') as who, coalesce(y.name, '') as agreed_by, d.name as device,"
+        " a.person_id = a.subject_id as is_self, coalesce(w.name, 'Kosh') as who, coalesce(y.name, '') as agreed_by, coalesce(v.was_offline, false) as agreed_offline, d.name as device,"
         " coalesce(s.name, '') as person, coalesce((select n.short from billing.bill_numbers n where n.order_id = a.subject_id"
         "   order by n.number desc limit 1), '') as bill"
         " from core.audit_log a left join identity.people w on w.id = a.person_id left join identity.people y on y.id = a.approver_id"
-        " left join identity.devices d on d.id = a.device_id left join identity.people s on s.id = a.subject_id"
+        " left join identity.approvals v on v.id = a.approval_id left join identity.devices d on d.id = a.device_id left join identity.people s on s.id = a.subject_id"
         " where (a.outlet_id = :outlet or a.outlet_id is null) and a.action = any(:actions)"
         " and (cast(:before as uuid) is null or (a.at, a.id) < (select at, id from core.audit_log where id = :before))"
         " order by a.at desc, a.id desc limit :most",
@@ -208,7 +215,7 @@ async def lines(context: Context, group: Group | None, before: UUID | None, most
         Done(
             row.id, row.at, row.who,
             WORDS[row.action][1](Line(row.amount, row.before, row.after, row.bill, row.person, bool(row.is_self))),
-            row.agreed_by if row.agreed_by != row.who else "", row.device,
+            row.agreed_by if row.agreed_by != row.who else "", row.agreed_offline, row.device,
         )
         for row in rows
     ]  # fmt: skip

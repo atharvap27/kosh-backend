@@ -132,6 +132,8 @@ class OfficeDevice(Shape):
     app: PairingApp
     last_seen: int
     online: bool
+    # Bills that were still waiting on it when the server heard it last.
+    waiting_bills: int
 
 
 # ---------- the till and the kitchen
@@ -357,6 +359,7 @@ class Activity(Shape):
     who: str
     what: str
     agreed_by: str
+    agreed_offline: bool
     # Such as "Till 1" or "Back office".
     place: str
 

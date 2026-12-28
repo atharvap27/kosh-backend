@@ -2,15 +2,16 @@
 
 import re
 from collections.abc import Sequence
-from dataclasses import dataclass
-from datetime import date
+from dataclasses import dataclass, replace
+from datetime import date, datetime
 from typing import Any, Literal
 from uuid import UUID, uuid7
 
 from sqlalchemy import Row
 
 from kosh.billing.sums import Totals
-from kosh.core.context import Context
+from kosh.core import checks
+from kosh.core.context import Context, GivenNumber
 
 # I and O look like numbers, and S is the server's.
 LETTERS = "ABCDEFGHJKLMNPQRTUVWXYZ"
@@ -51,7 +52,13 @@ def prefix_in(prefix: str, year: str) -> str:
 
 # ---------- numbers
 async def give_number(context: Context, series: Series, order_id: UUID) -> Number:
-    taken = await take_number(context, series, "bill")
+    """A till has its own series, so it may have given and printed the number already."""
+    own = context.sent.numbers.get(order_id) if context.sent and series.till else None
+    if own:
+        taken = await _used_number(context, series, order_id, own)
+    else:
+        # Only the till itself counts its series on. What the server must number for it gets a number of the server.
+        taken = await take_number(context, replace(series, till=None) if context.sent else series, "bill")
     given = Number(uuid7(), taken["short"])
     await context.tx.run(
         "insert into billing.bill_numbers (id, restaurant_id, outlet_id, series_id, order_id, number, text, short)"
@@ -70,6 +77,54 @@ async def take_number(context: Context, series: Series, kind: Paper) -> dict[str
     )
     text = prefix_in(series.prefix, series.year) + short
     return {"series": row.id, "number": number, "text": text, "short": short}
+
+
+async def cancelled_paper(context: Context, series: Series, order_id: UUID, reason: str, total: int) -> None:
+    """A till printed a bill that does not count, because another one was paid. Its number stays in the list."""
+    own = context.sent.numbers.get(order_id) if context.sent else None
+    if own is None:
+        return
+    # It may be in the list already, because the number was changed here meanwhile.
+    is_listed = await context.tx.run(
+        "update billing.bill_numbers set reason = :reason, old_total = :total where restaurant_id = :restaurant and text = :text"
+        " and order_id = :order and state = 'cancelled'",
+        restaurant=context.restaurant_id, text=own.text, order=order_id, reason=reason, total=total,
+    )  # fmt: skip
+    if is_listed:
+        return
+    taken = await _used_number(context, series, order_id, own)
+    await context.tx.run(
+        "insert into billing.bill_numbers (id, restaurant_id, outlet_id, series_id, order_id, number, text, short, state, ended_at, reason, old_total)"
+        " values (:id, :restaurant, :outlet, :series, :order, :number, :text, :short, 'cancelled', core.at(), :reason, :total)",
+        id=uuid7(), restaurant=context.restaurant_id, outlet=series.outlet, order=order_id, reason=reason, total=total, **taken,
+    )  # fmt: skip
+
+
+async def _used_number(context: Context, series: Series, order_id: UUID, own: GivenNumber) -> dict[str, Any]:
+    if context.sent:
+        # A change uses each number once. What else it needs comes from the server's numbers.
+        context.sent.numbers = {order: given for order, given in context.sent.numbers.items() if order != order_id}
+    row = await _locked_series(context, replace(series, year=own.year), "bill")
+    # Another till took this order over, and this number was never on a bill here. It is on a paper after all.
+    await context.tx.run(
+        "delete from billing.bill_numbers n where series_id = :id and number = :number and order_id = :order and state = 'cancelled'"
+        " and not exists (select from billing.bills b where b.number_id = n.id)",
+        id=row.id, number=own.number, order=order_id,
+    )  # fmt: skip
+    is_taken = await context.tx.value(
+        "select exists (select from billing.bill_numbers where series_id = :id and number = :number)",
+        id=row.id, number=own.number,
+    )  # fmt: skip
+    short = f"{row.letter}{own.number}"
+    if is_taken or not own.text.endswith(short):
+        # Two papers with one number cannot both be right, so this one gets the next.
+        await checks.add(context, "changed-twice", order_id, what="number", number=own.number)
+        return await take_number(context, replace(series, till=None), "bill")
+    await context.tx.run(
+        "update billing.number_series set last_number = greatest(last_number, :number) where id = :id",
+        number=own.number, id=row.id,
+    )  # fmt: skip
+    return {"series": row.id, "number": own.number, "text": own.text, "short": short}
 
 
 async def _locked_series(context: Context, series: Series, kind: Paper) -> Row[Any]:
@@ -134,7 +189,7 @@ async def end_number(context: Context, order_id: UUID, reason: str, *, was_used:
         )
         return
     await context.tx.run(
-        "update billing.bill_numbers set state = 'cancelled', ended_at = now(), reason = :reason where id = :id",
+        "update billing.bill_numbers set state = 'cancelled', ended_at = core.at(), reason = :reason where id = :id",
         id=row.id, reason=reason,
     )  # fmt: skip
 
@@ -178,8 +233,9 @@ async def last_finished(context: Context, outlet: UUID) -> Row[Any] | None:
 
 @dataclass(frozen=True)
 class BillLine:
-    dish_id: UUID
-    code: int
+    # Both are missing on a bill that was written up from its paper.
+    dish_id: UUID | None
+    code: int | None
     name: str
     name_hindi: str
     details: str
@@ -222,7 +278,7 @@ async def issue(
         **content,
     )
     await context.tx.run(
-        "update billing.bill_numbers set state = 'used', ended_at = now(), new_total = :total where id = :id",
+        "update billing.bill_numbers set state = 'used', ended_at = core.at(), new_total = :total where id = :id",
         id=number, total=totals.total,
     )  # fmt: skip
     await context.tx.run_each(
@@ -259,7 +315,7 @@ async def issue(
 async def printed(context: Context, bill: UUID) -> bool:
     """Counts a print. True if it was printed before, so the paper must say "Duplicate"."""
     copies = await context.tx.value(
-        "update billing.bills set printed_at = coalesce(printed_at, now()), copies = copies + 1 where id = :id returning copies",
+        "update billing.bills set printed_at = coalesce(printed_at, core.at()), copies = copies + 1 where id = :id returning copies",
         id=bill,
     )
     return bool(copies > 1)
@@ -269,7 +325,7 @@ async def finish(
     context: Context, bill: UUID, state: FinalState, day: date, reason: str = "", approval: UUID | None = None
 ) -> None:
     await context.tx.run(
-        "update billing.bills set state = :state, business_day = :day, finished_at = now(), finished_by = :person,"
+        "update billing.bills set state = :state, business_day = :day, finished_at = core.at(), finished_by = :person,"
         " finish_reason = nullif(:reason, ''), approval_id = :approval where id = :id",
         id=bill, state=state, day=day, person=context.person, reason=reason, approval=approval,
     )  # fmt: skip
@@ -285,12 +341,12 @@ async def take_back(
 ) -> None:
     """The paper is out there, so its number stays in the list, with its total."""
     await context.tx.run(
-        "update billing.bills set state = :state, business_day = :day, finished_at = now(), finished_by = :person,"
+        "update billing.bills set state = :state, business_day = :day, finished_at = core.at(), finished_by = :person,"
         " finish_reason = :reason, approval_id = :approval where id = :id",
         id=bill.id, state=state, day=day, person=context.person, reason=reason, approval=approval,
     )  # fmt: skip
     await context.tx.run(
-        "update billing.bill_numbers set state = 'cancelled', ended_at = now(), reason = :reason, old_total = :old,"
+        "update billing.bill_numbers set state = 'cancelled', ended_at = core.at(), reason = :reason, old_total = :old,"
         " new_total = :new, approval_id = :approval where id = :id",
         id=bill.number_id, reason=reason, old=bill.total, new=0 if state == "cancelled" else None, approval=approval,
     )  # fmt: skip
@@ -341,6 +397,15 @@ async def replaced_by(context: Context, order_id: UUID) -> Replaced | None:
     if all(row.approval_id for row in old.values()):
         return None
     return Replaced(list(old), sum(row.total for row in old.values()), sorted({row.order_id for row in rows}))
+
+
+async def replacing(context: Context, orders: Sequence[UUID]) -> list[UUID]:
+    """Those of these orders that take the place of a printed bill and have no bill of their own yet."""
+    rows = await context.tx.all(
+        "select distinct order_id from billing.bill_replacements where order_id = any(:ids) and new_bill_id is null",
+        ids=list(orders),
+    )
+    return [row.order_id for row in rows]
 
 
 async def note_new_total(context: Context, old_bills: Sequence[UUID], total: int, approval: UUID | None) -> None:
@@ -475,3 +540,37 @@ async def goes_together(context: Context, outlet: UUID) -> dict[UUID, list[UUID]
     for row in rows:
         together.setdefault(row.dish_id, []).append(row.with_id)
     return together
+
+
+# ---------- the numbers of a till
+async def series_of(context: Context, till: UUID, year: str) -> Row[Any] | None:
+    return await context.tx.one(
+        "select id, letter, last_number from billing.number_series"
+        " where device_id = :till and kind = 'bill' and financial_year = :year",
+        till=till, year=year,
+    )  # fmt: skip
+
+
+async def letter_and_last(context: Context, series: Series) -> tuple[str, int]:
+    """The letter of a till, and its last number in this year. A new till gets its letter now, so that it can start alone."""
+    row = await _locked_series(context, series, "bill")
+    return row.letter, row.last_number
+
+
+async def missing_numbers(context: Context, series: UUID, first: int, last: int) -> list[int]:
+    rows = await context.tx.all(
+        "select n from generate_series(cast(:first as integer), cast(:last as integer)) n where not exists"
+        " (select from billing.bill_numbers b where b.series_id = :series and b.number = n) order by n limit 100",
+        series=series, first=first, last=last,
+    )  # fmt: skip
+    return [row.n for row in rows]
+
+
+async def neighbours(context: Context, series: UUID, number: int) -> tuple[datetime | None, datetime | None]:
+    """When the number before a missing one was given, and the one after it."""
+    row = await context.tx.one(
+        "select max(given_at) filter (where number < :number) as before, min(given_at) filter (where number > :number) as after"
+        " from billing.bill_numbers where series_id = :series",
+        series=series, number=number,
+    )  # fmt: skip
+    return (row.before, row.after) if row else (None, None)

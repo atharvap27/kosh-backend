@@ -2,7 +2,7 @@
 
 import json
 from typing import Any, NamedTuple
-from uuid import UUID
+from uuid import UUID, uuid7
 
 from kosh.core.context import Context
 from kosh.core.problems import refused
@@ -35,4 +35,24 @@ async def save_answer(context: Context, command: UUID, answer: Any) -> None:
     await context.tx.run(
         "update core.commands set answer = cast(:answer as jsonb) where restaurant_id = :restaurant and id = :id",
         restaurant=context.restaurant_id, id=command, answer=json.dumps(answer),
+    )  # fmt: skip
+
+
+# ---------- devices that work without a connection
+async def last_of_line(context: Context) -> int:
+    """The last change of this device that is saved. Only one request at a time goes on from there."""
+    await context.tx.run("select pg_advisory_xact_lock(hashtextextended(:id, 7))", id=str(context.device))
+    last: int = await context.tx.value(
+        "select coalesce(max(number), 0) from core.commands where device_id = :device", device=context.device
+    )
+    return last
+
+
+async def set_aside(context: Context, number: int, content: dict[str, Any], problem: str) -> None:
+    """The server could not do this change. It is kept as it came, and the rest of the line goes on."""
+    await context.tx.run(
+        "insert into core.set_aside (id, restaurant_id, outlet_id, device_id, number, content, problem)"
+        " values (:id, :restaurant, :outlet, :device, :number, cast(:content as jsonb), :problem)",
+        id=uuid7(), restaurant=context.restaurant_id, outlet=context.outlet, device=context.device, number=number,
+        content=json.dumps(content), problem=problem[:300],
     )  # fmt: skip

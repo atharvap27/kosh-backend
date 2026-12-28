@@ -71,7 +71,7 @@ async def get_activity(
     return ActivityPage(
         lines=[
             Activity(
-                id=line.id, at=milliseconds(line.at), who=line.who, what=line.what, agreed_by=line.agreed_by,
+                id=line.id, at=milliseconds(line.at), who=line.who, what=line.what, agreed_by=line.agreed_by, agreed_offline=line.agreed_offline,
                 place=line.device or ("Back office" if line.who != "Kosh" else ""),
             )
             for line in found[:LINES]

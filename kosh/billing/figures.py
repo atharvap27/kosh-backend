@@ -199,12 +199,14 @@ async def unpaid_on(context: Context, outlet: UUID, day: date) -> Sequence[Row[A
 
 
 async def came_later(context: Context, outlet: UUID, day: date, closed_at: datetime) -> Sequence[Row[Any]]:
-    """Bills of a day that arrived after it was closed, such as from a till without internet."""
+    """Bills of a day that arrived after it was closed, such as from a till without internet. Some were printed before, and paid after."""
     return await context.tx.all(
         "select n.short, b.finished_at as at, b.total, coalesce(d.name, '') as till from billing.bills b"  # noqa: S608
         " join billing.bill_numbers n on n.id = b.number_id join billing.number_series s on s.id = n.series_id"
         " left join identity.devices d on d.id = s.device_id"
-        f" where b.outlet_id = :outlet and b.business_day = :day and b.state in {SOLD} and b.saved_at > :closed order by b.finished_at",
+        f" where b.outlet_id = :outlet and b.business_day = :day and b.state in {SOLD}"
+        " and (b.saved_at > :closed or exists (select from core.checks c where c.kind = 'late' and c.subject_id = b.id))"
+        " order by b.finished_at",
         outlet=outlet, day=day, closed=closed_at,
     )  # fmt: skip
 

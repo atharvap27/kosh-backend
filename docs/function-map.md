@@ -27,7 +27,7 @@ In the `/bills` addresses, `{id}` is the order, which has one current bill ([dat
 |---|---|---|
 | `onChange` | Live event. `POST /live/ticket` gives a single-use ticket for 30 seconds, then a WebSocket to `/live`. It says hello as soon as it listens, and the app then reads everything again, so nothing gets lost in between | all |
 | `isOnline`, `onConnectionChange` | Stays in the app: did the server answer lately (`GET /health`, or the live channel) | all |
-| `getConnection`, `syncNow` | Stays in the app: the list of unsent commands. Sending uses each command's own endpoint; phase 7 adds `POST /sync` for many at once, handled by the same code | till, kitchen |
+| `getConnection`, `syncNow` | Stays in the app: the list of unsent commands. `POST /sync` takes up to 200 changes at once and does each with the same code as its own endpoint. The Back office and the guests use the endpoints directly | till, kitchen |
 | no function yet | `POST /till/heartbeat`: every minute the till's last numbers, unsent count and clock, answered with the server's (phase 7) | device |
 | no function yet | `GET /till/copy`: what the till needs to work offline (phase 7) | device |
 

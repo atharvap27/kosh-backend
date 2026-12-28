@@ -4,7 +4,7 @@ An order is loaded and locked as a whole, changed by plain functions, and saved 
 the same moment wait for each other, and no dish is lost.
 """
 
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field, fields, replace
 from datetime import date, datetime
 from typing import Any, Literal
@@ -97,6 +97,8 @@ class Order:
     online_charge: int = 0
     opened_by: UUID | None = None
     device_id: UUID | None = None
+    # The till that worked on it last. Without a connection, the bill stays with that till.
+    till_id: UUID | None = None
     asked_at: datetime | None = None
     asked_by: UUID | None = None
     asked_pay_by: str | None = None
@@ -126,16 +128,17 @@ LINE_COLUMNS = [each.name for each in fields(Line) if each.name != "add_ons"]
 
 
 # ---------- plain rules
-def place_line(lines: list[Line], line: Line) -> None:
-    """Joins a line to an equal one, or adds it at the end."""
+def place_line(lines: list[Line], line: Line, onto: UUID | None = None) -> None:
+    """Joins a line to an equal one, or adds it at the end. `onto` is the line that the app already shows it on."""
     for other in lines:
-        if other.id != line.id and other.is_like(line):
+        if other is not line and (other.id == onto if onto else other.id != line.id and other.is_like(line)):
             other.quantity += line.quantity
             return
+    line.id = onto or line.id
     lines.append(line)
 
 
-def set_quantity(order: Order, line_id: UUID, quantity: int) -> None:
+def set_quantity(order: Order, line_id: UUID, quantity: int, extra_on: UUID | None = None) -> None:
     """More of a dish that the kitchen already has becomes a new line. Less of it needs a cancellation."""
     line = order.line(line_id)
     if line.is_sent:
@@ -145,7 +148,7 @@ def set_quantity(order: Order, line_id: UUID, quantity: int) -> None:
             extra = replace(
                 line, id=uuid7(), quantity=quantity - line.quantity, kitchen="not-sent", ready_at=None, served_by=None
             )
-            place_line(order.lines, extra)
+            place_line(order.lines, extra, extra_on)
     elif quantity > 0:
         line.quantity = quantity
     else:
@@ -170,10 +173,10 @@ def take_off(order: Order, line: Line, quantity: int) -> None:
         order.lines.remove(line)
 
 
-def mark_sent(order: Order, sent: Sequence[Line], ready_at: datetime) -> None:
+def mark_sent(order: Order, sent: Sequence[Line], ready_at: datetime, onto: Mapping[UUID, UUID] | None = None) -> None:
     order.lines = [line for line in order.lines if line not in sent]
     for line in sent:
-        place_line(order.lines, replace(line, kitchen="cooking", ready_at=ready_at))
+        place_line(order.lines, replace(line, kitchen="cooking", ready_at=ready_at), (onto or {}).get(line.id))
 
 
 def follow_kitchen(
@@ -191,16 +194,25 @@ def follow_kitchen(
             line.kitchen, line.ready_at, line.served_by = "cooking", expected, None
 
 
-def split_lines(order: Order, groups: Sequence[Sequence[tuple[UUID, int]]]) -> list[list[Line]]:
+@dataclass(frozen=True)
+class Share:
+    """Some of a line that goes on one of the new bills. The app may have made the ID that it has there."""
+
+    line: UUID
+    quantity: int
+    new: UUID | None = None
+
+
+def split_lines(order: Order, groups: Sequence[Sequence[Share]]) -> list[list[Line]]:
     """The lines of each new bill. Together they must be exactly what is on the order."""
     parts = [
-        [replace(order.line(line_id), id=uuid7(), quantity=quantity) for line_id, quantity in group if quantity > 0]
+        [replace(order.line(each.line), id=each.new or uuid7(), quantity=each.quantity) for each in group if each.quantity > 0]
         for group in groups
-    ]
+    ]  # fmt: skip
     wanted: dict[UUID, int] = {}
     for group in groups:
-        for line_id, quantity in group:
-            wanted[line_id] = wanted.get(line_id, 0) + max(quantity, 0)
+        for each in group:
+            wanted[each.line] = wanted.get(each.line, 0) + max(each.quantity, 0)
     if wanted != {line.id: line.quantity for line in order.lines}:
         raise refused("The dishes changed while you were splitting. Look at the bill again.")
     return [lines for lines in parts if lines]
@@ -283,6 +295,7 @@ async def lock_both(context: Context, one: UUID, other: UUID) -> tuple[Order, Or
 
 async def add(context: Context, order: Order) -> None:
     """The app may have made the ID. Another restaurant's ID is refused like one that was used before."""
+    order.till_id = context.till
     names = [*ORDER_COLUMNS, "restaurant_id"]
     is_new = await context.tx.run(
         f"insert into orders.orders ({', '.join(names)}) values ({', '.join(':' + name for name in names)})"  # noqa: S608
@@ -295,6 +308,7 @@ async def add(context: Context, order: Order) -> None:
 
 
 async def save(context: Context, order: Order) -> None:
+    order.till_id = context.till or order.till_id
     changes = ", ".join(f"{name} = :{name}" for name in ORDER_COLUMNS if name != "id")
     await context.tx.run(
         f"update orders.orders set {changes}, version = version + 1 where id = :id",  # noqa: S608

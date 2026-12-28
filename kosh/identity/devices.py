@@ -14,6 +14,8 @@ from kosh.core.secrets import digest, letter_code, new_key
 from kosh.core.times import now
 
 PAIRING_WORKS_FOR = timedelta(minutes=10)
+# A till says every minute that it is there.
+SILENT_AFTER = timedelta(minutes=3)
 USUAL_NAMES = {"Counter": "Till", "Kitchen": "Kitchen screen", "Captain": "Captain phone"}
 
 
@@ -88,9 +90,31 @@ async def enter(context: Context, key: str, window: str) -> Row[Any] | None:
     return row
 
 
+async def enter_removed(context: Context, key: str) -> Row[Any] | None:
+    """A device that the owner removed while work was waiting on it. It may only send that."""
+    row = await context.tx.one("select * from identity.enter_removed_device(:key)", key=digest(key))
+    if row:
+        context.restaurant, context.outlet, context.device, context.app = (
+            row.restaurant_id,
+            row.outlet_id,
+            row.device_id,
+            row.app,
+        )
+    return row
+
+
+async def report(context: Context, waiting: int, waiting_bills: int) -> None:
+    await context.tx.run(
+        "update identity.devices set reported_at = now(), waiting = :waiting, waiting_bills = :bills,"
+        " last_seen_at = case when removed_at is null then now() else last_seen_at end,"
+        " emptied_at = case when removed_at is not null and :waiting = 0 then now() end where id = :id",
+        id=context.device, waiting=waiting, bills=waiting_bills,
+    )  # fmt: skip
+
+
 async def devices_at(context: Context, outlet: UUID) -> Sequence[Row[Any]]:
     return await context.tx.all(
-        "select id, name, type, app, last_seen_at from identity.devices"
+        "select id, name, type, app, last_seen_at, waiting_bills from identity.devices"
         " where outlet_id = :outlet and removed_at is null order by paired_at",
         outlet=outlet,
     )
@@ -99,6 +123,16 @@ async def devices_at(context: Context, outlet: UUID) -> Sequence[Row[Any]]:
 async def names(context: Context, devices: Sequence[UUID]) -> dict[UUID, str]:
     rows = await context.tx.all("select id, name from identity.devices where id = any(:ids)", ids=list(devices))
     return {row.id: row.name for row in rows}
+
+
+async def silent(context: Context, tills: Sequence[UUID]) -> dict[UUID, Row[Any]]:
+    """Those that the server has not heard for some minutes, and since when. Never the device that asks."""
+    rows = await context.tx.all(
+        "select id, name, last_seen_at from identity.devices where id = any(:ids) and last_seen_at < :since"
+        " and id is distinct from :own",
+        ids=list(tills), since=now() - SILENT_AFTER, own=context.device,
+    )  # fmt: skip
+    return {row.id: row for row in rows}
 
 
 async def busiest_till(context: Context) -> UUID | None:

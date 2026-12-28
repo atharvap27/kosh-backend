@@ -25,6 +25,8 @@ SAYS_HELLO_EVERY = 4
 CHECKS_ACCESS_EVERY = 30
 WAITS_FOR_TICKET = 5
 NO_ACCESS = 4401
+# Where the Windows app shows its screens. Its other requests come with the address of Kosh itself.
+WINDOWS_APP = "http://tauri.localhost"
 # What a guest's screen shows. The news says only that something changed, never what.
 FOR_GUESTS = {"everything", "menu", "settings", "orders", "bills", "tables", "kitchen", "waiter"}
 ENTER = {"counter": device, "kitchen": device, "office": office, "guest": guest}
@@ -84,9 +86,9 @@ async def _hang_up(socket: WebSocket) -> None:
 
 
 def _is_our_address(socket: WebSocket) -> bool:
-    """Browsers always say which page opens a socket."""
+    """Browsers always say which page opens a socket. No website can have the address of the Windows app."""
     origin = socket.headers.get("Origin", "")
-    return origin in get_settings().origins or origin.split("://")[-1] == socket.headers.get("Host")
+    return origin in [*get_settings().origins, WINDOWS_APP] or origin.split("://")[-1] == socket.headers.get("Host")
 
 
 async def _send_news(socket: WebSocket, news: asyncio.Queue[News], only: set[str] | None) -> None:

@@ -6,7 +6,7 @@ from fastapi import APIRouter, Request, Response
 
 from kosh import customers, floor, menu, orders, restaurants
 from kosh.api.access import DEVICE_KEEPS, address_of, anyone, app_of, cookie_of, device, set_cookie, staff
-from kosh.api.convert import dish, pin_result, staff_member
+from kosh.api.convert import dish, pin_result, rights_shape, staff_member
 from kosh.api.routing import entered, reads
 from kosh.api.shapes import (
     ChosenWorkplace,
@@ -153,16 +153,7 @@ async def unlock_person(request: Request, person: UUID, body: ManagerPin) -> Pin
 @router.get("/people/{person}/rights")
 @reads(staff)
 async def get_person_rights(context: Context, person: UUID) -> Rights:
-    rights = await people.rights_of(context, person)
-    return Rights(
-        bill="bill.make" in rights,
-        small_discount="bill.discount" in rights,
-        large_discount=rights.get("bill.discount") is False,
-        close_day="day.close" in rights,
-        void="bill.void" in rights,
-        mark_ready="dish.ready" in rights,
-        mark_out="dish.out" in rights,
-    )
+    return rights_shape(await people.rights_of(context, person))
 
 
 # ---------- the kitchen screen and the captains' phones

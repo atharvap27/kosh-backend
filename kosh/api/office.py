@@ -309,7 +309,15 @@ async def get_devices(context: Context) -> list[OfficeDevice]:
         last_seen = milliseconds(row.last_seen_at)
         online = last_seen > milliseconds(now()) - ONLINE_WITHIN
         result.append(
-            OfficeDevice(id=row.id, name=row.name, type=row.type, app=row.app, last_seen=last_seen, online=online)
+            OfficeDevice(
+                id=row.id,
+                name=row.name,
+                type=row.type,
+                app=row.app,
+                last_seen=last_seen,
+                online=online,
+                waiting_bills=row.waiting_bills,
+            )
         )
     return result
 

@@ -1,5 +1,6 @@
 """Things that already happened and that someone should look at. The owner sees them under "Needs you"."""
 
+import json
 from typing import Any, Literal
 from uuid import UUID, uuid7
 
@@ -7,14 +8,25 @@ from sqlalchemy import Row
 
 from kosh.core.context import Context
 
-type Kind = Literal["extra-payment", "not-allowed", "paid-twice", "refund-failed"]
+type Kind = Literal[
+    "changed-twice", "device-removed", "different-sum", "extra-payment", "late", "missing-bill", "not-allowed", "paid-twice",
+    "refund-failed", "wrong-clock",
+]  # fmt: skip
 
 
-async def add(context: Context, kind: Kind, subject: UUID, amount: int) -> None:
+async def add(context: Context, kind: Kind, subject: UUID, amount: int = 0, **details: object) -> None:
+    """Asks once about each subject. `details` never hold a customer's name or number."""
+    if kind == "not-allowed":
+        # Who did it, and where. The bill may belong to someone else.
+        details |= {
+            "person": str(context.person) if context.person else None,
+            "device": str(context.device) if context.device else None,
+        }
     await context.tx.run(
-        "insert into core.checks (id, restaurant_id, outlet_id, kind, subject_id, amount)"
-        " values (:id, :restaurant, :outlet, :kind, :subject, :amount) on conflict (kind, subject_id) do nothing",
+        "insert into core.checks (id, restaurant_id, outlet_id, kind, subject_id, amount, details)"
+        " values (:id, :restaurant, :outlet, :kind, :subject, :amount, cast(:details as jsonb)) on conflict (kind, subject_id) do nothing",
         id=uuid7(), restaurant=context.restaurant_id, outlet=context.outlet, kind=kind, subject=subject, amount=amount,
+        details=json.dumps(details),
     )  # fmt: skip
 
 

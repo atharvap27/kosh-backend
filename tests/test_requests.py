@@ -163,12 +163,13 @@ def test_unsafe_settings_do_not_start_online(monkeypatch, change):
         Settings()
 
 
-async def test_the_live_channel_says_goodbye_in_a_message(restaurant):
-    """Render's network passes messages on at once, but not the end of a connection."""
+@pytest.mark.parametrize("page", ["http://kosh.test", "http://tauri.localhost", "https://other.example"])
+async def test_the_live_channel_is_only_for_our_own_apps(restaurant, page):
+    """It says goodbye in a message: Render's network passes messages on at once, but not the end of a connection."""
 
     class Socket:
         def __init__(self) -> None:
-            self.headers = {"Origin": "http://kosh.test"}
+            self.headers = {"Origin": page}
             self.sent: list[object] = []
 
         async def accept(self) -> None: ...
@@ -184,7 +185,8 @@ async def test_the_live_channel_says_goodbye_in_a_message(restaurant):
 
     socket = Socket()
     await live_socket(socket)
-    assert socket.sent == [{"topics": [], "end": True}, 4401]
+    assert socket.sent[-1] == 4401
+    assert (socket.sent[0] == {"topics": [], "end": True}) == (page != "https://other.example")
 
 
 async def test_the_server_says_how_it_sees_a_visitor(browser, monkeypatch):

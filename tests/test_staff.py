@@ -10,9 +10,9 @@ from kosh.staff import last_of
 from kosh.staff.pay import Worker, half_days, half_up
 from tests.conftest import problem
 from tests.test_office_access import let_in, manager_signs_in
+from tests.test_sales import TODAY
 from tests.test_walls import _restaurant_id
 
-TODAY = datetime.now(ZoneInfo("Asia/Kolkata")).date()
 LAST_MONTH = (TODAY.replace(day=1) - timedelta(days=1)).replace(day=1)
 BEFORE = (LAST_MONTH - timedelta(days=1)).replace(day=1)
 DAYS = last_of(LAST_MONTH).day

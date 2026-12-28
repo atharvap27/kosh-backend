@@ -2,9 +2,11 @@
 
 The server for the four Kosh apps in `../kosh-frontend`: Counter, Kitchen, Back office and Guest. Python, FastAPI, PostgreSQL and Redis.
 
-**Now working (phases 1 to 6):** signing in, setting up a restaurant, devices, PINs, roles, menu and tables. The Counter, the kitchen and the captain's phone work for a whole evening: bills, tickets, tables, payments, split bills, customers with points and dues, PDF prints and closing the day. Guests order from their own phones: at the table with the QR code, or for pickup with payment in Razorpay's test window. They can call a waiter, and money for a refused order goes back by itself. In the Back office: dashboard, sales with refunds and voids, reports with files for Excel, Tally and GST, menu with photos, customers, settings, and a sign-in for managers. Also stock with recipes, suppliers and purchase orders, staff with attendance, roster, pay and "Who did what", and posts with offers for guests.
+**Now working (phases 1 to 7):** signing in, setting up a restaurant, devices, PINs, roles, menu and tables. The Counter, the kitchen and the captain's phone work for a whole evening: bills, tickets, tables, payments, split bills, customers with points and dues, PDF prints and closing the day. Guests order from their own phones: at the table with the QR code, or for pickup with payment in Razorpay's test window. They can call a waiter, and money for a refused order goes back by itself. In the Back office: dashboard, sales with refunds and voids, reports with files for Excel, Tally and GST, menu with photos, customers, settings, and a sign-in for managers. Also stock with recipes, suppliers and purchase orders, staff with attendance, roster, pay and "Who did what", and posts with offers for guests.
 
 With a Gemini key also: a menu read from photos or a PDF, Ask Kosh, and words for posts. Kosh finds ideas and offers by itself after four weeks of bills, with normal code. Without a key they keep plain words.
+
+**Without internet** the Counter goes on billing, also after it is closed and opened again. Captains and the kitchen keep what they have, and their work goes out later. Everything arrives once, and the owner sees what needs a look. The rules are in [offline](docs/offline.md).
 
 **Not connected yet:** WhatsApp messages. Kosh writes them down but sends none, and no screen says that it did. There is only sample data: Kosh is not ready for real customers.
 
@@ -22,6 +24,10 @@ It opens the Back office and a window called **Kosh codes**. The apps are at:
 | Back office | http://localhost:5170/office/ |
 | Counter | http://localhost:5170/counter/ |
 | Kitchen | http://localhost:5170/kitchen/ |
+
+**The Windows apps** with this server: open `start-windows-apps.cmd` in `kosh-frontend`. Opened directly, they use the server online.
+
+**To try it without internet:** pair the Counter and sign in. Then open `stop-kosh.cmd`. After 10 seconds the Counter says "No internet. Keep billing." Make a few bills, and open `start-kosh.cmd` again. The bills arrive by themselves.
 
 To stop, close the two windows and open `stop-kosh.cmd`. Your data stays.
 
@@ -136,11 +142,13 @@ While `KOSH_MESSAGES` is `console`, sign-in codes are in the log on Render. Anyo
     uv run ruff check . && uv run ruff format --check . && uv run mypy kosh migrations evaluations
     pnpm --filter @kosh/shared test:live     # in kosh-frontend: the real apps against a server of their own
     pnpm --filter @kosh/shared test:razorpay # in kosh-frontend: payments and a refund through Razorpay's own test window, needs the test keys in .env
+    pnpm --filter @kosh/shared test:windows  # in kosh-frontend: the same with the three real Windows apps
     pnpm --filter @kosh/shared api           # in kosh-frontend: new types after the API changed, needs the running server
 
 - `/api/connection` says how the server sees you: through Vercel (`proxy`), with a wrong secret, or directly, and whether Redis answers.
 - The API lists itself at http://127.0.0.1:5180/api/docs, only on the laptop.
 - Change the database only with a new migration in `migrations`.
+- Before a new version goes online: run `test:live` with `KOSH_RECORD=till-YEAR-MONTH.json`. It saves what the tills of this version send, so a test can check that the server still understands it for 90 days.
 - **This repository is public.** Menus of real restaurants for `check-ai` belong in `evaluations/menus/private`, which Git ignores.
 - Once a year: add the dates of the moving festivals, such as Diwali and Eid, to `kosh/assistant/ideas/offers.py`. The list ends with 2027. Holi 2027 is missing, because sources do not agree on the day.
 - Plans and rules: [plan](docs/plan.md), [data](docs/data-model.md), [security](docs/security.md), [which function calls what](docs/function-map.md), [offline](docs/offline.md).

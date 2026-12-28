@@ -55,6 +55,13 @@ class Totals:
     round_off: int
     total: int
 
+    @property
+    def adds_up(self) -> bool:
+        """Totals from the paper of a till may be different, but not wrong in themselves."""
+        dishes = self.subtotal - self.discount - self.points + self.service_charge + self.online_charge
+        taxes = sum(part.half for part in self.taxes)
+        return (dishes, taxes) == (self.taxable, self.half_tax) and dishes + 2 * taxes + self.round_off == self.total
+
 
 def divided(number: int, by: int) -> int:
     """To the nearest whole number. A half goes up."""

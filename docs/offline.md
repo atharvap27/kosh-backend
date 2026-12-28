@@ -1,6 +1,6 @@
 # Working offline
 
-What happens when an app cannot reach the Kosh server. Built in phase 7, prepared in phase 2. The plan is in [plan.md](plan.md). You agreed to the new buttons and texts. How they look: [new-screens.md](new-screens.md), pictures 8 to 13.
+What happens when an app cannot reach the Kosh server. Built in phase 7. The plan is in [plan.md](plan.md). You agreed to the new buttons and texts. How they look: [new-screens.md](new-screens.md), pictures 8 to 13.
 
 **"Offline" means that the server did not answer for 10 seconds.** On your laptop the server is in the same room, so a lost internet line stops only WhatsApp, Razorpay and Gemini. Online, the server is far away, so a lost internet line cuts off every app at once. The rest of this file is about that case.
 
@@ -136,7 +136,7 @@ If both changed the bill anyway:
 
 ## 10. How we prove it
 
-Automatic tests in phase 7, on the web and in the Windows app:
+Automatic tests. In the front end: `e2e-live/offline`, `version` and `many`, and `e2e-windows` for the real Windows apps. On the server: `test_offline.py` and `test_old_apps.py`.
 
 - Stop the server after each single step of billing, start it again: every bill is there once.
 - Kill the app between saving, printing and sending.
@@ -147,3 +147,7 @@ Automatic tests in phase 7, on the web and in the Windows app:
 - Offline from 30 March to 2 April.
 - Clock one hour wrong. An app version from last month. A device that was removed.
 - Restore an old backup: the tills fill the gap.
+
+**Old versions:** before each new version goes online, a full run of the live tests with `KOSH_RECORD=till-YEAR-MONTH.json` saves one example of each kind of change into `tests/data`. The server has to understand all these files. A file may go 90 days after the next version.
+
+**Not proven:** a real power cut, a full disk, and 16 real hours. The 1,500 bills were made one after the other. The Windows apps do not update themselves yet: install the new `setup.exe` over the old one. The data should stay, but this was not tried.

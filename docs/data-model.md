@@ -173,3 +173,5 @@ Each table comes with the phase that first uses it. An empty table that nothing 
 ## 9. On the till (phase 7)
 
 The Counter keeps in the browser's own database: the menu, tables, settings and PIN checks, open orders, the bills of the last 8 days, unsent commands with their prints, its number series for this year and, from 1 March, the next one. Names and money formats are the same as on the server.
+
+**New on the server in phase 7** (migration 0007): `core.set_aside` keeps a change that the server could not do, word for word but without keys, PINs and card details. `identity.devices` knows what still waits on each device. `identity.people` has a second form of the PIN, from which each device gets its own. `orders.orders.till_id` says which till worked on a bill last. `kitchen.kots` knows "told" and "sent late". `core.at()` is the time at the till while a late change is written, so every line has the time when it really happened.

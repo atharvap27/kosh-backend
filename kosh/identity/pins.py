@@ -1,7 +1,10 @@
 """PINs. Five wrong tries lock that person's name for five minutes, on every device."""
 
 import asyncio
+import hashlib
+import hmac
 import re
+import secrets
 from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import datetime, timedelta
@@ -15,11 +18,13 @@ from sqlalchemy import Row
 from kosh.core import audit
 from kosh.core.context import Context
 from kosh.core.problems import not_allowed, not_found, refused
-from kosh.core.secrets import digest, new_key
+from kosh.core.secrets import digest, is_same, new_key
 from kosh.core.times import now
 
 MOST_TRIES = 5
 LOCKED_FOR = timedelta(minutes=5)
+# How slow a browser is made when it checks a PIN by itself.
+ROUNDS = 200_000
 
 _hasher = PasswordHasher(time_cost=2, memory_cost=19_456, parallelism=1)
 # Each check takes 19 MB, and the free server is small.
@@ -51,7 +56,7 @@ async def _matches(pin: str, pin_hash: str) -> bool:
 async def check(context: Context, person: UUID, pin: str) -> PinCheck:
     """Counts a wrong try. The caller must save the transaction also when the PIN is wrong."""
     row = await context.tx.one(
-        "select p.pin_hash from identity.people p where p.id = :person and p.archived_at is null and (p.title = 'Owner'"
+        "select p.pin_hash, p.pin_key from identity.people p where p.id = :person and p.archived_at is null and (p.title = 'Owner'"
         " or exists (select from identity.person_roles r where r.person_id = p.id and r.outlet_id = :outlet))",
         person=person, outlet=context.outlet,
     )  # fmt: skip
@@ -69,6 +74,8 @@ async def check(context: Context, person: UUID, pin: str) -> PinCheck:
         return PinCheck("locked", locked_until=tries.locked_until)
     if await _matches(pin, row.pin_hash):
         await forget_tries(context, person)
+        if row.pin_key is None:
+            await keep_for_devices(context, person, pin)
         return PinCheck("ok")
     # A finished lock starts the count again.
     wrong = (0 if tries.locked_until else tries.wrong) + 1
@@ -81,6 +88,50 @@ async def check(context: Context, person: UUID, pin: str) -> PinCheck:
         await audit.note(context, "pin.locked", subject=person)
         return PinCheck("locked", locked_until=until)
     return PinCheck("wrong", tries_left=MOST_TRIES - wrong)
+
+
+# ---------- on a device without a connection
+async def keep_for_devices(context: Context, person: UUID, pin: str) -> None:
+    """A second form of the PIN, which a browser can work out too. Call it whenever a PIN is new."""
+    salt = secrets.token_bytes(16)
+    async with _few_at_once:
+        key = await asyncio.to_thread(hashlib.pbkdf2_hmac, "sha256", pin.encode(), salt, ROUNDS)
+    await context.tx.run(
+        "update identity.people set pin_salt = :salt, pin_key = :key where id = :id", id=person, salt=salt, key=key
+    )
+
+
+def _signed(key: bytes, parts: Sequence[str]) -> bytes:
+    return hmac.digest(key, "\x1f".join(parts).encode(), "sha256")
+
+
+@dataclass(frozen=True)
+class DeviceCheck:
+    """With this, one device can check one person's PIN. It is worth nothing on another device."""
+
+    person: UUID
+    salt: str
+    expected: str
+
+
+async def device_checks(context: Context, persons: Sequence[UUID]) -> list[DeviceCheck]:
+    rows = await context.tx.all(
+        "select id, pin_salt, pin_key from identity.people where id = any(:ids) and pin_key is not null and archived_at is null",
+        ids=list(persons),
+    )
+    return [
+        DeviceCheck(row.id, bytes(row.pin_salt).hex(), _signed(bytes(row.pin_key), ["device", str(context.device)]).hex())
+        for row in rows
+    ]  # fmt: skip
+
+
+async def is_proof(context: Context, person: UUID, proof: str, parts: Sequence[str]) -> bool:
+    """Whether someone typed this person's PIN at this device for exactly this."""
+    key = await context.tx.value(
+        "select pin_key from identity.people where id = :id and archived_at is null", id=person
+    )
+    signed = _signed(bytes(key), [*parts, str(context.device)]).hex() if key else ""
+    return bool(key) and is_same(signed.encode(), proof.encode())
 
 
 async def forget_tries(context: Context, person: UUID) -> None:
@@ -108,21 +159,33 @@ async def unlock(context: Context, person: UUID, manager: UUID, pin: str) -> Pin
 
 
 # ---------- signed in at a device
-async def sign_in(context: Context, person: UUID) -> str:
-    """Whoever was signed in at this device before is signed out there. The answer is this window's key."""
+async def sign_in(context: Context, person: UUID, key: str | None = None) -> str:
+    """Whoever was signed in at this device before is signed out there. The answer is this window's key.
+    A window without a connection has made its own `key` already."""
     await context.tx.run(
         "update identity.sessions set ended_at = now() where device_id = :device and person_id <> :person and ended_at is null",
         device=context.device, person=person,
     )  # fmt: skip
-    key = new_key()
+    key = key or new_key()
     await context.tx.run(
-        "insert into identity.sessions (id, restaurant_id, key_hash, person_id, device_id, outlet_id)"
-        " values (:id, :restaurant, :key, :person, :device, :outlet)",
+        "insert into identity.sessions (id, restaurant_id, key_hash, person_id, device_id, outlet_id, created_at)"
+        " values (:id, :restaurant, :key, :person, :device, :outlet, core.at()) on conflict (key_hash) do nothing",
         id=uuid7(), restaurant=context.restaurant_id, key=digest(key), person=person, device=context.device,
         outlet=context.outlet,
     )  # fmt: skip
     context.person = person
     return key
+
+
+async def was_signed_in(context: Context, person: UUID) -> bool:
+    """Whether this person had typed their PIN at this device before a change that a till sent."""
+    return bool(
+        await context.tx.value(
+            "select exists (select from identity.sessions where device_id = :device and person_id = :person"
+            " and created_at <= core.at() + interval '1 minute')",
+            device=context.device, person=person,
+        )
+    )  # fmt: skip
 
 
 async def last_signed_in(context: Context) -> Row[Any] | None:

@@ -12,7 +12,7 @@ type PayBy = Literal["upi", "cash", "card"]
 type PaymentMode = Literal["upi", "cash", "card", "online", "later"]
 type ServeWhen = Literal["now", "with-mains", "after-mains"]
 type Action = Literal[
-    "discount", "cancel-dish", "lower-bill", "cancel-bill", "over-limit", "unpaid", "open-orders", "without-till", "close-day"
+    "discount", "cancel-dish", "lower-bill", "cancel-bill", "over-limit", "unpaid", "open-orders", "without-till", "close-day", "take-over"
 ]  # fmt: skip
 Quantity = Annotated[int, Field(ge=1, le=999)]
 Reason = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=120)]
@@ -91,6 +91,7 @@ class Payment(Shape):
 
 
 class NewPart(Shape):
+    id: UUID | None = None
     from_: Annotated[Line | None, Field(alias="from")] = None
     mode: PayBy
     amount: Annotated[int, Field(gt=0)]
@@ -128,6 +129,13 @@ class Company(Shape):
     address: Text
 
 
+class OfflineTill(Shape):
+    """Another till that worked on this bill last, and does not answer."""
+
+    name: str
+    since: int
+
+
 class Bill(Shape):
     id: UUID
     number: str
@@ -156,6 +164,61 @@ class Bill(Shape):
     paid_by: str | None
     # The guests left without paying.
     unpaid: bool
+    offline_till: OfflineTill | None
+    # It takes the place of a printed bill. If its total is lower than this, a manager has to agree.
+    least_total: int | None
+
+
+# ---------- a bill as a till made it, also without a connection
+class PaperLine(Shape):
+    id: UUID
+    code: int
+    size: Line | None
+    add_ons: Annotated[list[PricedOption], Field(max_length=30)]
+    note: Line
+    quantity: Quantity
+    unit_price: Paise
+    gst: Annotated[float, Field(ge=0, le=100)]
+    kitchen: Literal["not-sent", "cooking", "ready", "served"]
+
+
+class PaperTax(Shape):
+    # Percent.
+    rate: Annotated[float, Field(gt=0, le=100)]
+    taxable: Paise
+    # CGST and SGST each get this much.
+    half: Paise
+
+
+class PaperTotals(Shape):
+    subtotal: Paise
+    discount: Paise
+    points: Paise
+    service_charge: Paise
+    online_charge: Paise
+    taxable: Paise
+    taxes: Annotated[list[PaperTax], Field(max_length=20)]
+    half_tax: Paise
+    round_off: Annotated[int, Field(gt=-100, lt=100)]
+    total: Paise
+
+
+class Paper(Shape):
+    """Everything on a printed or finished bill, so that it never depends on another message."""
+
+    kind: BillKind
+    table_id: TableName | None
+    token: Line | None
+    guests: Annotated[int, Field(ge=0, le=500)]
+    opened_at: int
+    lines: Annotated[list[PaperLine], Field(min_length=1, max_length=300)]
+    rules: BillRules
+    discount: Discount | None
+    points_used: Annotated[int, Field(ge=0)]
+    online_charge: Paise
+    customer: UUID | None
+    company: Company | None
+    totals: PaperTotals
 
 
 class DishChoice(Shape):
@@ -164,6 +227,10 @@ class DishChoice(Shape):
     add_ons: Annotated[tuple[Line, ...], Field(max_length=30)] = ()
     note: Line = ""
     quantity: Quantity = 1
+    # What the till showed: the line that this went to, the price of one, and its GST in percent.
+    line: UUID | None = None
+    price: Paise | None = None
+    gst: Annotated[float | None, Field(ge=0, le=100)] = None
 
 
 class NewBill(Shape):
@@ -171,16 +238,22 @@ class NewBill(Shape):
     id: UUID
     kind: Literal["dine-in", "takeaway"]
     first: DishChoice | None
+    # The takeaway number that the till gave.
+    token: Annotated[str | None, Field(pattern=r"^\d{1,6}$")] = None
 
 
 class NewQuantity(Shape):
     quantity: Annotated[int, Field(ge=0, le=999)]
+    # The line that gets the rest, if the kitchen has this one already.
+    extra: UUID | None = None
 
 
 class DishCancellation(Shape):
     quantity: Quantity
     reason: Reason
     wasted: bool | None = None
+    # How many the till still shows, so that a dish which two people cancelled counts once.
+    left: Annotated[int | None, Field(ge=0, le=999)] = None
 
 
 class BillCustomer(Shape):
@@ -201,6 +274,7 @@ class Place(Shape):
     # Without a table it becomes a takeaway.
     table: TableName | None
     guests: Annotated[int, Field(ge=0, le=500)] = 0
+    token: Annotated[str | None, Field(pattern=r"^\d{1,6}$")] = None
 
 
 class Seating(Shape):
@@ -214,8 +288,21 @@ class Because(Shape):
     reason: Reason
 
 
+class Joined(Shape):
+    """A line, and the one that it is part of now."""
+
+    line_id: UUID
+    onto: UUID
+
+
+Onto = Annotated[list[Joined], Field(max_length=300)]
+
+
 class SendingTime(Shape):
     when: ServeWhen = "now"
+    # The till makes the ID of the ticket, and says which lines it sent.
+    kot: UUID | None = None
+    lines: Onto | None = None
 
 
 class LineShare(Shape):
@@ -223,8 +310,15 @@ class LineShare(Shape):
     quantity: Annotated[int, Field(ge=0, le=999)]
 
 
+class SplitShare(LineShare):
+    # What the line is called on the other bill.
+    new: UUID | None = None
+
+
 class Split(Shape):
-    groups: Annotated[list[Annotated[list[LineShare], Field(max_length=300)]], Field(max_length=20)]
+    groups: Annotated[list[Annotated[list[SplitShare], Field(max_length=300)]], Field(max_length=20)]
+    # Of the new bills.
+    ids: Annotated[tuple[UUID, ...], Field(max_length=20)] = ()
 
 
 class Parts(Shape):
@@ -237,6 +331,7 @@ class MoveTo(Shape):
 
 class MergeInto(Shape):
     bill: UUID
+    lines: Onto | None = None
 
 
 class ReceivedMoney(Shape):
@@ -246,6 +341,10 @@ class ReceivedMoney(Shape):
     proof: ProofShape = ProofShape()
     # The payment request that this money answers.
     request: UUID | None = None
+    # If this completes the bill: the paper, and the ticket for dishes that the kitchen does not have yet.
+    paper: Paper | None = None
+    kot: UUID | None = None
+    lines: Onto | None = None
 
 
 class SendTo(Shape):
@@ -301,6 +400,11 @@ class PrintWish(Shape):
     bill: UUID | None = None
     # Of the KOT or the Z report.
     number: int | None = None
+    # A till knows its own tickets by their ID.
+    kot: UUID | None = None
+    # What this print is called, and what is on the paper of the bill.
+    id: UUID | None = None
+    paper: Paper | None = None
     printer: Literal["counter", "kitchen"] = "counter"
 
 
@@ -337,6 +441,7 @@ class TicketChange(Shape):
 
 
 class KitchenTicket(Shape):
+    id: UUID
     kot: int
     bill_ids: list[UUID]
     kind: BillKind
@@ -349,6 +454,9 @@ class KitchenTicket(Shape):
     lines: list[KitchenLine]
     change: TicketChange | None
     finished_at: int | None
+    # It came after someone told the kitchen, or so late that a cook should ask first.
+    told_at: int | None
+    late: bool
 
 
 class KitchenLineRef(Shape):
