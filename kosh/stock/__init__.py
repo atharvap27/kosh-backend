@@ -219,7 +219,7 @@ async def levels(context: Context, kitchen: Kitchen) -> list[Item]:
         items.append(
             Item(
                 **facts, runs_out_at=at, is_learning=row.is_new or (row.id in uses and not used.is_known), urgency=how,
-                used_each_day=round(used.each_day), usual_order=usual, suggested=usual if how != "good" and not row.coming else 0,
+                used_each_day=round(used.each_day), usual_order=usual, suggested=max(0, usual - kitchen.less.get(row.id, 0)) if how != "good" and not row.coming else 0,
             )
         )  # fmt: skip
     return sorted(items, key=lambda item: (item.runs_out_at is None, item.runs_out_at or kitchen.now))
@@ -316,7 +316,7 @@ async def finish_count(context: Context, day: date) -> int:
 async def wasted(context: Context, since: date) -> Sequence[Row[Any]]:
     """What was thrown away, the newest first."""
     return await context.tx.all(
-        "select e.id, e.at, i.name, -e.quantity as quantity, i.unit, e.reason, coalesce(p.name, 'Kosh') as by, e.cost"
+        "select e.id, e.at, e.business_day as day, e.item_id, i.name, -e.quantity as quantity, i.unit, e.reason, coalesce(p.name, 'Kosh') as by, e.cost"
         " from stock.entries e join stock.items i on i.id = e.item_id left join identity.people p on p.id = e.person_id"
         " where e.outlet_id = :outlet and e.kind = 'waste' and e.business_day >= :since order by e.at desc",
         outlet=context.outlet_id, since=since,

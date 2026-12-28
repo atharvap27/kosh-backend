@@ -155,6 +155,19 @@ async def summary(context: Context, day: date) -> tuple[int, int]:
     return (row.done, int(row.minutes)) if row else (0, 0)
 
 
+async def waits(
+    context: Context, first: date, last: date, zone: str, hours: tuple[int, int]
+) -> dict[date, tuple[int, int]]:
+    """For tables, between two hours of the clock: how many tickets each day had, and how many minutes one took."""
+    rows = await context.tx.all(
+        "select business_day as day, count(*) as tickets, round(avg(extract(epoch from finished_at - sent_at)) / 60)::integer as minutes"
+        " from kitchen.kots where outlet_id = :outlet and business_day between :first and :last and kind = 'dine-in' and finished_at is not null"
+        " and extract(hour from sent_at at time zone :zone) >= :from and extract(hour from sent_at at time zone :zone) < :to group by 1",
+        **{"outlet": context.outlet_id, "first": first, "last": last, "zone": zone, "from": hours[0], "to": hours[1]},
+    )  # fmt: skip
+    return {row.day: (row.tickets, row.minutes) for row in rows}
+
+
 async def queue(context: Context) -> tuple[int, int]:
     """Tickets that are open, and how many minutes a ticket took lately."""
     row: Any = await context.tx.one(

@@ -10,6 +10,7 @@ from kosh.api import guest_shapes as shape
 from kosh.api import views
 from kosh.api.bill_shapes import Bill, BillRules
 from kosh.api.convert import dish
+from kosh.assistant.ideas.deciding import suggested_with
 from kosh.core.context import Context
 from kosh.core.times import milliseconds
 from kosh.counter import Here
@@ -23,6 +24,8 @@ from kosh.payments import refunds
 # ---------- the restaurant and its menu
 async def menu(context: Context, outlet: Here, channel: Channel) -> shape.GuestMenu:
     sold, together = await dishes(context, outlet, channel), await billing.goes_together(context, outlet.outlet)
+    for own, other in (await suggested_with(context, outlet.opening_day, on_the_guest_menu=True)).items():
+        together[own] = [other, *(each for each in together.get(own, []) if each != other)]
     codes = {row.id: row.code for row in sold}
     return shape.GuestMenu(
         dishes=[

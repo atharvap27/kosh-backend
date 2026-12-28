@@ -124,7 +124,7 @@ def table(columns: list[str], rows: Sequence[Sequence[object]], **more: object) 
 
 
 def bars(title: str, found: Sequence[tuple[str, int]], unit: str = "rupees") -> Block:
-    best = max(range(len(found)), key=lambda place: found[place][1])
+    best = max(range(len(found)), key=lambda place: found[place][1], default=0)
     return {
         "kind": "bars", "title": title, "unit": unit, "bars": [{"label": label, "value": value} for label, value in found], "labelled": [best],
     }  # fmt: skip

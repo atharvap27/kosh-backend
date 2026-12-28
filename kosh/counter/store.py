@@ -8,13 +8,14 @@ from uuid import UUID
 from sqlalchemy import Row
 
 from kosh import messaging, stock
+from kosh.ai import ideas
 from kosh.billing import figures
 from kosh.billing.figures import Period
 from kosh.core import audit
 from kosh.core.context import Context
 from kosh.core.words import amount_of
+from kosh.counter import Here, here
 from kosh.counter import day as closing
-from kosh.counter import here
 from kosh.menu import editing
 from kosh.stock import buying, recipes, suppliers
 from kosh.stock import figures as food
@@ -30,7 +31,17 @@ async def kitchen(context: Context) -> Kitchen:
     sales = await figures.by_hour(context, period, place.zone)
     total = sum(sales.values())
     hours = [sales.get(hour, 0) / total if total else 0.0 for hour in range(24)]
-    return Kitchen(place.at, place.day, place.zone, place.day_ends, hours)
+    return Kitchen(place.at, place.day, place.zone, place.day_ends, hours, await _less(context, place))
+
+
+async def _less(context: Context, place: Here) -> dict[UUID, int]:
+    """What an approved idea takes off orders that come tomorrow."""
+    tomorrow = place.calendar_day + timedelta(days=1)
+    return {
+        UUID(row.facts["itemId"]): row.facts["less"]
+        for row in await ideas.running(context, "buy-less", place.opening_day)
+        if row.made["every order"] or row.facts["weekday"] == tomorrow.weekday()
+    }
 
 
 async def running_out(context: Context) -> list[stock.Item]:

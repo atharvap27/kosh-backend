@@ -49,6 +49,11 @@ class Dish(NamedTuple):
     photo: UUID | None
     popular: bool
 
+    def price_at(self, outlet: UUID) -> int:
+        """Of the first size, if it has sizes."""
+        priced = self.sizes[0] if self.sizes else self
+        return priced.other_prices.get(outlet, priced.price)
+
 
 class Price(NamedTuple):
     dish: UUID

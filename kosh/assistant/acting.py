@@ -80,10 +80,9 @@ async def prepare_price(context: Context, wish: PriceWish) -> Prepared:
     dish_id, dish = menu[name]
     every = await restaurants.outlets(context)
     wanted = outlets_for(wish.outlet or "all", every, context.outlet_id)
-    priced = dish.sizes[0] if dish.sizes else dish
     prices: list[dict[str, Any]] = []
     for outlet, own in every:
-        now = priced.other_prices.get(outlet, priced.price)
+        now = dish.price_at(outlet)
         prices.append({"outlet": str(outlet), "name": own, "now": now, "new": _new_price(wish, now) if outlet in wanted else now})  # fmt: skip
     if any(not 0 < price["new"] <= 10_000_000 for price in prices):
         raise NotPossible(f"That is not a possible price for {name}.")
@@ -242,9 +241,8 @@ async def _set_prices(context: Context, change: dict[str, Any], from_: str, to: 
     dish = next((dish for own, dish, _ in await editing.every_dish(context, context.outlet_id) if own == dish_id), None)
     if dish is None:
         raise not_found(change["name"])
-    priced = dish.sizes[0] if dish.sizes else dish
     changed = [price for price in change["prices"] if price["now"] != price["new"]]
-    if any(priced.other_prices.get(UUID(price["outlet"]), priced.price) != price[from_] for price in changed):
+    if any(dish.price_at(UUID(price["outlet"])) != price[from_] for price in changed):
         raise refused(f"Someone changed the price of {change['name']} since then. Ask Kosh again.")
     await editing.save_prices(context, [editing.Price(dish_id, UUID(price["outlet"]), price[to]) for price in changed], {})  # fmt: skip
     context.changed("menu", "setup")

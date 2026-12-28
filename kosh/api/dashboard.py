@@ -16,7 +16,7 @@ from kosh.billing import figures
 from kosh.billing.figures import Period
 from kosh.core.context import Context
 from kosh.core.times import milliseconds
-from kosh.counter import checking, here, store
+from kosh.counter import Here, activity, checking, here, store
 from kosh.stock import suppliers
 
 router = APIRouter()
@@ -81,11 +81,20 @@ async def get_dashboard(
         ]
         if context.is_owner
         else [],
+        cancelling=await _cancelling(context, outlet),
         running_out=[
             shape.RunningOut(name=item.name, at=milliseconds(item.runs_out_at)) for item in out if item.runs_out_at
         ],
         dues=[shape.SupplierDue(amount=row.due, pay_by=row.pay_by) for row in owed if row.pay_by],
     )
+
+
+async def _cancelling(context: Context, outlet: Here) -> shape.Cancelling | None:
+    four_weeks_ago = outlet.opening_day - timedelta(days=28)
+    if not context.is_owner or not await figures.has_any(context, [outlet.outlet], four_weeks_ago):
+        return None
+    row = await activity.cancels_often(context)
+    return shape.Cancelling.model_validate(row._asdict()) if row else None
 
 
 def dish_sales(row: Row[Any]) -> shape.DishSales:

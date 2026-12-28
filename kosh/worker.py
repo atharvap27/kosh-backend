@@ -6,6 +6,7 @@ from uuid import UUID
 from celery import Celery
 
 from kosh.assistant import asking  # noqa: F401 - brings its job
+from kosh.assistant.ideas import finding
 from kosh.core import jobs
 from kosh.core.database import Database
 from kosh.core.logs import set_up_logs
@@ -58,6 +59,11 @@ celery.conf.update(
             "schedule": 600,
             "options": {"queue": "normal", "expires": 500},
         },
+        "new ideas": {
+            "task": "kosh.look_for_ideas",
+            "schedule": 600,
+            "options": {"queue": "normal", "expires": 500},
+        },
         "old codes": {"task": "kosh.forget_old", "schedule": 6 * 3600, "options": {"queue": "normal"}},
     },
 )
@@ -101,6 +107,11 @@ def look_at_posts() -> None:
 @celery.task(name="kosh.let_points_run_out")
 def let_points_run_out() -> None:
     asyncio.run(points.let_run_out(_database()))
+
+
+@celery.task(name="kosh.look_for_ideas")
+def look_for_ideas() -> None:
+    asyncio.run(finding.look_everywhere(_database()))
 
 
 @celery.task(name="kosh.forget_old")

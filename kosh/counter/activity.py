@@ -1,13 +1,14 @@
 """ "Who did what": the lines of the audit log in words, for the owner."""
 
 from collections.abc import Callable, Sequence
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import Any, Literal, NamedTuple
 from uuid import UUID
 
 from sqlalchemy import Row
 
 from kosh.core.context import Context
+from kosh.core.times import now
 from kosh.core.words import money
 
 type Group = Literal["dishes", "discounts", "refunds", "prices", "people", "other"]
@@ -119,6 +120,8 @@ WORDS: dict[str, tuple[Group, Callable[[Line], str]]] = {
     "dish.added": ("prices", lambda line: f"New dish: {line.after['dish']}"),
     "dish.removed": ("prices", lambda line: f"Removed the dish {line.before['dish']}"),
     "menu.imported": ("prices", _imported),
+    "idea.approved": ("other", lambda line: f"Approved the idea: {line.after['title']}"),
+    "idea.stopped": ("other", lambda line: f"Stopped the idea: {line.after['title']}"),
     "access.given": ("people", lambda line: f"{line.person} can open the Back office"),
     "access.taken": ("people", lambda line: f"{line.person} can no longer open the Back office"),
     "person.added": ("people", lambda line: f"Added {line.person}, {line.after['title']}"),
@@ -209,3 +212,24 @@ async def lines(context: Context, group: Group | None, before: UUID | None, most
         )
         for row in rows
     ]  # fmt: skip
+
+
+# Fewer cancelled dishes in a week are nothing to talk about.
+MANY = 3
+
+
+async def cancels_often(context: Context) -> Row[Any] | None:
+    """Who cancelled far more cooked dishes in the last 7 days than usual: `by`, `dishes`, `amount`, and how many a manager `agreed` to.
+    "Usual" is what they and the others did in the three weeks before."""
+    return await context.tx.one(
+        "with cooked as (select a.person_id, (a.after->>'quantity')::integer as dishes, a.amount, a.approver_id is not null as is_agreed,"
+        "   a.at > :week as is_new from core.audit_log a where a.outlet_id = :outlet and a.action = 'dish.cancelled'"
+        "   and a.after->>'wasted' = 'true' and a.at > :before and a.person_id is not null),"
+        " each as (select person_id, coalesce(sum(dishes) filter (where is_new), 0) as dishes, coalesce(sum(amount) filter (where is_new), 0)::bigint as amount,"
+        "   coalesce(sum(dishes) filter (where is_new and is_agreed), 0) as agreed, coalesce(sum(dishes) filter (where not is_new), 0) / 3.0 as usual"
+        "   from cooked group by 1)"
+        " select p.name as by, e.dishes, e.amount, e.agreed from each e join identity.people p on p.id = e.person_id"
+        " where e.dishes >= :many and e.dishes > 2 * e.usual"
+        " and e.dishes > 2 * coalesce((select avg(o.dishes) from each o where o.person_id <> e.person_id), 0) order by e.dishes desc, e.amount desc limit 1",
+        outlet=context.outlet_id, week=now() - timedelta(days=7), before=now() - timedelta(days=28), many=MANY,
+    )  # fmt: skip

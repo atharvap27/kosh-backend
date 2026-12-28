@@ -1,8 +1,9 @@
 """When something runs out, from what was used on the same weekdays before. Plain sums, no database."""
 
-from collections.abc import Sequence
-from dataclasses import dataclass
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass, field
 from datetime import date, datetime, time, timedelta
+from uuid import UUID
 from zoneinfo import ZoneInfo
 
 LOOKS_BACK = 28
@@ -23,6 +24,8 @@ class Kitchen:
     day_starts: time
     # The share of each hour of the clock. Together 1, or all 0 before the first sale.
     hours: Sequence[float]
+    # What an approved idea takes off an order that comes tomorrow.
+    less: Mapping[UUID, int] = field(default_factory=dict)
 
 
 @dataclass(frozen=True)

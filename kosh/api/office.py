@@ -5,6 +5,7 @@ from uuid import UUID
 from fastapi import APIRouter, Request, Response
 
 from kosh import customers, floor, kitchen, menu, promote, restaurants
+from kosh.ai import ideas
 from kosh.api.access import CODE_COOKIE, MONTH, address_of, anyone, cookie_of, may, office, owner, set_cookie
 from kosh.api.convert import GST_ON_FOOD, gst_code, pairing_code
 from kosh.api.routing import changes, database_of, entered, reads
@@ -295,6 +296,7 @@ async def get_section_counts(context: Context) -> SectionCounts:
     return SectionCounts(
         dishes=dishes, dishes_out=out, staff=len(staff), customers=await customers.how_many(context), running_out=running_out,
         working=await team.working(context, [row.id for row in staff]), scheduled_posts=await promote.scheduled(context, outlet),
+        ideas=await ideas.waiting(context) if context.is_owner else None,
     )  # fmt: skip
 
 

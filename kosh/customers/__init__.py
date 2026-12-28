@@ -11,8 +11,9 @@ from kosh.core.context import Context
 from kosh.core.problems import not_found, refused
 
 # Who comes often, who stopped coming, and who is new.
+AWAY_AFTER = 45
 GROUP = (
-    "case when c.visits >= 4 and c.last_visit_at < now() - interval '45 days' then 'Not seen lately'"
+    f"case when c.visits >= 4 and c.last_visit_at < now() - interval '{AWAY_AFTER} days' then 'Not seen lately'"
     " when v.recent >= 4 then 'Regular'"
     # Every visit so far is a bill in Kosh, and the first one is not long ago.
     " when v.ever > 0 and v.ever >= c.visits and v.first_day > current_date - 30 then 'New' end"

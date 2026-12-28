@@ -86,6 +86,7 @@ def _write(data: Data, _: Sequence[File]) -> dict[str, object]:
 
 ANSWERS: dict[str, Callable[[Data, Sequence[File]], Mapping[str, object]]] = {
     "menu.page": _menu_page, "ask.choose": _choose, "ask.write": _write,
+    "ideas.words": lambda data, _: {"reason": data["reason"], "why": data["why"]},
 }  # fmt: skip
 
 

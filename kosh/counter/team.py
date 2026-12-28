@@ -207,6 +207,12 @@ async def set_overtime(context: Context, month: date, person: UUID, minutes: int
         context.changed("staff")
 
 
+async def pay_a_day(context: Context, persons: Sequence[UUID]) -> int | None:
+    """What one of them costs on a day, on average. None if nobody typed their pay."""
+    monthly = [each for each, _ in (await pay.rates(context, persons)).values() if each]
+    return sum(monthly) // len(monthly) // 30 if monthly else None
+
+
 async def cost(context: Context, outlet: UUID, first: date, last: date) -> int | None:
     """What the team costs on these days. None if that is not known."""
     own = replace(context, outlet=outlet)
