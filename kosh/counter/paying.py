@@ -12,7 +12,7 @@ from kosh.core.database import Database
 from kosh.core.jobs import job
 from kosh.core.problems import not_found, refused
 from kosh.core.times import milliseconds, now
-from kosh.counter import Here, here, online
+from kosh.counter import Here, here, ingredients, online
 from kosh.counter.bills import check_lower_total, issue, send_lines, totals_of
 from kosh.floor import visits
 from kosh.identity import approvals, devices
@@ -133,6 +133,7 @@ async def _finish_if_paid(context: Context, order: Order, outlet: Here, left: in
         context.changed("customers")
     orders.close(context, order, "closed", outlet.at)
     await _leave(context, order)
+    await ingredients.sold(context, order.id, outlet.day)
     await billing.save_parts(context, order.id, [])
 
 
@@ -157,6 +158,7 @@ async def mark_unpaid(context: Context, order_id: UUID, reason: str) -> None:
     await billing.finish(context, bill.id, "unpaid", outlet.day, reason, approval)
     orders.close(context, order, "closed", outlet.at, reason)
     await _leave(context, order)
+    await ingredients.sold(context, order.id, outlet.day)
     context.changed("bills", "day")
 
 

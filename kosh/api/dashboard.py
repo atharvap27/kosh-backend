@@ -9,14 +9,15 @@ from sqlalchemy import Row
 
 from kosh import cash, orders, restaurants
 from kosh.api import sales_shapes as shape
-from kosh.api.access import office_right, owner
+from kosh.api.access import may, office_right, owner
 from kosh.api.routing import changes, reads
 from kosh.api.shapes import Outlet
 from kosh.billing import figures
 from kosh.billing.figures import Period
 from kosh.core.context import Context
 from kosh.core.times import milliseconds
-from kosh.counter import Here, checking, here
+from kosh.counter import Here, checking, here, store
+from kosh.stock import suppliers
 
 router = APIRouter()
 sees_sales = office_right("sales.see")
@@ -64,6 +65,9 @@ async def get_dashboard(
     report = (await cash.reports_between(context, outlet.outlet, yesterday, yesterday)).get(yesterday)
     missing = report.report["report"]["cash_difference"] if report else 0
     tables = {order.table_id for order in await orders.open_orders(context, outlet.outlet)} - {None}
+    sees_stock = await may(context, "stock.manage")
+    out = await store.running_out(context) if sees_stock else []
+    owed = await suppliers.everyone(context) if sees_stock else []
     return shape.DashboardFacts(
         now=totals((await figures.sales(context, now))[outlet.outlet]),
         before=totals((await figures.sales(context, before))[outlet.outlet]),
@@ -85,6 +89,10 @@ async def get_dashboard(
         ]
         if context.is_owner
         else [],
+        running_out=[
+            shape.RunningOut(name=item.name, at=milliseconds(item.runs_out_at)) for item in out if item.runs_out_at
+        ],
+        dues=[shape.SupplierDue(amount=row.due, pay_by=row.pay_by) for row in owed if row.pay_by],
     )
 
 
@@ -115,6 +123,7 @@ async def get_outlets_overview(
                 before=totals(await _sales(context, before)),
                 week_sales=(await _sales(context, week)).total,
                 open=day is not None and day.closed_at is None,
+                food_cost=store.share(await store.food_cost(context, [outlet], first, last), outlet),
             )
         )
     return result

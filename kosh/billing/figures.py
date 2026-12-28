@@ -4,7 +4,7 @@ A bill counts for the day on which it was finished. A credit note takes its amou
 so the figures of a closed day never change. A bill that was voided within the period does not count as a bill any more.
 """
 
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from datetime import date, datetime
 from typing import Any, Literal
@@ -230,6 +230,18 @@ async def given_away(context: Context, period: Period) -> Sequence[Row[Any]]:
         " order by g.at desc",
         **period.values,
     )
+
+
+async def sold_since(context: Context, period: Period, since: Mapping[UUID, datetime]) -> dict[tuple[UUID, date], int]:
+    """What these dishes brought in, before GST and after discounts, by outlet and day. Each counts from its own moment on."""
+    rows = await context.tx.all(
+        "select e.outlet_id as outlet, e.day, round(sum(e.taxable::numeric * l.amount / b.subtotal))::bigint as amount"  # noqa: S608
+        " from unnest(cast(:dishes as uuid[]), cast(:since as timestamptz[])) as r(dish, since) join billing.bill_lines l on l.dish_id = r.dish"
+        " join billing.bills b on b.id = l.bill_id and b.finished_at >= r.since join billing.sales_entries e on e.bill_id = b.id"
+        f" where {_WITHIN} and b.subtotal > 0 group by 1, 2",
+        **period.values, dishes=list(since), since=list(since.values()),
+    )  # fmt: skip
+    return {(row.outlet, row.day): row.amount for row in rows}
 
 
 async def has_any(context: Context, outlets: Sequence[UUID]) -> bool:

@@ -7,8 +7,8 @@ from datetime import datetime
 import pytest
 from openpyxl import Workbook
 
+from kosh.core import sheets
 from kosh.core.problems import Problem
-from kosh.customers import contacts
 from kosh.customers.people import birthday
 from tests.conftest import problem
 
@@ -208,6 +208,7 @@ async def test_contacts_from_an_excel_file(office):
     assert (await send(office, content.getvalue(), "guests.xlsx")).status_code == 204
     found = await office.get("/office/contacts")
     assert (found["rows"], found["ready"], found["columns"][2]["example"]) == (2, 2, "5 March")
+    assert len(found["columns"]) == 3
     await office.do("DELETE", "/office/contacts")
     assert await office.get("/office/contacts") is None
 
@@ -217,7 +218,7 @@ async def test_contacts_from_an_excel_file(office):
 )
 def test_files_that_kosh_cannot_read(content):
     with pytest.raises(Problem):
-        contacts.read_file(content)
+        sheets.read(content, "contacts")
 
 
 @pytest.mark.parametrize(

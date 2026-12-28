@@ -5,7 +5,7 @@ from uuid import UUID
 from fastapi import APIRouter, Request, Response
 
 from kosh import customers, floor, kitchen, menu, restaurants
-from kosh.api.access import CODE_COOKIE, MONTH, address_of, anyone, cookie_of, office, owner, set_cookie
+from kosh.api.access import CODE_COOKIE, MONTH, address_of, anyone, cookie_of, may, office, owner, set_cookie
 from kosh.api.convert import GST_ON_FOOD, gst_code, pairing_code
 from kosh.api.routing import changes, database_of, entered, reads
 from kosh.api.shapes import (
@@ -44,7 +44,7 @@ from kosh.core.context import Context
 from kosh.core.problems import Problem, not_found
 from kosh.core.secrets import new_key
 from kosh.core.times import milliseconds, now
-from kosh.counter import here
+from kosh.counter import here, store
 from kosh.identity import codes, devices, owners, people
 from kosh.identity.codes import NewOwner
 from kosh.settings import get_settings
@@ -291,7 +291,11 @@ async def get_section_counts(context: Context) -> SectionCounts:
     outlet = context.outlet or await restaurants.first_outlet(context)
     dishes, out = await menu.counts(context, outlet)
     staff = await people.people_at(context, outlet)
-    return SectionCounts(dishes=dishes, dishes_out=out, staff=len(staff), customers=await customers.how_many(context))
+    context.outlet = outlet
+    running_out = len(await store.running_out(context)) if await may(context, "stock.manage") else None
+    return SectionCounts(
+        dishes=dishes, dishes_out=out, staff=len(staff), customers=await customers.how_many(context), running_out=running_out,
+    )  # fmt: skip
 
 
 @router.get("/office/devices")

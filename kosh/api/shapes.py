@@ -381,6 +381,8 @@ class SectionCounts(Shape):
     dishes_out: int
     staff: int
     customers: int
+    # Items that need an order now. Null for people who do not manage the stock.
+    running_out: int | None
 
 
 class Permission(Shape):

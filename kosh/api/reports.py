@@ -19,6 +19,8 @@ from kosh.core import audit
 from kosh.core.context import Context
 from kosh.core.problems import not_found, refused
 from kosh.core.times import milliseconds
+from kosh.counter import store
+from kosh.stock import figures as stock_figures
 
 router = APIRouter(prefix="/office/reports")
 sees_sales = office_right("sales.see")
@@ -149,8 +151,12 @@ async def get_day_report(context: Context, day: date) -> shape.DayReport | None:
 # ---------- what sold, how it was paid, and by whom
 @router.get("/items")
 @reads(sees_sales)
-async def get_items(context: Context, first: First, last: Last) -> list[shape.DishSales]:
-    return [dish_sales(row) for row in await figures.dishes(context, _here(context, first, last))]
+async def get_items(context: Context, first: First, last: Last) -> list[shape.SoldDish]:
+    shares = {recipe.name: recipe.cost / recipe.price for recipe in await store.recipe_book(context) if recipe.price}
+    return [
+        shape.SoldDish(**dict(dish_sales(row)), food_cost=shares.get(row.name))
+        for row in await figures.dishes(context, _here(context, first, last))
+    ]
 
 
 @router.get("/categories")
@@ -207,6 +213,31 @@ async def get_outlet_sales(context: Context, first: First, last: Last) -> list[s
                 name=name,
                 totals=totals((await figures.sales(context, period))[outlet]),
                 best_dish=best[0].name if best else "",
+                food_cost=store.share(await store.food_cost(context, [outlet], first, last), outlet),
             )
         )
     return result
+
+
+# ---------- the store
+@router.get("/stock")
+@reads(sees_sales)
+async def get_stock_use(context: Context, first: First, last: Last) -> list[shape.StockUse]:
+    """What cost the most without being on a bill comes first."""
+    return [
+        shape.StockUse(id=row.id, name=row.name, unit=row.unit, planned=row.planned, actual=row.planned + row.extra, worth=row.worth)
+        for row in await stock_figures.use(context, first, last)
+    ]  # fmt: skip
+
+
+@router.get("/food-cost")
+@reads(sees_sales)
+async def get_food_cost(context: Context, first: First, last: Last) -> list[shape.FoodCostDay]:
+    outlet = context.outlet_id
+    costs = await store.food_cost(context, [outlet], first, last)
+    sales = {row.day: row.taxable for row in await figures.by_day(context, _here(context, first, last))}
+    days = sorted({*sales, *(day for _, day in costs)})
+    return [
+        shape.FoodCostDay(day=day, sales=sales.get(day, 0), cost=costs.get((outlet, day), (0, 0))[0], covered=costs.get((outlet, day), (0, 0))[1])
+        for day in days
+    ]  # fmt: skip

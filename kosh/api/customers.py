@@ -14,7 +14,7 @@ from kosh.api import customer_shapes as shape
 from kosh.api.access import office_right
 from kosh.api.bill_shapes import Due
 from kosh.api.routing import changes, reads
-from kosh.core import audit
+from kosh.core import audit, sheets
 from kosh.core.context import Context
 from kosh.core.problems import not_found
 from kosh.core.times import milliseconds
@@ -232,7 +232,7 @@ async def read_contacts(
     file: Annotated[str, Query(max_length=200)],
 ) -> None:
     """The file itself, Excel or CSV. It takes the place of one that nobody finished."""
-    rows = await asyncio.to_thread(contacts.read_file, body)
+    rows = await asyncio.to_thread(sheets.read, body, "contacts")
     await contacts.start(context, file, rows)
     context.changed("customers")
 

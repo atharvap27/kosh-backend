@@ -9,3 +9,8 @@ def money(paise: int) -> str:
     while head:
         head, tail = head[:-2], f"{head[-2:]},{tail}"
     return f"{'-' if paise < 0 else ''}₹{tail}{f'.{rest:02d}' if rest else ''}"
+
+
+def amount_of(quantity: int, unit: str) -> str:
+    """ "6.5 kg", from thousandths."""
+    return f"{quantity / 1000:,.3f}".rstrip("0").rstrip(".") + f" {unit}"

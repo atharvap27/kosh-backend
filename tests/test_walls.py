@@ -10,7 +10,7 @@ from tests.conftest import Place
 from tests.test_sales import BOTH, TODAY
 
 OURS = ("core", "restaurants", "identity", "kitchen", "menu", "floor", "messaging",
-        "customers", "orders", "billing", "payments", "cash", "printing")  # fmt: skip
+        "customers", "orders", "billing", "payments", "cash", "printing", "stock")  # fmt: skip
 # Tables without a restaurant, and why.
 WITHOUT_RESTAURANT = {
     "restaurants.plans": "the same for everyone",
@@ -133,6 +133,14 @@ A_DISH = {
     "code": 900, "letters": "", "name": "Mine now", "hindi": "", "description": "", "descriptionHindi": "", "category": "Food", "station": "Tandoor", "gst": "5%",
     "hsn": "", "food": "veg", "price": 100, "otherPrices": {}, "notAt": [], "sizes": [], "addOns": [], "soldOn": [], "hours": None, "photo": None, "popular": False,
 }  # fmt: skip
+A_PART = {"itemId": None, "quantity": 0, "cost": 100}
+A_SUPPLIER = {"name": "Mine now", "sells": "", "mobile": "9822000101", "days": 7}
+AN_ORDER = {
+    "supplierId": str(uuid.uuid4()),
+    "deliverBy": "2027-01-05",
+    "lines": [{"itemId": str(uuid.uuid4()), "quantity": 1}],
+    "send": True,
+}
 A_CUSTOMER = {"name": "Mine now", "birthday": None, "note": ""}
 # The same for the Back office.
 OFFICE_PATHS = {
@@ -144,6 +152,11 @@ OFFICE_PATHS = {
     "/api/office/add-ons/{add_on}": {"name": "Mine now", "hindi": "", "price": 1, "dishes": []}, "/api/office/customers/{customer}": A_CUSTOMER,
     "/api/office/customers/{customer}/note": {"note": "x"}, "/api/office/customers/{customer}/consent": {"agreed": True},
     "/api/office/customers/{customer}/messages": {"text": "Hello"}, "/api/office/customer-groups/{group}": {},
+    "/api/office/stock/{item}": {}, "/api/office/stock/{item}/adjust": {"thereIs": 1, "reason": "x"}, "/api/office/stock-count/lines/{item}": {"counted": 1, "reason": ""},
+    "/api/office/recipes/{dish}": {"ingredients": [A_PART]}, "/api/office/suppliers/{supplier}": A_SUPPLIER,
+    "/api/office/suppliers/{supplier}/payments": {"amount": 1, "how": "upi", "reference": ""}, "/api/office/purchase-orders/{order}": AN_ORDER,
+    "/api/office/purchase-orders/{order}/cancel": {}, "/api/office/purchase-orders/{order}/photo": {},
+    "/api/office/purchase-orders/{order}/receive": {"lines": [], "billNumber": "", "payment": "later", "note": "", "photo": None},
 }  # fmt: skip
 WITHOUT_OWN_ID = {
     "/api/files/{file}": "a photo on the menu, for every guest",
@@ -230,6 +243,14 @@ async def test_the_back_office_does_not_find_things_of_others(place, other_resta
             id=ids["check"], bill=bill["id"],
         )  # fmt: skip
 
+    ids["supplier"], ids["item"], ids["order"] = (str(uuid.uuid4()) for _ in range(3))
+    await office.do("PUT", f"/office/suppliers/{ids['supplier']}", A_SUPPLIER | {"name": "Mandi"})
+    item = {"id": ids["item"], "name": "Rice", "unit": "kg", "kind": "Other", "place": "Bar", "quantity": 1000, "price": 100, "supplierId": ids["supplier"]}  # fmt: skip
+    await office.do("POST", "/office/stock", {"items": [item]})
+    rice = {"itemId": ids["item"], "quantity": 100}
+    await office.do("PUT", f"/office/recipes/{ids['dish']}", {"ingredients": [rice | {"cost": 0}]})
+    await office.do("PUT", f"/office/purchase-orders/{ids['order']}", AN_ORDER | {"supplierId": ids["supplier"], "lines": [rice]})  # fmt: skip
+
     async def everything():
         paths = (
             "menu",
@@ -237,6 +258,10 @@ async def test_the_back_office_does_not_find_things_of_others(place, other_resta
             "customer-groups",
             "printers",
             "people",
+            "stock",
+            "recipes",
+            "suppliers",
+            "purchase-orders",
             f"sales/{bill['id']}",
             "dashboard?" + BOTH,
         )
@@ -287,6 +312,9 @@ async def test_only_the_right_app_gets_in(restaurant, app, browser):
         "add_on",
         "group",
         "file",
+        "item",
+        "supplier",
+        "order",
     )
     ids |= {name: str(uuid.uuid4()) for name in names} | {"day": "2026-01-01"}
     wish = {"dishes": [CHOICE], "name": "x", "mobile": "9822000199", "askedFor": 1}
@@ -310,6 +338,7 @@ async def test_only_the_right_app_gets_in(restaurant, app, browser):
         "/api/guest/pickup/orders": wish, "/api/guest/pickup/payment-requests/{request_id}/checkout": {"payment": "x", "signature": "x"},
     }  # fmt: skip
     office = restaurant.office
+    item = {"id": ids["item"], "name": "Rice", "unit": "kg", "kind": "Other", "place": "Bar", "quantity": 1, "price": 1, "supplierId": None}  # fmt: skip
     bodies |= OFFICE_PATHS | {
         "/api/guest/visit/waiter-call": {"need": "water"}, 
         "/api/office/settings/outlet": (await office.get("/office/settings/outlet"))["settings"], "/api/office/outlets": {"id": ids["bill"], "name": "x"},
@@ -322,6 +351,7 @@ async def test_only_the_right_app_gets_in(restaurant, app, browser):
         "/api/office/customer-groups": {"id": ids["bill"], "name": "x", "rule": {"kind": "visits", "value": 1}},
         "/api/office/loyalty": (await office.get("/office/loyalty"))["settings"], "/api/office/contacts/columns": {"index": 0, "goesTo": "Name"},
         "/api/office/contacts/people": {"agreed": False},
+        "/api/office/stock": {"items": [item]}, "/api/office/wastage": {"itemId": ids["item"], "quantity": 1, "reason": "x"}, "/api/office/purchase-orders/cover": [],
         "/api/office/sales-export/send": {"from": str(TODAY), "to": str(TODAY)}, "/api/office/exports": {"what": "bills", "from": "2026-01-01", "to": "2026-01-01", "format": "excel", "sheets": []},
     }  # fmt: skip
     questions = {
@@ -339,12 +369,15 @@ async def test_only_the_right_app_gets_in(restaurant, app, browser):
                 path = route.path.removeprefix("/api").format(**ids) + questions.get(
                     route.path, f"?{BOTH}" if "/office/" in route.path else ""
                 )
-                if method == "POST" and route.path in ("/api/office/files", "/api/office/contacts"):
+                if method == "POST" and route.path in FILES:
                     headers = {"Idempotency-Key": ids["bill"], "Content-Type": "application/octet-stream"}
                     answer = await browser(name).http.post(path, content=b"x", headers=headers)
                 else:
                     answer = await browser(name).ask(method, path, bodies.get(route.path))
                 assert answer.status_code == 401, (method, route.path, answer.status_code, answer.text)
+
+
+FILES = ("/api/office/files", "/api/office/contacts", "/api/office/stock/sheet", "/api/office/purchase-orders/photos")
 
 
 def _routes(app):

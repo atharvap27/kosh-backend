@@ -19,7 +19,7 @@ from kosh.core.jobs import job
 from kosh.core.problems import Problem, refused
 from kosh.settings import get_settings
 
-type Kind = Literal["dish-photo"]
+type Kind = Literal["dish-photo", "supplier-bill"]
 MOST_BYTES = 2_000_000
 # A small file can hold a huge picture, which would fill the server's memory. The Back office sends 900 x 900 at most.
 MOST_PIXELS = 4_000_000

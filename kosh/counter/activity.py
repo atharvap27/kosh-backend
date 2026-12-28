@@ -128,6 +128,15 @@ WORDS: dict[str, tuple[Group, Callable[[Line], str]]] = {
     "gstin.corrected": (
         "other", lambda line: f"GSTIN on bill {line.bill}: {line.before['gstin']}, now {line.after['gstin']}",
     ),
+    "stock.adjusted": (
+        "other", lambda line: f"Stock of {line.after['item']}: {line.before['quantity']}, now {line.after['quantity']}{_because(line)}",
+    ),
+    "stock.counted": ("other", lambda line: f"Counted the stock. {line.after['changed']} items were different"),
+    "stock.thrown-away": (
+        "other", lambda line: f"Threw away {line.after['quantity']} {line.after['item']}, {money(line.amount)}{_because(line)}",
+    ),
+    "purchase.received": ("other", lambda line: f"Received PO {line.after['number']} from {line.after['supplier']}, {money(line.amount)}"),
+    "supplier.paid": ("other", lambda line: f"{money(line.amount)} to {line.after['supplier']} marked paid, {line.after['how']}"),
     "customer.removed": ("other", lambda line: "Deleted a customer with their number and notes"),
     "contacts.added": ("other", lambda line: f"Added {line.after['people']} customers from a file"),
     "customer.message": ("other", lambda line: "Wrote a message to a customer"),

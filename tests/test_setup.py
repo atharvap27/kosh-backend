@@ -48,7 +48,13 @@ async def test_dishes_get_their_numbers_letters_and_gst(restaurant):
     assert {each["gst"] for each in await till.get("/menu")} == {0}
     await office.do("DELETE", f"/setup/dishes/{ids[0]}")
     assert [each["name"] for each in await till.get("/menu")] == names[1:]
-    assert (await office.get("/office/counts")) == {"dishes": 2, "dishesOut": 0, "staff": 1, "customers": 0}
+    assert (await office.get("/office/counts")) == {
+        "dishes": 2,
+        "dishesOut": 0,
+        "staff": 1,
+        "customers": 0,
+        "runningOut": 0,
+    }
 
 
 async def test_tables_follow_their_areas_and_keep_their_codes(restaurant):

@@ -164,3 +164,7 @@ async def guest(request: Request, context: Context) -> None:
 async def check_right(context: Context, person: UUID, right: str) -> None:
     if right not in await people.rights_of(context, person):
         raise not_allowed()
+
+
+async def may(context: Context, right: str) -> bool:
+    return right in await people.rights_of(context, context.person_id)
