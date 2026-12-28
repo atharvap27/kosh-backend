@@ -36,6 +36,14 @@ async def test_pairing_tries_are_limited(browser):
     assert [each.status_code for each in answers] == [200] * 10 + [429]
 
 
+async def test_right_pairing_codes_are_not_counted(restaurant, browser):
+    """A large restaurant sets up all its devices in one evening."""
+    for _ in range(11):
+        await restaurant.pair()
+    tries = [await browser("counter").ask("POST", "/device/pair", {"code": "XXXXXX", "type": "x"}) for _ in range(11)]
+    assert [each.status_code for each in tries] == [200] * 10 + [429]
+
+
 async def test_a_removed_device_is_out_at_once_and_can_come_back(restaurant):
     cashier = await restaurant.add_person("Cashier", "1234")
     till = await restaurant.pair()

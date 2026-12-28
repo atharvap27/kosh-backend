@@ -1,13 +1,12 @@
 """What Kosh no longer needs. docs/security.md, section 9 says what is kept for how long."""
 
-from itertools import count
 from uuid import UUID
 
 import structlog
 
 from kosh import messaging
 from kosh.core.context import Context
-from kosh.core.database import Database
+from kosh.core.database import Database, Transaction
 from kosh.core.problems import Problem
 from kosh.customers import people
 from kosh.orders import requests
@@ -16,7 +15,7 @@ log = structlog.get_logger("kosh")
 
 # Small portions, so that nobody at a till waits for this. What is left goes the next time.
 PORTION = 1000
-MOST_PORTIONS = 50
+MOST_PORTIONS = 200
 
 
 async def customer(context: Context, person: UUID) -> None:
@@ -30,14 +29,26 @@ async def customer(context: Context, person: UUID) -> None:
 
 async def forget_old(database: Database) -> None:
     """For the clock. Running it twice changes nothing."""
-    for step in count(1):
-        for _ in range(MOST_PORTIONS):
-            async with database.transaction() as tx:
-                done = await tx.value("select core.forget(:step, :most)", step=step, most=PORTION)
-            if done is None:
-                return await _forget_guests(database)
-            if done < PORTION:
-                break
+    step = 1
+    for _ in range(MOST_PORTIONS):
+        async with database.transaction() as tx:
+            goes_on = await _portion(tx, step)
+        if goes_on is None:
+            return await _forget_guests(database)
+        step = goes_on
+
+
+async def _portion(tx: Transaction, step: int) -> int | None:
+    """Goes through the steps until enough is done. Returns where to go on, or None after the last step."""
+    room = PORTION
+    while True:
+        done = await tx.value("select core.forget(:step, :most)", step=step, most=room)
+        if done is None:
+            return None
+        room -= done
+        if room <= 0:
+            return step
+        step += 1
 
 
 async def _forget_guests(database: Database) -> None:

@@ -40,7 +40,8 @@ from kosh.core.redis import close_redis, limit, redis_answers
 from kosh.settings import get_settings
 
 # A whole restaurant shares one address, and each device asks again after every change.
-MOST_IN_A_MINUTE = 1200
+# Ten devices behind one address, on an evening with ten bills a minute, need about 1,600.
+MOST_IN_A_MINUTE = 3000
 
 
 @asynccontextmanager

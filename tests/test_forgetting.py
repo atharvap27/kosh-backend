@@ -4,6 +4,7 @@ from uuid import UUID
 
 import pytest
 
+from kosh.counter import forgetting
 from kosh.counter.forgetting import forget_old
 from kosh.settings import get_settings
 from tests.offline_till import OfflineTill
@@ -186,6 +187,16 @@ async def test_an_old_bill_can_still_be_opened(past, database, place):
     # The owner reads who removed the customers.
     lines = (await office.get("/office/activity?group=other"))["lines"]
     assert [line["who"] for line in lines if line["what"].startswith("Deleted a customer")] == ["Kosh", "Kosh"]
+
+
+async def test_many_rows_go_in_small_portions(past, database, monkeypatch):
+    monkeypatch.setattr(forgetting, "PORTION", 2)
+    await past.grow_older("25 months")
+    await forget_old(database)
+    after = await past.held()
+    assert (
+        after["core.commands"] == after["kitchen.kots"] == after["stock.entries"] == after["messaging.messages"] == []
+    )
 
 
 async def test_others_are_not_touched(past, database, other_restaurant):

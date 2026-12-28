@@ -96,7 +96,7 @@ It covers: cancelled dishes, discounts above the limit, printed bills that were 
 |---|---|
 | Guessing sign-in codes | 3 tries, 10 minutes, then a new code. Asking for codes never locks out the real owner |
 | Someone makes us send many codes | 3 codes in 15 minutes and 10 a day per number, 20 an hour per internet address, Indian numbers only |
-| Guessing pairing or table codes | Pairing code: once, 10 minutes, 10 tries an hour. Table codes are long and random |
+| Guessing pairing or table codes | Pairing code: once, 10 minutes, 10 wrong tries an hour. Table codes are long and random |
 | Someone pretends to come from many addresses, to get around these limits | The server believes only the address that Vercel names, and Vercel proves itself with a secret |
 | Fake orders from a photo of a QR code | Staff must accept each one. 10 orders in 10 minutes per visit |
 | A fake "paid" message | The signature is checked, each message counts once, and the server asks Razorpay itself |
@@ -105,9 +105,9 @@ It covers: cancelled dishes, discounts above the limit, printed bills that were 
 | Text on a screen that runs as code | All text is shown as plain text, and a strict content policy |
 | A dangerous file | Size and type checks. Files are read, never run |
 | A key in Git or in a log | A check before each push. Logs hide keys, codes, PINs and mobile numbers |
-| Too many requests | Now 1,200 a minute per internet address, because all devices of a restaurant share one. A till that catches up after an outage stays far below it, because it sends up to 200 changes in one request |
+| Too many requests | 3,000 a minute per internet address, because all devices of a restaurant share one. Ten devices need about 1,600 on an evening with ten bills a minute (load test, `evaluations/load.py`). A till that catches up after an outage stays far below it, because it sends up to 200 changes in one request |
 
-These limits are settings. We check them again after the first load test.
+These limits were checked with a load test in phase 8.
 
 ## 8. AI
 
