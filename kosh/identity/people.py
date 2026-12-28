@@ -282,3 +282,8 @@ async def remove_person(context: Context, person: UUID) -> None:
         "update identity.sessions set ended_at = now() where person_id = :id and ended_at is null", id=person
     )
     await audit.note(context, "person.removed", subject=person)
+
+
+async def every_name(context: Context) -> list[str]:
+    rows = await context.tx.all("select name from identity.people where archived_at is null")
+    return [row.name for row in rows]

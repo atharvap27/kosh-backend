@@ -27,6 +27,8 @@ services:
       # Photos of dishes go into a private bucket of Supabase Storage. Kosh works without it, but then takes no photos.
       - { key: KOSH_SUPABASE_URL, sync: false }
       - { key: KOSH_SUPABASE_SECRET_KEY, sync: false }
+      # Gemini reads menus, answers questions and writes posts. Kosh works without it. A free key is for sample data only.
+      - { key: KOSH_GEMINI_KEY, sync: false }
       - key: KOSH_REDIS_URL
         fromService: { type: keyvalue, name: kosh-redis, property: connectionString }
 

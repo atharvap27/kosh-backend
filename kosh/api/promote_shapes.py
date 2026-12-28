@@ -8,7 +8,8 @@ from pydantic import Field, StringConstraints
 from kosh.api.shapes import Food, Line, Shape, Text
 
 type PostLanguage = Literal["english", "hindi", "both"]
-type PostStatus = Literal["draft", "scheduled", "sending", "done"]
+# "sending" is right now. "goes-on" waits for tomorrow, because only so many people get a message in a day.
+type PostStatus = Literal["draft", "scheduled", "sending", "goes-on", "done"]
 # Kosh is not connected to the others.
 type Channel = Literal["whatsapp"]
 # WhatsApp takes 1024 letters.
@@ -58,7 +59,42 @@ class PosterDish(Shape):
     cost: int | None
 
 
+class OfferIdea(Shape):
+    id: UUID
+    title: str
+    reason: str
+    # What it may bring. Empty if Kosh cannot know.
+    expected: str
+    offer: str
+
+
+class PostWords(Shape):
+    # Made by the app.
+    id: UUID
+    offer: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=120)]
+
+
+class WrittenWords(Shape):
+    headline: str
+    lines: str
+    headline_hindi: str
+    lines_hindi: str
+    caption: str
+    caption_hindi: str
+
+
+class PostWording(Shape):
+    state: Literal["waiting", "written", "failed"]
+    words: WrittenWords | None
+
+
+class RefusedOffers(Shape):
+    # Null: bring back all of them.
+    id: UUID | None
+
+
 class PromotePage(Shape):
+    ideas: list[OfferIdea]
     posts: list[Post]
     dishes: list[PosterDish]
     # Everyone who agreed to offers.

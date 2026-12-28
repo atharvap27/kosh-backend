@@ -252,7 +252,7 @@ You said yes to all five fields. How they look: [new-screens.md](new-screens.md)
     - **Later:** a real number must be able to get a call or SMS and must not be in use on WhatsApp. So a landline of the restaurant may do.
     - **Price:** resellers name about ₹0.12 per code or bill and ₹0.86 per offer, plus GST ([list](https://productgrowth.in/tools/engagement/whatsapp-business-platform/)). Meta changes its prices for India on 1 January 2027 ([Meta](https://developers.facebook.com/documentation/business-messaging/whatsapp/pricing)).
 14. **If WhatsApp is down, owners cannot sign in.** That is acceptable for v1. Real customers need a second way, such as email.
-15. **Google may read what we send to free Gemini**, and people may review it ([terms](https://aistudio.google.com/docs/terms)). Free limits are not published, so the app must cope with "too many requests". The current model is `gemini-3.8-flash`. Its paid price doubles on 1 January 2027, to $1.50 in and $7.50 out per million tokens.
+15. **Google may read what we send to free Gemini**, and people may review it ([terms](https://aistudio.google.com/docs/terms)). Google does not publish the free limits. Measured on 28 December 2026: `gemini-3.8-flash` allows only 20 requests a day, which is 10 questions for all restaurants together, and it was too busy to answer all that day. So Kosh uses the lighter `gemini-3.5-flash-lite`. It answers in about 2 seconds, allows 500 requests a day, which is 250 questions for all restaurants together, and later costs $0.30 in and $2.50 out per million tokens, instead of $1.50 and $7.50. `KOSH_GEMINI_MODEL` changes the model.
 16. **Vercel's free plan is for non-commercial use only** ([terms](https://vercel.com/legal/terms)). You need the $20 plan before you sell Kosh.
 17. **Vercel's preview addresses may ask for a Vercel login**, so a guest's phone could not open them. So we use a separate test address, as you agreed.
 
@@ -335,6 +335,20 @@ Lists load a small copy of each photo, which the server makes when the photo is 
 
 **Measured in phase 5,** with the laptop on battery, on two days. Everything is within its limit except two values that change from one measurement to the next. **"Add a dish"** took 0.10 to 0.14 s on the first day and 0.05 s on the second (0.1 s is allowed). **The guest menu on 4G** opened in 2.6 s on the first day and in 3.0 to 3.4 s on the second (3 s are allowed), with exactly the same guest app. Both have to be measured again with the charger plugged in.
 
+**Measured in phase 6,** with the laptop on battery:
+
+| Target | Allowed | Measured |
+|---|---|---|
+| Counter opens | 5 s | 0.4 s |
+| Add a dish | 0.1 s | 0.099 s, very close to the limit |
+| Bill saved as PDF | 2 s | 0.4 s |
+| Order shows in the kitchen | 2 s | 0.8 s |
+| Guest menu with 15 photos opens on 4G | 3 s | 2.9 s, but two of five openings took longer: 3.1 and 3.5 s |
+| Menu dishes and prices read right | 95% | 98.6% (136 of 138) on our 16 sample menus. Before one better instruction for tilted photos it was 95.0%. Menus of real restaurants are not measured, because they would go to Google |
+| Ask Kosh answers right | 95 of 100 | 99 of 100 had the right facts. 93 of 100 were also in the language of the question. The causes are fixed, but **the last test with the fixes is still open**, because the free limit of the day was used up. The numbers behind the 100 questions are right, checked against separate database queries |
+
+Google's package adds 23 MB to the worker, which leaves room on the laptop and on Render.
+
 **The trial with 1,500 bills: yes, a browser can keep them.** Each bill was saved in about 3 ms, all 1,500 needed 6 MB, and all were there after the browser was closed and opened again. Two things are left for phase 7. The browser did not promise to keep the data when the disk is full, and a real power cut was not tried.
 
 A last one needs people, not tests: a new cashier takes 10 orders alone after 30 minutes of explanation. Please try this with someone in phase 8.
@@ -350,7 +364,7 @@ The order stays. The size changes in two places: phase 2 grows a little, and pha
 | 3 (approved, merged) | Guest | Limits on orders, message after 5 minutes | J7 | Medium |
 | 4 (approved, merged) | Back office for the daily work | The list of who did what as a page, late bills in the day report. One more test: a refund after a complaint | J1 by typing, J6 by hand | Large |
 | 5 (approved, merged) | The rest of the Back office | none | J5 without AI | Large |
-| 6 | AI | 95% tests, limits, quoted text | J1 by photo, J5, J6 and J8 with AI | Medium |
+| 6 (built, waits for your yes) | AI | 95% tests, limits, quoted text | J1 by photo, J5, J6 and J8 with AI | Medium |
 | 7 | Offline and Windows, in two steps: **7a** web Counter, captain and kitchen, **7b** Windows apps | Catching up, missing bills, taking over a table, old versions | J3 | Large, was medium |
 | 8 | Final check | Restore test, load test, cleaning old data, all journeys again | all | Medium |
 

@@ -5,6 +5,7 @@ from uuid import UUID
 from fastapi import APIRouter, Request, Response
 
 from kosh import customers, floor, kitchen, menu, promote, restaurants
+from kosh.ai import ideas
 from kosh.api.access import CODE_COOKIE, MONTH, address_of, anyone, cookie_of, may, office, owner, set_cookie
 from kosh.api.convert import GST_ON_FOOD, gst_code, pairing_code
 from kosh.api.routing import changes, database_of, entered, reads
@@ -52,7 +53,6 @@ from kosh.settings import get_settings
 router = APIRouter()
 
 ONLINE_WITHIN = 90 * 1000
-USUAL_STATION = "Curry & fry"
 
 
 # ---------- signing in
@@ -249,7 +249,7 @@ async def add_setup_dish(context: Context, body: NewDish) -> None:
     details = await restaurants.details(context, await restaurants.first_outlet(context))
     await menu.add_dish(
         context, body.id, name=body.name, category=body.category, price=body.price, food=body.food,
-        gst=menu.food_rate(details.gst_on_food), station=USUAL_STATION,
+        gst=menu.food_rate(details.gst_on_food), station=kitchen.USUAL_STATION,
     )  # fmt: skip
     context.changed("setup", "menu")
 
@@ -296,6 +296,7 @@ async def get_section_counts(context: Context) -> SectionCounts:
     return SectionCounts(
         dishes=dishes, dishes_out=out, staff=len(staff), customers=await customers.how_many(context), running_out=running_out,
         working=await team.working(context, [row.id for row in staff]), scheduled_posts=await promote.scheduled(context, outlet),
+        ideas=await ideas.waiting(context) if context.is_owner else None,
     )  # fmt: skip
 
 

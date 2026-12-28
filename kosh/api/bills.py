@@ -13,6 +13,7 @@ from kosh.api.access import biller, check_right, staff, till
 from kosh.api.convert import dish, pdf, pin_result, staff_member
 from kosh.api.routing import changes, entered, reads
 from kosh.api.shapes import Locked, StaffMember, WrongTry
+from kosh.assistant.ideas.deciding import suggested_with
 from kosh.core.context import Context
 from kosh.core.problems import refused
 from kosh.core.times import milliseconds, now
@@ -125,7 +126,13 @@ async def get_suggestion(context: Context, bill: UUID) -> shape.Suggestion | Non
     if not found:
         return None
     ordered = {line.dish_id for line in found[0].lines}
-    now_sold = {row.id: row for row in await views.menu_now(context, await here(context)) if not row.out_since}
+    place = await here(context)
+    now_sold = {row.id: row for row in await views.menu_now(context, place) if not row.out_since}
+    approved = await suggested_with(context, place.opening_day)
+    for line in found[0].lines:
+        other = approved.get(line.dish_id)
+        if other in now_sold and other not in ordered:
+            return shape.Suggestion(dish_name=line.name, dishes=[dish(now_sold[other])])
     for line in sorted(found[0].lines, key=lambda line: -line.unit_price)[:4]:
         often = [
             each

@@ -8,3 +8,5 @@ __pycache__/
 .ruff_cache/
 backups/
 prints/
+# Menus of real restaurants stay on this laptop, because this repository is public.
+evaluations/menus/private/

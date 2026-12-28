@@ -54,6 +54,13 @@ class Here:
     def ends_at(self) -> datetime:
         return cash.start_of(self.opening_day, self.zone, self.day_ends) + timedelta(days=1)
 
+    def same_time(self, last: date, last_before: date) -> datetime | None:
+        """A day that is not over is compared with the other day up to the same time."""
+        if last < self.opening_day:
+            return None
+        so_far = self.at - cash.start_of(self.opening_day, self.zone, self.day_ends)
+        return cash.start_of(last_before, self.zone, self.day_ends) + so_far
+
     def series(self, till: UUID | None) -> Series:
         return Series(self.outlet, till, self.details.prefix, financial_year(self.calendar_day))
 

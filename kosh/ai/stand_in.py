@@ -1,0 +1,102 @@
+"""Fixed answers in place of Gemini's, for tests and for a laptop without internet. Settings allow it only there."""
+
+import io
+import re
+from collections.abc import Callable, Mapping, Sequence
+from typing import Any
+
+from PIL import Image
+
+from kosh.ai.gemini import File
+
+type Data = Mapping[str, Any]
+
+
+def _line(name: str, heading: str, price: str, food: str = "veg", **more: object) -> dict[str, object]:
+    sizes = [{"name": size, "price": amount} for size, amount in more.pop("sizes", {}).items()]  # type: ignore[attr-defined]
+    return {"name": name, "heading": heading, "price": price, "sizes": sizes, "food": food, "food_is_marked": True, "name_is_clear": True} | more  # fmt: skip
+
+
+MENU = [
+    _line("PANEER TIKKA", "STARTERS", "₹280"),
+    _line("Dahi Ke Kebab", "STARTERS", ""),
+    _line("Chicken 65", "STARTERS", "260/-", "non-veg"),
+    _line("Dal Makhani", "MAIN COURSE", "", sizes={"Half": "150", "Full": "260"}),
+    _line("Egg Curry", "MAIN COURSE", "190", "egg"),
+    _line("Chef's Special", "MAIN COURSE", "350", "unknown"),
+    _line("Jeera Rice", "RICE", "140"),
+    _line("Masala Chai", "DRINKS", "30"),
+]
+
+
+def _menu_page(_: Data, files: Sequence[File]) -> dict[str, object]:
+    """Always the same menu. A picture of one colour counts as too blurry."""
+    [file] = files
+    if file.content_type.startswith("image/"):
+        with Image.open(io.BytesIO(file.content)) as picture:
+            low, high = picture.convert("L").getextrema()
+            if int(high) - int(low) < 16:  # type: ignore[arg-type]
+                return {"readable": False, "dishes": []}
+    return {"readable": True, "dishes": MENU}
+
+
+# The first one that fits a question counts.
+WORDS: list[tuple[str, dict[str, str]]] = [
+    (r"other restaurant|next door", {"cannot": "other-restaurants"}),
+    (r"earns?|salary", {"cannot": "staff-pay"}),
+    (r"stopped coming|nahi aaye", {"what": "guests-away"}),
+    (r"\[customer-", {"what": "one-guest"}),
+    (r"owe|supplier", {"what": "supplier-dues"}),
+    (r"spend|spent|kharch|खर्च", {"what": "spending", "when": "this-month"}),
+    (r"captain|staff", {"what": "staff", "when": "this-month"}),
+    (r"runs? out|khatam", {"what": "stock"}),
+    (r"most|dish|biki", {"what": "dishes", "by": "number", "when": "this-month"}),
+    (r"sales?|made?|make|bikri|bika|बिक्री", {"what": "sales"}),
+]
+TIMES = [(r"yesterday|\bkal\b|कल", "yesterday"), (r"last week|pichhle hafte", "last-week"), (r"week|hafte|हफ़्ते", "this-week"), (r"month|mahine|महीने", "this-month"), (r"today|\baaj\b|आज", "today")]  # fmt: skip
+
+
+def _choose(data: Data, _: Sequence[File]) -> dict[str, object]:
+    """Goes by single words, so that it needs no Gemini. It only has to be good enough for tests and for a first look."""
+    question = str(data["question"])
+    language = "hindi" if re.search("[ऀ-ॿ]", question) else "hinglish" if re.search(r"(?i)\b(kitn\w|kal|aaj|kaunsi|hafte|sabse|karo)\b", question) else "english"  # fmt: skip
+    chosen: dict[str, object] = {"language": language, "lookups": [], "price": None, "order": None, "cannot": ""}
+    outlet = next((name for name in data["outlets"] if name.lower() in question.lower()), "")
+    dish = next(
+        (name for name in sorted(data["dishes"], key=len, reverse=True) if name.lower() in question.lower()), ""
+    )
+    price = re.search(r"(?i)\bto ₹?\s*(\d+)", question)
+    if price and dish:
+        return chosen | {"price": {"dish": dish, "outlet": outlet or "all", "how": "to", "amount": float(price[1])}}
+    if re.search(r"(?i)\border\b|ऑर्डर", question):
+        wanted = [{"item": name, "quantity": 0} for name in data["stock items with their unit"] if name.split(",")[0].lower() in question.lower()]  # fmt: skip
+        return chosen | {"order": {"outlet": outlet, "supplier": "", "items": wanted}}
+    found = {"what": "one-dish"} if dish else next((found for words, found in WORDS if re.search(f"(?i){words}", question)), {"cannot": "unclear"})  # fmt: skip
+    if "cannot" in found:
+        return chosen | found
+    when = next((when for words, when in TIMES if re.search(f"(?i){words}", question)), found.get("when", "today"))
+    hidden = re.search(r"\[customer-\d+\]", question)
+    lookup = {"weekday": "", "first": "", "last": "", "outlet": outlet, "name": dish or (hidden[0] if hidden else ""), "from_hour": 0, "to_hour": 24, "order": "most", "by": "money"}  # fmt: skip
+    return chosen | {"lookups": [lookup | found | {"when": when}]}
+
+
+def _write(data: Data, _: Sequence[File]) -> dict[str, object]:
+    return {"text": data["plain answer"], "next": ["Which dish sold most this month?", "What runs out soon?"]}
+
+
+def _post(data: Data, _: Sequence[File]) -> dict[str, object]:
+    offer, place = data["offer"], f"{data['restaurant']}, {data['outlet']}"
+    return {
+        "headline": offer.split(" at ₹")[0][:40], "lines": data["outlet"], "headline_hindi": "ख़ास आपके लिए", "lines_hindi": data["outlet"],
+        "caption": f"{offer}. Come hungry, leave happy. Only at {place}.", "caption_hindi": f"{offer}। भूखे आइए, ख़ुश होकर जाइए। {place}.",
+    }  # fmt: skip
+
+
+ANSWERS: dict[str, Callable[[Data, Sequence[File]], Mapping[str, object]]] = {
+    "menu.page": _menu_page, "ask.choose": _choose, "ask.write": _write, "post.words": _post,
+    "ideas.words": lambda data, _: {"reason": data["reason"], "why": data["why"]},
+}  # fmt: skip
+
+
+def answer(task: str, data: Data, files: Sequence[File]) -> Mapping[str, object]:
+    return ANSWERS[task](data, files)

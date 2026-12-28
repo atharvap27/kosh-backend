@@ -1,5 +1,6 @@
 """The kitchen: its stations, and a ticket (KOT) for each order that was sent."""
 
+import re
 from collections.abc import Sequence
 from datetime import date, datetime, timedelta
 from typing import Any, NamedTuple
@@ -10,6 +11,7 @@ from sqlalchemy import Row
 from kosh.core.context import Context
 from kosh.core.problems import not_found
 
+USUAL_STATION = "Curry & fry"
 USUAL_STATIONS = ["Tandoor", "Curry & fry", "Rice", "Drinks & sweets"]
 WHOLE = 1000
 # Until the kitchen has finished something today.
@@ -48,6 +50,24 @@ async def add_usual_stations(context: Context) -> None:
 async def stations(context: Context) -> list[str]:
     rows = await context.tx.all("select name from kitchen.stations order by position")
     return [row.name for row in rows]
+
+
+# Words of categories and dishes that say where something is made. The first station that fits counts.
+MADE_AT = {
+    "Drinks & sweets": r"drinks?|beverages?|juices?|shakes?|mocktails?|sodas?|teas?|chai|coffees?|lassi|water|sweets?|desserts?|ice creams?|mithai|kulfi|jamun|halwa",
+    "Tandoor": r"tandoor|tandoori|tikka|kebabs?|kababs?|naans?|rotis?|kulchas?|parathas?|breads?",
+    "Rice": r"rice|biryanis?|biriyanis?|pulao|pulav|khichdi",
+}
+
+
+def station_for(name: str, there: Sequence[str]) -> str:
+    """A first guess for a dish that nobody has put at a station yet. The owner can change it on the dish."""
+    for station, words in MADE_AT.items():
+        # Tikka comes from the tandoor, but tikka masala is a curry.
+        is_curry = station == "Tandoor" and re.search(r"(?i)masala|gravy|curry", name)
+        if station in there and not is_curry and re.search(rf"(?i)\b({words})\b", name):
+            return station
+    return USUAL_STATION if USUAL_STATION in there else there[0]
 
 
 # ---------- sending
@@ -133,6 +153,19 @@ async def summary(context: Context, day: date) -> tuple[int, int]:
         outlet=context.outlet, day=day,
     )  # fmt: skip
     return (row.done, int(row.minutes)) if row else (0, 0)
+
+
+async def waits(
+    context: Context, first: date, last: date, zone: str, hours: tuple[int, int]
+) -> dict[date, tuple[int, int]]:
+    """For tables, between two hours of the clock: how many tickets each day had, and how many minutes one took."""
+    rows = await context.tx.all(
+        "select business_day as day, count(*) as tickets, round(avg(extract(epoch from finished_at - sent_at)) / 60)::integer as minutes"
+        " from kitchen.kots where outlet_id = :outlet and business_day between :first and :last and kind = 'dine-in' and finished_at is not null"
+        " and extract(hour from sent_at at time zone :zone) >= :from and extract(hour from sent_at at time zone :zone) < :to group by 1",
+        **{"outlet": context.outlet_id, "first": first, "last": last, "zone": zone, "from": hours[0], "to": hours[1]},
+    )  # fmt: skip
+    return {row.day: (row.tickets, row.minutes) for row in rows}
 
 
 async def queue(context: Context) -> tuple[int, int]:

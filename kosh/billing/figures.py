@@ -85,6 +85,37 @@ async def by_hour(context: Context, period: Period, zone: str) -> dict[int, int]
     return {row.hour: row.total for row in rows}
 
 
+async def by_hour_of_day(context: Context, period: Period, zone: str, hours: tuple[int, int]) -> dict[date, int]:
+    """What each day sold between two hours of the clock."""
+    rows = await context.tx.all(
+        "select b.business_day as day, sum(b.total)::bigint as total from billing.bills b"  # noqa: S608
+        f" where {COUNTED} and extract(hour from b.finished_at at time zone :zone) >= :from"
+        " and extract(hour from b.finished_at at time zone :zone) < :to group by 1",
+        **period.values, **{"zone": zone, "from": hours[0], "to": hours[1]},
+    )  # fmt: skip
+    return {row.day: row.total for row in rows}
+
+
+async def bills_by_hour(context: Context, period: Period, zone: str) -> dict[int, int]:
+    """How many bills were finished in each hour of the clock."""
+    rows = await context.tx.all(
+        "select extract(hour from b.finished_at at time zone :zone)::integer as hour, count(*) as bills from billing.bills b"  # noqa: S608
+        f" where {COUNTED} group by 1",
+        **period.values, zone=zone,
+    )  # fmt: skip
+    return {row.hour: row.bills for row in rows}
+
+
+async def by_kind(context: Context, period: Period) -> Sequence[Row[Any]]:
+    """`kind`, such as takeaway, with `bills` and `total`, the most first."""
+    return await context.tx.all(
+        "select s.kind, coalesce(c.bills, 0) as bills, s.total from (select b.kind, sum(e.total)::bigint as total"  # noqa: S608
+        f"  from billing.sales_entries e join billing.bills b on b.id = e.bill_id where {_WITHIN} group by 1) s"
+        f" left join (select b.kind, count(*) as bills from billing.bills b where {COUNTED} group by 1) c on c.kind = s.kind order by 3 desc, 1",
+        **period.values,
+    )
+
+
 async def dishes(context: Context, period: Period, most: int | None = None) -> Sequence[Row[Any]]:
     """What sold, before discounts, the highest sales first: `name`, `category`, `food`, `quantity` and `amount`."""
     return await context.tx.all(
@@ -94,6 +125,40 @@ async def dishes(context: Context, period: Period, most: int | None = None) -> S
         f" where {COUNTED} group by 1 order by 5 desc, 1 limit :most",
         **period.values, most=most,
     )  # fmt: skip
+
+
+async def together(context: Context, period: Period) -> Sequence[Row[Any]]:
+    """Dishes that were on the same bill: `dish`, `other`, `both` bills with the two, and the bills `with_dish` and `with_other`."""
+    return await context.tx.all(
+        "with sold as (select distinct l.bill_id, l.dish_id from billing.bill_lines l join billing.bills b on b.id = l.bill_id"  # noqa: S608
+        f"  where {COUNTED}),"
+        " alone as (select dish_id, count(*) as bills from sold group by 1)"
+        " select p.*, a.bills as with_dish, o.bills as with_other from (select one.dish_id as dish, two.dish_id as other, count(*) as both"
+        "  from sold one join sold two on two.bill_id = one.bill_id and two.dish_id <> one.dish_id group by 1, 2) p"
+        " join alone a on a.dish_id = p.dish join alone o on o.dish_id = p.other",
+        **period.values,
+    )
+
+
+async def of_customers(context: Context, period: Period, customers: Sequence[UUID]) -> dict[date, int]:
+    """What these customers spent on each day."""
+    rows = await context.tx.all(
+        "select b.business_day as day, sum(b.total)::bigint as total from billing.bills b"  # noqa: S608
+        f" where {COUNTED} and b.customer_id = any(:customers) group by 1",
+        **period.values, customers=list(customers),
+    )  # fmt: skip
+    return {row.day: row.total for row in rows}
+
+
+async def on_days(context: Context, period: Period, zone: str, hours: tuple[int, int]) -> dict[date, tuple[int, int]]:
+    """Bills and sales of guests at tables, for each day, between two hours of the clock."""
+    rows = await context.tx.all(
+        "select b.business_day as day, count(*) as bills, sum(b.total)::bigint as total from billing.bills b"  # noqa: S608
+        f" where {COUNTED} and b.kind = 'dine-in' and extract(hour from b.finished_at at time zone :zone) >= :from"
+        " and extract(hour from b.finished_at at time zone :zone) < :to group by 1",
+        **period.values, **{"zone": zone, "from": hours[0], "to": hours[1]},
+    )  # fmt: skip
+    return {row.day: (row.bills, row.total) for row in rows}
 
 
 async def of_captain(context: Context, person: UUID, day: date) -> int:
@@ -244,12 +309,13 @@ async def sold_since(context: Context, period: Period, since: Mapping[UUID, date
     return {(row.outlet, row.day): row.amount for row in rows}
 
 
-async def has_any(context: Context, outlets: Sequence[UUID]) -> bool:
-    """Whether a bill was ever finished there."""
+async def has_any(context: Context, outlets: Sequence[UUID], until: date = date.max) -> bool:
+    """Whether a bill was ever finished there, or up to a day."""
     return bool(
         await context.tx.value(
-            f"select exists (select from billing.bills where outlet_id = any(:outlets) and state in {SOLD})",  # noqa: S608
+            f"select exists (select from billing.bills where outlet_id = any(:outlets) and state in {SOLD} and business_day <= :until)",  # noqa: S608
             outlets=list(outlets),
+            until=until,
         )
     )
 

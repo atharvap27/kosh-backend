@@ -1,7 +1,9 @@
 """Redis passes things on. It never holds the only copy of anything, so Kosh also works while it is empty or down."""
 
+import asyncio
 import time
 from collections import defaultdict
+from weakref import WeakKeyDictionary
 
 import structlog
 from redis.asyncio import Redis
@@ -13,24 +15,26 @@ from kosh.settings import get_settings
 log = structlog.get_logger("kosh")
 RedisProblem = (RedisError, OSError)
 
-_client: Redis | None = None
+# One for each event loop: the worker runs every job in a loop of its own, and a connection works only in its loop.
+_clients: WeakKeyDictionary[asyncio.AbstractEventLoop, Redis] = WeakKeyDictionary()
 # Counts for the time when Redis is down.
 _counts: dict[str, int] = defaultdict(int)
 
 
 def redis() -> Redis:
-    global _client
-    if _client is None:
+    loop = asyncio.get_running_loop()
+    client = _clients.get(loop)
+    if client is None:
         url = get_settings().redis_url.get_secret_value()
-        _client = Redis.from_url(url, decode_responses=True, socket_connect_timeout=1, health_check_interval=30)
-    return _client
+        client = Redis.from_url(url, decode_responses=True, socket_connect_timeout=1, health_check_interval=30)
+        _clients[loop] = client
+    return client
 
 
 async def close_redis() -> None:
-    global _client
-    if _client is not None:
-        await _client.aclose()
-        _client = None
+    client = _clients.pop(asyncio.get_running_loop(), None)
+    if client is not None:
+        await client.aclose()
 
 
 async def redis_answers() -> bool:

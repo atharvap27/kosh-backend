@@ -104,8 +104,8 @@ async def test_a_large_group_takes_more_than_a_day(place, office, database, monk
         await office.do("POST", f"/office/posts/{post}/publish", NOW)
     found = await posts(office)
     assert [(found[post]["status"], found[post]["written"]) for post in (first, second)] == [
-        ("sending", 2),
-        ("sending", 0),
+        ("goes-on", 2),
+        ("goes-on", 0),
     ]
     # Not before the next morning.
     await offers.look_at_posts(database)

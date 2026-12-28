@@ -405,6 +405,8 @@ class SectionCounts(Shape):
     # How many came to work today.
     working: int
     scheduled_posts: int
+    # Suggestions that wait. Null for managers.
+    ideas: int | None
 
 
 class Permission(Shape):

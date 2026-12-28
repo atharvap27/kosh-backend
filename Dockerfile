@@ -7,7 +7,7 @@ ENV UV_COMPILE_BYTECODE=1 UV_LINK_MODE=copy UV_PYTHON_DOWNLOADS=never
 COPY pyproject.toml uv.lock .python-version ./
 RUN uv sync --frozen --no-dev --no-install-project
 
-FROM python:3.14-slim
+FROM python:3.14-slim AS kosh
 RUN useradd --create-home kosh
 WORKDIR /app
 COPY --from=build /app/.venv .venv
@@ -20,3 +20,9 @@ ENV PATH=/app/.venv/bin:$PATH PYTHONPATH=/app PYTHONUNBUFFERED=1
 RUN mkdir /files && chown kosh /files
 USER kosh
 CMD ["uvicorn", "kosh.main:app", "--host", "0.0.0.0", "--port", "8000", "--no-access-log"]
+
+# Only for `kosh check-ai`. What goes online is the last stage.
+FROM kosh AS check-ai
+COPY evaluations evaluations
+
+FROM kosh

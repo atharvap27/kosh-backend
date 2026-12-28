@@ -1,0 +1,21 @@
+# A throwaway Kosh for `kosh check-ai`: only a database with sample data, and Gemini with the key from .env.
+#   docker compose -p kosh-check -f compose.yaml -f compose.check-ai.yaml run --rm --build check-ai menus
+services:
+  db:
+    ports: !reset []
+    volumes: !reset []
+    tmpfs: /var/lib/postgresql/data
+  prepare:
+    env_file: !override [local.env]
+  check-ai:
+    build: { context: ., target: check-ai }
+    image: kosh-check-ai
+    profiles: [tools]
+    env_file: [local.env, { path: .env, required: false }]
+    # Whatever .env says, this never leaves the throwaway database.
+    environment:
+      KOSH_DATABASE_URL: postgresql://kosh_app:laptop-only-app@db:5432/kosh
+      KOSH_AI_DOLLARS_A_MONTH: "100"
+    entrypoint: [python, -m, evaluations]
+    depends_on:
+      prepare: { condition: service_completed_successfully }

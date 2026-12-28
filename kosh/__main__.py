@@ -30,6 +30,8 @@ NEEDED_FOR = {
     "razorpay_webhook_secret": "test payments (online only)",
     "supabase_url": "photos of dishes (online only)",
     "supabase_secret_key": "photos of dishes (online only), starts with sb_secret_",
+    "gemini_key": "reading menus, Ask Kosh, ideas and posts",
+    "gemini_model": "another model than gemini-3.5-flash-lite",
     "pickup_outlet": "the pickup website, if it is not for the demo restaurant",
     "demo_owner_mobile": "signing in to the demo restaurant",
 }
@@ -48,10 +50,12 @@ def check_settings() -> None:
             print("  problem:", ".".join(str(part) for part in each["loc"]), each["msg"])
         sys.exit(1)
     print(
-        f"\n  Place: {settings.place}. Messages: {settings.messages}. Payments: {settings.payments}. Photos: {settings.files}."
+        f"\n  Place: {settings.place}. Messages: {settings.messages}. Payments: {settings.payments}. Photos: {settings.files}. AI: {settings.ai}."
     )
     if settings.sample_data_only:
         print("  Only sample data may be in this database.")
+    if settings.ai == "gemini":
+        print("  Google may read what goes to a free Gemini key, so never use it with data of real customers.")
 
 
 def make_roles() -> None:
@@ -83,9 +87,12 @@ def _migrate_address(settings: Settings) -> str:
 
 
 def load_demo() -> None:
+    from kosh.core.database import know_sizes
     from kosh.demo.load import load
 
-    print(asyncio.run(load(get_settings())))
+    settings = get_settings()
+    print(asyncio.run(load(settings)))
+    asyncio.run(know_sizes(_migrate_address(settings)))
 
 
 def prepare_online() -> None:

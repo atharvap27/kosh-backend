@@ -8,6 +8,7 @@ import pytest
 import structlog
 from pydantic import SecretStr
 
+from kosh import worker
 from kosh.api.live import live as live_socket
 from kosh.core import jobs, live
 from kosh.core.logs import hide_secrets
@@ -82,6 +83,12 @@ async def test_a_ticket_works_once(restaurant):
     assert await live.use_ticket(ticket) is None
 
 
+def test_the_worker_tells_the_screens_after_every_job():
+    """Each job has an event loop of its own. The second one once used the closed connection of the first."""
+    for _ in range(3):
+        worker._do(live.tell(uuid.uuid7(), ["bills"], None))
+
+
 async def test_a_job_runs_once_and_is_tried_again_when_it_fails(database):
     done = []
 
@@ -130,6 +137,7 @@ async def test_wrong_input_never_repeats_what_was_typed(restaurant):
         {"KOSH_SAMPLE_DATA_ONLY": "false"},
         {"KOSH_ALLOWED_ORIGINS": ""},
         {"KOSH_SIMULATED_PAYMENTS": "true"},
+        {"KOSH_SIMULATED_AI": "true"},
         {"KOSH_RAZORPAY_KEY_ID": "rzp_live_1", "KOSH_RAZORPAY_KEY_SECRET": "s"},
     ],
 )
@@ -144,6 +152,7 @@ def test_unsafe_settings_do_not_start_online(monkeypatch, change):
     }  # fmt: skip
     monkeypatch.delenv("KOSH_MIGRATE_DATABASE_URL")
     monkeypatch.delenv("KOSH_SIMULATED_PAYMENTS")
+    monkeypatch.delenv("KOSH_SIMULATED_AI")
     monkeypatch.delenv("KOSH_FILES_FOLDER")
     for name, value in good.items():
         monkeypatch.setenv(name, value)

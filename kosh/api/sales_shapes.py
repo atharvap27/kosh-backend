@@ -192,6 +192,16 @@ class ShortTill(Shape):
     day: date
 
 
+class Cancelling(Shape):
+    """Someone cancelled many more cooked dishes in the last 7 days than usual."""
+
+    by: str
+    dishes: int
+    amount: int
+    # How many of them a manager agreed to.
+    agreed: int
+
+
 type CheckKind = Literal["extra-payment", "not-allowed", "paid-twice", "refund-failed"]
 
 
@@ -235,6 +245,8 @@ class DashboardFacts(Shape):
     busy_tables: int
     short_till: ShortTill | None
     checks: list[Check]
+    # For owners, and only after four weeks of bills.
+    cancelling: Cancelling | None
     # Both are empty for people who do not manage the stock.
     running_out: list[RunningOut]
     dues: list[SupplierDue]

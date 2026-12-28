@@ -123,9 +123,12 @@ async def get_wastage(context: Context) -> list[shape.Wastage]:
     """Of the last seven days, the newest first."""
     since = (await here(context)).day - timedelta(days=6)
     return [
-        shape.Wastage.model_validate({**row._mapping, "at": milliseconds(row.at)})
+        shape.Wastage(
+            id=row.id, at=milliseconds(row.at), name=row.name, quantity=row.quantity, unit=row.unit, reason=row.reason,
+            by=row.by, cost=row.cost,
+        )
         for row in await stock.wasted(context, since)
-    ]
+    ]  # fmt: skip
 
 
 @router.post("/office/wastage", status_code=204)

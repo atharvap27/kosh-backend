@@ -110,6 +110,14 @@ These limits are settings. We check them again after the first load test.
 - 30 questions in 10 minutes, and a daily limit per restaurant.
 - Your key is on Google's free tier, so only sample data goes to it.
 
+**Built in phase 6:**
+
+- Names in a question become "[customer-1]" before they leave the server, and turn back into names in the answer. Mobile numbers are taken out. Pay of a single person is never answered: Kosh points to the page Pay.
+- 30 questions in 10 minutes and 200 a day for each restaurant. Every question to Gemini is in a cost log, and at $5 a month (at the paid price) the AI stops for that restaurant. Nothing else stops.
+- Ideas and Ask Kosh are for the owner only. A manager gets a refusal from the server, not only a hidden page.
+- A price that is not clear on a menu stays empty, and the owner has to type it.
+- A second question comes before a price cut of more than 30% and an order above ₹25,000.
+
 ## 9. Customer data
 
 India's privacy law (DPDP) makes the restaurant responsible and Kosh its helper. This is my reading. A lawyer should check it before the first real customer.
