@@ -80,5 +80,11 @@ class NewAdvance(Shape):
     amount: Annotated[Paise, Field(gt=0)]
 
 
+class OvertimeChange(Shape):
+    person: UUID
+    # Of the whole month. It replaces what was there.
+    minutes: Annotated[int, Field(ge=0, le=31 * 24 * 60)]
+
+
 class PayExport(Shape):
     format: Literal["excel", "bank-file"]

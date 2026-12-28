@@ -44,6 +44,17 @@ async def set_pay(context: Context, person: UUID, monthly_pay: int, overtime_pay
         )
 
 
+async def set_joined(context: Context, person: UUID, day: date) -> None:
+    """Days before it are not paid. An approved month keeps its payslips."""
+    place = await here(context)
+    if day > place.opening_day:
+        raise refused("This day is still to come.")
+    row = next(row for row in await members(context, place, also=[person]) if row.id == person)
+    if row.joined_on != day:
+        await people.set_joined_on(context, person, day)
+        await audit.note(context, "person.joined", subject=person, after={"day": f"{day.day} {day:%B %Y}"})
+
+
 # ---------- attendance
 async def came_in(context: Context, person: UUID) -> None:
     place = await here(context)
@@ -181,6 +192,19 @@ async def give_advance(context: Context, person: UUID, amount: int) -> None:
     await pay.give_advance(context, person, amount, place.opening_day)
     await audit.note(context, "advance.given", subject=person, amount=amount)
     context.changed("staff")
+
+
+async def set_overtime(context: Context, month: date, person: UUID, minutes: int) -> None:
+    if month > (await here(context)).opening_day:
+        raise refused("This month is still to come.")
+    _, slips = await pay_of(context, month)
+    if person not in {slip.person for slip in slips}:
+        raise not_found("This person")
+    if await pay.set_overtime(context, person, month, minutes):
+        hours = f"{round(minutes / 60, 2):g}"
+        after = {"month": staff.month_text(month), "hours": hours}
+        await audit.note(context, "overtime.set", subject=person, after=dict(after))
+        context.changed("staff")
 
 
 async def cost(context: Context, outlet: UUID, first: date, last: date) -> int | None:

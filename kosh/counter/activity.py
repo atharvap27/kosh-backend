@@ -119,10 +119,12 @@ WORDS: dict[str, tuple[Group, Callable[[Line], str]]] = {
     "person.removed": ("people", lambda line: f"Removed {line.person}"),
     "person.role": ("people", lambda line: f"{line.person} was {line.before['title']}, now {line.after['title']}"),
     "person.pin": ("people", lambda line: "Set their own PIN" if line.is_self else f"New PIN for {line.person}"),
+    "person.joined": ("people", lambda line: f"{line.person} joined on {line.after['day']}"),
     "person.pay": (
         "people", lambda line: f"Pay of {line.person} is {money(line.after['monthly'])} a month and {money(line.after['overtime'])} for an hour of overtime",
     ),
     "advance.given": ("people", lambda line: f"Advance of {money(line.amount)} for {line.person}"),
+    "overtime.set": ("people", lambda line: f"Overtime of {line.person} in {line.after['month']}: {line.after['hours']} hours"),
     "pay.approved": ("people", lambda line: f"Approved the pay for {line.after['month']}, {money(line.amount)}"),
     "pay.paid": ("people", lambda line: f"Pay for {line.after['month']}: {_how_many(line.after['people'])} marked {line.after['as']}"),
     "pay.exported": ("people", lambda line: f"Exported the pay for {line.after['month']}, {line.after['format']}"),

@@ -308,6 +308,8 @@ class PersonChange(Shape):
     # Null keeps what was entered before.
     monthly_pay: Paise | None = None
     overtime_pay: Paise | None = None
+    # Null keeps it. A new person joins today.
+    joined_on: date | None = None
 
 
 class Setup(Shape):

@@ -125,7 +125,7 @@ async def get_pay(context: Context, month: Month) -> shape.PayMonth:
                     update={"role": slip.title, "monthly_pay": slip.monthly_pay, "overtime_pay": slip.overtime_pay}
                 ),
                 base=slip.base, days_paid=slip.half_days / 2, days_in_month=staff.last_of(first).day,
-                overtime_hours=slip.overtime_minutes / 60, overtime=slip.overtime, advance=slip.advance,
+                overtime_hours=round(slip.overtime_minutes / 60, 2), overtime=slip.overtime, advance=slip.advance,
                 advance_on=slip.advance_on, to_pay=slip.to_pay, paid=slip.is_paid,
             )
             for slip in slips
@@ -133,6 +133,12 @@ async def get_pay(context: Context, month: Month) -> shape.PayMonth:
         approved_at=approved and milliseconds(approved), restaurant=place.details.name,
         place=f"{place.details.outlet}, {place.details.city}",
     )  # fmt: skip
+
+
+@router.put("/office/pay/{month}/overtime", status_code=204)
+@changes(sees_pay)
+async def set_overtime(context: Context, month: Month, body: shape.OvertimeChange) -> None:
+    await team.set_overtime(context, _first(month), body.person, body.minutes)
 
 
 @router.post("/office/pay/{month}/approve", status_code=204)

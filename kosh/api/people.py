@@ -32,6 +32,8 @@ async def save_person(context: Context, person: UUID, body: PersonChange) -> Non
     await people.save_person(context, person, body.outlet, body.name, body.role, body.mobile, body.pin)
     if body.monthly_pay is not None:
         await team.set_pay(context, person, body.monthly_pay, body.overtime_pay or 0)
+    if body.joined_on:
+        await team.set_joined(context, person, body.joined_on)
     context.changed("setup", "staff", "session")
 
 

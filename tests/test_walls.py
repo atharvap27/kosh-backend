@@ -175,6 +175,7 @@ WITHOUT_OWN_ID = {
     # test_staff.py tries this one, and the other addresses for staff, with people of another restaurant.
     "/api/office/pay/{month}/paid": "the same",
     "/api/office/pay/{month}/exports": "the same",
+    "/api/office/pay/{month}/overtime": "the same",
     "/api/tables/{table}/seat": "a name such as T1, looked up in the own outlet",
     "/api/tables/{table}/move": "the same",
     "/api/kots/{number}": "a number, looked up in the own outlet",
@@ -378,6 +379,7 @@ async def test_only_the_right_app_gets_in(restaurant, app, browser):
         "/api/office/stock": {"items": [item]}, "/api/office/wastage": {"itemId": ids["item"], "quantity": 1, "reason": "x"}, "/api/office/purchase-orders/cover": [],
         "/api/office/attendance": {"day": str(TODAY), "marks": {ids["person"]: "present"}}, "/api/office/shifts": {"person": ids["person"], "day": str(TODAY), "shift": "day"},
         "/api/office/pay/{month}/paid": {"people": [ids["person"]], "paid": True}, "/api/office/pay/{month}/exports": {"format": "excel"},
+        "/api/office/pay/{month}/overtime": {"person": ids["person"], "minutes": 60},
         "/api/office/advances": {"person": ids["person"], "amount": 100},
         "/api/office/sales-export/send": {"from": str(TODAY), "to": str(TODAY)}, "/api/office/exports": {"what": "bills", "from": "2026-01-01", "to": "2026-01-01", "format": "excel", "sheets": []},
     }  # fmt: skip

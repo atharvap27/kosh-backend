@@ -14,7 +14,7 @@ Everything that I add to your finished screens, one picture each. The plan is in
 | 13 to 17 | They follow from your answers 5, 6, 8 and 14 | Yes |
 | 18 | Three new lines in the roles table (question 13) | Yes |
 | 19 and 20 | Managers in the Back office, as your brief asks | Yes |
-| 21 to 23 | Found while building phase 5 | **Open** |
+| 21 to 23 | Found while building phase 5 | Yes, built in phase 5 |
 
 **Offers on WhatsApp need no new part.** The tick for "agreed to offers" and the Send button exist already.
 
@@ -169,11 +169,11 @@ The text on the kitchen screen is corrected too. Today it asks for paper KOTs, w
 
 ## Found while building phase 5
 
-These three are not built. They wait for your yes.
+You said yes to these three on 28 December 2026. They are built.
 
 ### 21. Overtime hours
 
-**Where:** Back office, Staff, Pay. **When:** someone worked longer. The column "Overtime" exists today, but nobody can enter the hours. Without this, overtime stays empty for a real restaurant.
+**Where:** Back office, Staff, Pay. **When:** someone worked longer. Until now nobody could enter hours for the column "Overtime". Once the pay is approved, the hours are locked.
 
 **Example:** Deepak stayed 9 hours longer in November. You enter 9, and ₹1,125 more is on the payslip.
 
@@ -183,7 +183,7 @@ These three are not built. They wait for your yes.
 
 ### 22. Joined on
 
-**Where:** Back office, Staff, a person. **When:** you add people who worked for you before Kosh. Today Kosh counts their pay from the day you added them.
+**Where:** Back office, Staff, a person. **When:** you add people who worked for you before Kosh. If you leave it as it is, Kosh counts their pay from the day you add them.
 
 **Example:** you start with Kosh on 10 January and add Pooja, who has worked for you since 2024. Without this field her pay for January starts on the 10th, unless you mark the days before by hand.
 

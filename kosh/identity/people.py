@@ -171,6 +171,10 @@ async def set_buzz(context: Context, person: UUID, buzz: bool) -> None:
     await context.tx.run("update identity.people set buzz = :buzz where id = :id", id=person, buzz=buzz)
 
 
+async def set_joined_on(context: Context, person: UUID, day: date) -> None:
+    await context.tx.run("update identity.people set joined_on = :day where id = :id", id=person, day=day)
+
+
 async def save_person(
     context: Context, person: UUID, outlet: UUID | None, name: str, title: str, mobile: str, pin: str | None
 ) -> None:

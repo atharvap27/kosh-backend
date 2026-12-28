@@ -64,7 +64,7 @@ It covers: cancelled dishes, discounts above the limit, printed bills that were 
 **Changed while building phase 5:**
 
 - Pay is only sent to the owner and to people with the right "See pay". Everyone else gets an empty value, not a hidden one.
-- An approved month is locked: its attendance, advances and payslips no longer change.
+- An approved month is locked: its attendance, overtime, advances and payslips no longer change.
 - Photos of suppliers' bills are private: the server checks the sign-in and the right "Manage stock and buying" each time. Photos for posters are open to anyone who has their address, like photos of dishes, because they are made for guests.
 - Offers go only to people with the tick, checked again when they go out, and to at most 250 people a day.
 

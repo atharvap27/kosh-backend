@@ -53,6 +53,10 @@ class Team:
         pay = await self.office.get(f"/office/pay/{month(of)}")
         return {line["person"]["id"]: line for line in pay["lines"]}
 
+    async def add_overtime(self, person, hours, of=LAST_MONTH):
+        body = {"person": person, "minutes": round(hours * 60)}
+        return await self.office.ask("PUT", f"/office/pay/{month(of)}/overtime", body)
+
     async def approve(self, of=LAST_MONTH):
         return await self.office.ask("POST", f"/office/pay/{month(of)}/approve", {})
 
@@ -92,6 +96,7 @@ async def test_only_days_that_began_and_people_who_work_here_can_be_marked(team,
     shift = {"person": stranger, "day": str(TODAY), "shift": "day"}
     assert (await team.office.ask("PUT", "/office/shifts", shift)).status_code == 404
     assert (await team.office.ask("POST", "/office/advances", {"person": stranger, "amount": 100})).status_code == 404
+    assert (await team.add_overtime(stranger, 2)).status_code == 404
     paid = {"people": [stranger], "paid": True}
     assert (await team.office.ask("PUT", f"/office/pay/{month(LAST_MONTH)}/paid", paid)).status_code == 404
 
@@ -156,10 +161,9 @@ async def test_pay_follows_the_days_until_it_is_approved(team):
     await team.everyone_has_pay()
     await team.mark(LAST_MONTH, sunita="absent")
     await team.mark(LAST_MONTH + timedelta(days=1), sunita="half")
-    await team.run(
-        "insert into staff.overtime select restaurant_id, id, :month, 390 from identity.people where id = :id",
-        month=LAST_MONTH, id=uuid.UUID(team.sunita),
-    )  # fmt: skip
+    # The second time replaces the first, and sending it again changes nothing.
+    for hours in (3, 6.5, 6.5):
+        assert (await team.add_overtime(team.sunita, hours)).is_success
     line = (await team.lines())[team.sunita]
     base = round(19000 * (DAYS - 1.5) / DAYS) * 100
     assert (line["daysPaid"], line["daysInMonth"], line["base"]) == (DAYS - 1.5, DAYS, base)
@@ -172,6 +176,8 @@ async def test_pay_follows_the_days_until_it_is_approved(team):
         assert (await team.approve()).is_success
     locked = await problem(await team.mark(LAST_MONTH, sunita="present"))
     assert locked["detail"].endswith("is approved, so its days are locked.")
+    locked = await problem(await team.add_overtime(team.sunita, 9))
+    assert locked["detail"].endswith("is approved, so its overtime is locked.")
     # A raise counts from the next month that is open.
     await team.set_pay(team.sunita, "Sunita Pawar", "Manager", 2100000, 12000, mobile="9822000101")
     kept = (await team.lines())[team.sunita]
@@ -191,6 +197,42 @@ async def test_pay_follows_the_days_until_it_is_approved(team):
     assert said[0] == f"Exported the pay for {name}, bank file"
     assert said[1:3] == [f"Pay for {name}: 1 person marked not paid", f"Pay for {name}: 4 people marked paid"]
     assert "Pay of Sunita Pawar is ₹21,000 a month and ₹120 for an hour of overtime" in said
+    assert [line for line in said if line.startswith("Overtime")] == [
+        f"Overtime of Sunita Pawar in {name}: {hours} hours" for hours in ("6.5", "3")
+    ]
+
+
+async def test_overtime_is_for_months_that_began_and_people_who_were_there(team):
+    await team.everyone_has_pay()
+    ahead = last_of(TODAY) + timedelta(days=1)
+    assert (await problem(await team.add_overtime(team.sunita, 1, ahead)))["detail"] == "This month is still to come."
+    assert (await team.add_overtime(team.sunita, 1.25, TODAY)).is_success
+    assert (await team.lines(TODAY))[team.sunita]["overtimeHours"] == 1.25
+    for hours in (-1, 800):
+        await problem(await team.add_overtime(team.sunita, hours), "wrong-input")
+    assert (await team.add_overtime(team.sunita, 0, TODAY)).is_success
+    assert (await team.lines(TODAY))[team.sunita]["overtime"] == 0
+
+
+async def test_days_before_someone_joined_are_not_paid(team):
+    await team.everyone_has_pay()
+    joined = LAST_MONTH + timedelta(days=9)
+    await team.set_pay(team.sunita, "Sunita Pawar", "Cashier", 1900000, joinedOn=str(joined))
+    assert (await team.lines())[team.sunita]["daysPaid"] == DAYS - 9
+    assert team.sunita not in await team.lines(BEFORE)
+    assert (await team.add_overtime(team.sunita, 2, BEFORE)).status_code == 404
+    # A change without the date keeps it, and the same date is no news.
+    await team.set_pay(team.sunita, "Sunita Pawar", "Cashier", 1900000)
+    await team.set_pay(team.sunita, "Sunita Pawar", "Cashier", 1900000, joinedOn=str(joined))
+    [person] = [each for each in await team.office.get("/office/people") if each["id"] == team.sunita]
+    assert person["joinedOn"] == str(joined)
+    said = [line["what"] for line in (await team.office.get("/office/activity?group=people"))["lines"]]
+    assert [line for line in said if "joined on" in line] == [f"Sunita Pawar joined on {joined.day} {joined:%B %Y}"]
+
+    body = {"name": "Sunita Pawar", "role": "Cashier", "mobile": "", "pin": None}
+    later = body | {"joinedOn": str(TODAY + timedelta(days=2))}
+    refused = await problem(await team.office.ask("PUT", f"/people/{team.sunita}", later))
+    assert refused["detail"] == "This day is still to come."
 
 
 async def test_an_advance_that_is_more_than_the_pay_goes_on_to_the_next_month(team):

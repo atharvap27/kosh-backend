@@ -267,7 +267,7 @@ A supplier's order becomes "confirmed" only when someone says so. Nobody confirm
 | Function | Endpoint | Who | Topic |
 |---|---|---|---|
 | `getPeople` | `GET /office/people`. Pay is only in it for people with the right *pay* | office: roster | staff |
-| `saveStaff`, `removeStaff`, `setPin` | `PUT` and `DELETE /people/{id}`, `PUT /people/{id}/pin` | owner | staff |
+| `saveStaff`, `removeStaff`, `setPin` | `PUT` (also the day someone joined) and `DELETE /people/{id}`, `PUT /people/{id}/pin` | owner | staff |
 | `setOfficeAccess` (new) | `PUT /people/{id}/office-access`: the manager switch. Off signs the manager out at once | owner | staff, session |
 | `getActivity` (new) | `GET /office/activity`: who did what | owner | office |
 | `getAttendance`, `markAttendance` | `GET` and `PUT /office/attendance` | office: roster | staff |
@@ -275,11 +275,12 @@ A supplier's order becomes "confirmed" only when someone says so. Nobody confirm
 | `copyLastWeek`, `publishRoster` | `POST /office/rosters/{monday}/copy`, `/publish` | office: roster | staff, messages |
 | `getPay` | `GET /office/pay/{month}` | office: pay | staff |
 | `approvePay`, `markPaid`, `giveAdvance` | `POST /office/pay/{month}/approve`, `PUT .../paid`, `POST /office/advances` | office: pay | staff |
+| `setOvertime` (new) | `PUT /office/pay/{month}/overtime`: the hours of one person in the whole month, until the pay is approved | office: pay | staff |
 | `exportPay`, `getBankFile` | The app makes the files. `POST /office/pay/{month}/exports` writes down who did it | office: pay | none |
 | `getPayslip`, `sendPayslip` | From `GET /office/pay/{month}`, `POST .../payslips/{person}/send` | office: pay | messages |
 | `getRoles`, `getRoleNames` | `GET /office/roles` | office: any | staff |
 | `saveRoles` | `PUT /office/roles` | owner | staff |
-| `fixRoster`, `shiftText`, `payMonths`, `roleNames`, `attendanceNames`, `weekText` | Stays in the app | | |
+| `fixRoster`, `shiftText`, `payMonths`, `overtimeAmount`, `roleNames`, `attendanceNames`, `weekText` | Stays in the app | | |
 
 ## Back office: customers
 
@@ -303,7 +304,7 @@ All need the right *customers*. All writes send the topic `promote`.
 | Function | Endpoint |
 |---|---|
 | `getPromote`, `getPost`, `getPosterDishes`, `startPost` | `GET /office/promote`: the posts, the dishes for a poster, and how many people agreed to offers |
-| `writePost`, `changeCaption`, `captionChanges`, `channelNames` | Stays in the app: the words follow the offer that the owner typed. Writing with Gemini comes in phase 6 |
+| `writePost`, `changeCaption`, `captionChanges`, `captionOf`, `channelNames` | Stays in the app: the words follow the offer that the owner typed. Writing with Gemini comes in phase 6 |
 | `savePost`, `deletePost` | `PUT` and `DELETE /office/posts/{id}`. A photo goes to `POST /office/posts/photos` first |
 | `publishPost`, `unschedulePost` | `POST /office/posts/{id}/publish` with a time or right away, `/unschedule`. Only WhatsApp can be chosen. The answer says whether messages leave Kosh. Today they never do, and the screen says "Only saved" |
 | `refuseOffer`, `bringBackOffers` | Phase 6, with the ideas: `POST /office/offers/{id}/refuse`, `/office/offers/restore` |

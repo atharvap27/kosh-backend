@@ -216,6 +216,19 @@ async def give_advance(context: Context, person: UUID, amount: int, day: date) -
     await _write_advance(context, person, "given", amount, day)
 
 
+async def set_overtime(context: Context, person: UUID, month: date, minutes: int) -> bool:
+    """The hours of the whole month, in place of those that were there. Whether anything changed."""
+    if await staff.approved_at(context, month):
+        raise refused(f"Pay for {month_text(month)} is approved, so its overtime is locked.")
+    return bool(
+        await context.tx.run(
+            "insert into staff.overtime (restaurant_id, person_id, month, minutes) values (:restaurant, :person, :month, :minutes)"
+            " on conflict (person_id, month) do update set minutes = excluded.minutes where overtime.minutes <> excluded.minutes",
+            restaurant=context.restaurant_id, person=person, month=month, minutes=minutes,
+        )
+    )  # fmt: skip
+
+
 async def mark_paid(context: Context, month: date, people: Sequence[UUID], *, paid: bool) -> list[UUID]:
     """Whose payslip changed."""
     asked = {"outlet": context.outlet_id, "month": month, "people": list(people)}

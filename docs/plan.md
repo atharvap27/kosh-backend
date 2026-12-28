@@ -333,7 +333,7 @@ This is without the time that a sleeping server needs to wake up, and with drawn
 
 Lists load a small copy of each photo, which the server makes when the photo is added.
 
-**Measured in phase 5,** again with the laptop on battery: the guest menu opens in 2.6 s, and everything else is within its limit except one. **"Add a dish" took 0.10 to 0.14 s, and 0.1 s is allowed.** The version of phase 4 needed 0.11 to 0.13 s on the same day, so phase 5 did not make it slower. It has to be measured again with the charger plugged in.
+**Measured in phase 5,** with the laptop on battery, on two days. Everything is within its limit except two values that change from one measurement to the next. **"Add a dish"** took 0.10 to 0.14 s on the first day and 0.05 s on the second (0.1 s is allowed). **The guest menu on 4G** opened in 2.6 s on the first day and in 3.0 to 3.4 s on the second (3 s are allowed), with exactly the same guest app. Both have to be measured again with the charger plugged in.
 
 **The trial with 1,500 bills: yes, a browser can keep them.** Each bill was saved in about 3 ms, all 1,500 needed 6 MB, and all were there after the browser was closed and opened again. Two things are left for phase 7. The browser did not promise to keep the data when the disk is full, and a real power cut was not tried.
 
@@ -349,7 +349,7 @@ The order stays. The size changes in two places: phase 2 grows a little, and pha
 | 2 (approved, online) | Counter, kitchen, floor, payments, day close | A series per till, cancel and replace, approvals per action, "Needs checking" list, commands counted per till. Trial: can a browser keep 1,500 bills? | J2, J4 | Largest |
 | 3 (approved, merged) | Guest | Limits on orders, message after 5 minutes | J7 | Medium |
 | 4 (approved, merged) | Back office for the daily work | The list of who did what as a page, late bills in the day report. One more test: a refund after a complaint | J1 by typing, J6 by hand | Large |
-| 5 (built, waits for your yes) | The rest of the Back office | none | J5 without AI | Large |
+| 5 (approved, merged) | The rest of the Back office | none | J5 without AI | Large |
 | 6 | AI | 95% tests, limits, quoted text | J1 by photo, J5, J6 and J8 with AI | Medium |
 | 7 | Offline and Windows, in two steps: **7a** web Counter, captain and kitchen, **7b** Windows apps | Catching up, missing bills, taking over a table, old versions | J3 | Large, was medium |
 | 8 | Final check | Restore test, load test, cleaning old data, all journeys again | all | Medium |
