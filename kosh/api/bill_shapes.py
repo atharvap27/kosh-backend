@@ -165,6 +165,8 @@ class Bill(Shape):
     # The guests left without paying.
     unpaid: bool
     offline_till: OfflineTill | None
+    # It takes the place of a printed bill. If its total is lower than this, a manager has to agree.
+    least_total: int | None
 
 
 # ---------- a bill as a till made it, also without a connection

@@ -13,6 +13,7 @@ from kosh.core.context import Context
 from kosh.core.problems import not_found
 from kosh.core.times import milliseconds
 from kosh.counter import Here
+from kosh.counter.bills import least_totals
 from kosh.identity import devices, people
 from kosh.orders import Order
 
@@ -49,6 +50,7 @@ async def bills(context: Context, found: Sequence[Order]) -> list[shape.Bill]:
         _known(each for order in found for each in (order.captain_id, order.asked_by, order.held_by, order.closed_by)),
     )
     guests = await customers.by_ids(context, _known(order.customer_id for order in found))
+    least = await least_totals(context, ids)
     silent = await devices.silent(context, _known(order.till_id for order in found if order.state == "open"))
     return [
         _bill(
@@ -61,6 +63,7 @@ async def bills(context: Context, found: Sequence[Order]) -> list[shape.Bill]:
             names,
             guests,
             silent.get(order.till_id) if order.till_id else None,
+            least.get(order.id),
         )
         for order in found
     ]
@@ -73,7 +76,7 @@ def _known(ids: Any) -> list[UUID]:
 def _bill(
     order: Order, number: str, printed: Row[Any] | None, paid: Sequence[Row[Any]], parts: Sequence[billing.Part],
     tables: dict[UUID, str], names: dict[UUID, str], guests: dict[UUID, Row[Any]],
-    silent: Row[Any] | None,
+    silent: Row[Any] | None, least: int | None,
 ) -> shape.Bill:  # fmt: skip
     asked = (
         shape.Asked(at=milliseconds(order.asked_at), by=_get(names, order.asked_by), pay_by=order.asked_pay_by)
@@ -112,6 +115,7 @@ def _bill(
         paid_at=milliseconds(order.closed_at) if order.state == "closed" else None, paid_by=_get(names, order.closed_by),
         unpaid=bool(printed and printed.state == "unpaid"),
         offline_till=shape.OfflineTill(name=silent.name, since=milliseconds(silent.last_seen_at)) if silent else None,
+        least_total=least,
     )  # fmt: skip
 
 

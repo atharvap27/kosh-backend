@@ -152,6 +152,24 @@ async def test_signing_in_and_agreeing_without_a_connection(place, alone, restau
     assert "Kavita Joshi" in log or "Kavita" in log
 
 
+async def test_a_manager_who_agreed_online_is_not_shown_as_offline(place, alone, admin_rows):
+    """The server counts wrong PINs whenever it can. The change itself comes a moment later, from the till's line."""
+    bill = alone.start("Dal")
+    alone.cook(bill)
+    await alone.send()
+    approval = (await place.agree("cancel-dish", bill["id"], 20000))["X-Kosh-Approval"]
+    parts = [approval, "cancel-dish", "20000"]
+    given = {"id": approval, "person": place.manager, "action": "cancel-dish", "amount": 20000}
+    body = {"quantity": 1, "reason": "Ordered by mistake", "wasted": True, "left": 0}
+    line = {"bill": bill["id"], "line": bill["lines"][0]["id"]}
+    alone.do("cancel_dish", line, body, approvals=[given | {"proof": alone.proof(place.manager, "9876", parts)}])
+    assert (await alone.send())["setAside"] == [] and await checks(place) == []
+    rows = await admin_rows(
+        "select was_offline, used_at is not null as used from identity.approvals where id = '" + approval + "'"
+    )
+    assert [(row.was_offline, row.used) for row in rows] == [(False, True)]
+
+
 async def test_what_was_not_allowed_is_marked(place, alone):
     bill = alone.start("Dal")
     alone.cook(bill)

@@ -613,18 +613,29 @@ def _share_discount(order: Order, value: int | None) -> None:
 
 
 # ---------- the legal bill
+async def _of_others(context: Context, order_id: UUID, old: billing.Replaced) -> int:
+    """What the other new bills come to that take the place of the same printed ones."""
+    others = {each: bill.total for each, bill in (await billing.current_bills(context, old.orders)).items()}
+    open_ones = await orders.find(context, [each for each in old.orders if each not in others and each != order_id])
+    return sum(others.values()) + sum(totals_of(each).total for each in open_ones if each.state == "open")
+
+
+async def least_totals(context: Context, order_ids: Sequence[UUID]) -> dict[UUID, int]:
+    """Below this, a manager has to agree before the bill is printed. A till must know it also when it is alone."""
+    found = {}
+    for order_id in await billing.replacing(context, order_ids):
+        old = await billing.replaced_by(context, order_id)
+        if old:
+            found[order_id] = max(0, old.old_total - await _of_others(context, order_id, old))
+    return found
+
+
 async def check_lower_total(context: Context, order: Order) -> None:
     """If this order takes the place of a printed bill, all new ones together may only be lower if a manager agrees."""
     old = await billing.replaced_by(context, order.id)
     if old is None:
         return
-    others = {each: bill.total for each, bill in (await billing.current_bills(context, old.orders)).items()}
-    open_ones = await orders.find(context, [each for each in old.orders if each not in others and each != order.id])
-    new_total = (
-        totals_of(order).total
-        + sum(others.values())
-        + sum(totals_of(each).total for each in open_ones if each.state == "open")
-    )
+    new_total = totals_of(order).total + await _of_others(context, order.id, old)
     approval = None
     if new_total < old.old_total:
         lower_by = old.old_total - new_total

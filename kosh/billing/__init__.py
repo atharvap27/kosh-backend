@@ -399,6 +399,15 @@ async def replaced_by(context: Context, order_id: UUID) -> Replaced | None:
     return Replaced(list(old), sum(row.total for row in old.values()), sorted({row.order_id for row in rows}))
 
 
+async def replacing(context: Context, orders: Sequence[UUID]) -> list[UUID]:
+    """Those of these orders that take the place of a printed bill and have no bill of their own yet."""
+    rows = await context.tx.all(
+        "select distinct order_id from billing.bill_replacements where order_id = any(:ids) and new_bill_id is null",
+        ids=list(orders),
+    )
+    return [row.order_id for row in rows]
+
+
 async def note_new_total(context: Context, old_bills: Sequence[UUID], total: int, approval: UUID | None) -> None:
     await context.tx.run(
         "update billing.bill_numbers set new_total = :total, approval_id = coalesce(approval_id, :approval)"

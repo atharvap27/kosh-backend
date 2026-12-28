@@ -109,12 +109,14 @@ async def _agreed_at_till(context: Context, action: Action, subject: UUID | None
         )  # fmt: skip
         if used:
             return used
+    # The till asked the server if it could, so the approval may be here already.
     for given in context.sent.approvals if context.sent else ():
         if given.action == action and given.amount >= amount and await _is_right(context, given, action):
             await context.tx.run(
                 "insert into identity.approvals (id, restaurant_id, outlet_id, action, subject_id, amount, asked_by, approver_id,"
                 " device_id, used_at, was_offline) values (:id, :restaurant, :outlet, :action, :subject, :amount, :asked, :approver,"
-                " :device, core.at(), true) on conflict (id) do nothing",
+                " :device, core.at(), true) on conflict (id) do update set used_at = core.at()"
+                " where approvals.device_id = excluded.device_id",
                 id=given.id, restaurant=context.restaurant_id, outlet=context.outlet, action=action, subject=subject,
                 amount=given.amount, asked=context.person or given.person, approver=given.person, device=context.device,
             )  # fmt: skip
