@@ -1,16 +1,14 @@
 """The reports of the Back office, and the file for the GST portal."""
 
-from datetime import datetime, timedelta
-from zoneinfo import ZoneInfo
+from datetime import timedelta
 
 import pytest
 
 from kosh.billing.gst import is_gstin
 from tests.conftest import problem
-from tests.test_sales import DAYS, TODAY, give_back
+from tests.test_sales import CALENDAR, DAYS, TODAY, give_back
 
 # GST goes by the date on the bill. After midnight that is a day later than the business day.
-CALENDAR = datetime.now(ZoneInfo("Asia/Kolkata")).date()
 TAX_DAYS = f"from={CALENDAR}&to={CALENDAR}"
 
 

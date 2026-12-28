@@ -107,6 +107,17 @@ async def test_tickets_that_came_late(place, alone):
     assert tickets[kots[1]]["sentAt"] < time.time() * 1000 - HOUR + 60_000
 
 
+async def test_a_request_for_a_bill_that_was_paid_meanwhile_troubles_nobody(place, admin_rows):
+    phone = await OfflineTill.of(place, place.phone, person=place.captain)
+    bill = await place.start("Lassi")
+    phone.do("ask_for_bill", {"bill": bill["id"]})
+    phone.do("stop_asking_for_bill", {"bill": bill["id"]})
+    phone.do("ask_for_bill", {"bill": bill["id"]})
+    await place.till.do("POST", f"/bills/{bill['id']}/payments", {"mode": "cash", "amount": 8400, "proof": {}})
+    assert (await phone.send())["setAside"] == []
+    assert await admin_rows(f"select 1 from core.checks where subject_id = '{bill['id']}'") == []
+
+
 async def test_the_kitchen_screen_and_a_captain_catch_up(place):
     bill = await place.seat("T1", "Dal")
     kot = await place.phone.do("POST", f"/bills/{bill['id']}/kots", {})
@@ -148,8 +159,8 @@ async def test_signing_in_and_agreeing_without_a_connection(place, alone, restau
     assert await checks(place) == []
     place.till.http.headers["X-Kosh-Session"] = key
     assert (await place.till.get("/till/session"))["session"]["staff"]["name"] == "Ravi More"
-    log = str(await place.restaurant.office.get("/office/activity"))
-    assert "Kavita Joshi" in log or "Kavita" in log
+    agreed = [line for line in (await place.restaurant.office.get("/office/activity"))["lines"] if line["agreedBy"]]
+    assert [(line["agreedBy"].split()[0], line["agreedOffline"]) for line in agreed] == [("Kavita", True)]
 
 
 async def test_a_manager_who_agreed_online_is_not_shown_as_offline(place, alone, admin_rows):
@@ -168,6 +179,7 @@ async def test_a_manager_who_agreed_online_is_not_shown_as_offline(place, alone,
         "select was_offline, used_at is not null as used from identity.approvals where id = '" + approval + "'"
     )
     assert [(row.was_offline, row.used) for row in rows] == [(False, True)]
+    assert not any(line["agreedOffline"] for line in (await place.restaurant.office.get("/office/activity"))["lines"])
 
 
 async def test_what_was_not_allowed_is_marked(place, alone):
@@ -180,8 +192,11 @@ async def test_what_was_not_allowed_is_marked(place, alone):
     alone.by = place.captain
     other = alone.start("Naan")
     assert (await alone.send())["setAside"] == []
-    found = {(each["kind"], each["sale"]) for each in await checks(place)}
-    assert found == {("not-allowed", bill["id"]), ("not-allowed", other["id"])}
+    found = {each["sale"]: each for each in await checks(place)}
+    assert found.keys() == {bill["id"], other["id"]} and {each["kind"] for each in found.values()} == {"not-allowed"}
+    # The owner reads who did it, and where.
+    assert found[bill["id"]]["by"] != found[other["id"]]["by"]
+    assert found[bill["id"]]["till"] == found[other["id"]]["till"] != ""
     # Both changes happened all the same.
     assert [each["lines"] for each in await place.till.get("/bills?state=open") if each["id"] == bill["id"]] == [[]]
 
@@ -427,6 +442,8 @@ async def test_a_device_keeps_only_what_it_may_know(place, alone):
         for people in (alone.copy["people"], phone["people"])
     ]
     assert both[0] != both[1]
+    # The tax code of restaurant service is on every bill, also if the owner never typed one.
+    assert {each["hsn"] for each in alone.copy["dishes"]} == {"996331"}
 
 
 async def test_a_restored_backup_gets_the_changes_again(place, alone, admin):

@@ -82,7 +82,7 @@ The tables are in [data-model.md](data-model.md).
 | Live updates | WebSocket, not server-sent events | A browser allows only 6 open server-sent streams per address. On the laptop all apps share one address, so a few tabs would block each other |
 | "Online" | Means the server answered in the last 10 seconds | True on a laptop without internet too |
 | Four apps, one address | Each app has its own sign-in cookie, and each request says which app it comes from | Otherwise signing in to one app would mix with another |
-| Windows apps | They call the server directly and keep their sign-in key in Windows' own store | Cookies do not work well there |
+| Windows apps | The screens ask the program, and the program asks the server. It keeps the key of the device in Windows' own store, where no script of the screens can read it | Cookies do not work well there |
 | Jobs | Saved in the database first, then handed to Redis. Beat looks for forgotten ones every few seconds | An empty Redis loses nothing |
 | Files and prints | The server makes PDF and Excel files | Files made in the browser lose Hindi and the ₹ sign today |
 | Offline (phase 7) | The Counter saves first and sends afterwards, on the web and in Windows ([offline.md](offline.md)). The bill rules it needs are already in the front end | One solution for both |
@@ -349,7 +349,22 @@ Lists load a small copy of each photo, which the server makes when the photo is 
 
 Google's package adds 23 MB to the worker, which leaves room on the laptop and on Render.
 
-**The trial with 1,500 bills: yes, a browser can keep them.** Each bill was saved in about 3 ms, all 1,500 needed 6 MB, and all were there after the browser was closed and opened again. Two things are left for phase 7. The browser did not promise to keep the data when the disk is full, and a real power cut was not tried.
+**The trial with 1,500 bills: yes, a browser can keep them.** Each bill was saved in about 3 ms, all 1,500 needed 6 MB, and all were there after the browser was closed and opened again. The browser did not promise to keep the data when the disk is full, so Kosh asks for it at every start since phase 7. A real power cut was not tried.
+
+**Measured in phase 7,** with the charger plugged in:
+
+| Target | Allowed | Measured |
+|---|---|---|
+| Counter opens | 5 s | 0.3 s |
+| Add a dish | 0.1 s | 0.01 to 0.05 s. The till no longer waits for the server |
+| Bill saved as PDF | 2 s | 0.2 s |
+| Order shows in the kitchen | 2 s | 0.5 s |
+| 500 changes arrive after an outage | 60 s | 22 s |
+| 1,500 bills made without internet | none is lost or counted twice | All arrived once, also after the browser was closed and opened in between. A dish took 0.015 s, and 0.005 s while they were sent. This was one quick run, not a real day of 16 hours |
+| Guest menu with 15 photos opens on 4G | 3 s | **Not reached: 3.0 to 3.3 s** |
+| The same on a weak 4G connection | no target | about 4.1 s |
+
+**Why the guest menu is too slow.** Phase 7 did not cause it: the guest app from before phase 7 took just as long. Loading needs under 1 s. The rest is the work of a slow phone, about 1 s to start the app and 1 s to draw the menu. Loading the letters earlier saves 0.2 s on 4G but costs 0.45 s on a weak connection, so it stays as it is. The next thing to try, in phase 8, is to ask the server for the menu while the app is still starting. That should save about 0.3 s on every connection. Until then, this one test fails.
 
 A last one needs people, not tests: a new cashier takes 10 orders alone after 30 minutes of explanation. Please try this with someone in phase 8.
 
@@ -364,11 +379,11 @@ The order stays. The size changes in two places: phase 2 grows a little, and pha
 | 3 (approved, merged) | Guest | Limits on orders, message after 5 minutes | J7 | Medium |
 | 4 (approved, merged) | Back office for the daily work | The list of who did what as a page, late bills in the day report. One more test: a refund after a complaint | J1 by typing, J6 by hand | Large |
 | 5 (approved, merged) | The rest of the Back office | none | J5 without AI | Large |
-| 6 (built, waits for your yes) | AI | 95% tests, limits, quoted text | J1 by photo, J5, J6 and J8 with AI | Medium |
-| 7 | Offline and Windows, in two steps: **7a** web Counter, captain and kitchen, **7b** Windows apps | Catching up, missing bills, taking over a table, old versions | J3 | Large, was medium |
-| 8 | Final check | Restore test, load test, cleaning old data, all journeys again | all | Medium |
+| 6 (approved, online) | AI | 95% tests, limits, quoted text | J1 by photo, J5, J6 and J8 with AI | Medium |
+| 7 (built, waits for your yes) | Offline and Windows, in two steps: **7a** web Counter, captain and kitchen, **7b** Windows apps | Catching up, missing bills, taking over a table, old versions | J3 | Large, was medium |
+| 8 | Final check | Restore test, load test, cleaning old data, all journeys again. A content policy for the web apps, as the Windows apps have. The guest menu within 3 s on 4G. Updates of the Windows apps | all | Medium |
 
-**Until phase 7, live mode needs a connection.** If it breaks before that, the Counter says so and stops. Sample mode stays as it is.
+**Since phase 7** the Counter, the captains and the kitchen go on without a connection. Sample mode stays as it is.
 
 **The journeys.** Each one is an automatic test, and also a list for you to try by hand.
 

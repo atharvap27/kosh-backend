@@ -94,12 +94,12 @@ async def changing(context: Context, order_id: UUID) -> AsyncIterator[Order]:
     context.changed("bills")
 
 
-async def _lock(context: Context, order_id: UUID) -> Order:
+async def _lock(context: Context, order_id: UUID, *, also_closed: bool = False) -> Order:
     """What a till adds to a bill that someone else closed meanwhile is on the bill for the rest."""
     rest = rest_of(order_id)
     if context.sent and any(order.state == "open" for order in await orders.find(context, [rest])):
         return await orders.lock(context, rest)
-    return await orders.lock(context, order_id)
+    return await orders.lock(context, order_id, also_closed=also_closed)
 
 
 def rest_of(order_id: UUID) -> UUID:
@@ -378,7 +378,14 @@ async def resume(context: Context, order_id: UUID) -> None:
         order.held_at = order.held_by = order.hold_reason = None
 
 
+async def _was_paid_meanwhile(context: Context, order_id: UUID) -> bool:
+    """A request that came late. Nobody waits for that bill any more, so there is nothing to do or to tell."""
+    return bool(context.sent) and (await _lock(context, order_id, also_closed=True)).state == "closed"
+
+
 async def ask_for_bill(context: Context, order_id: UUID) -> None:
+    if await _was_paid_meanwhile(context, order_id):
+        return
     async with changing(context, order_id) as order:
         if order.unsent:
             raise refused("Send the new dishes to the kitchen first.")
@@ -386,6 +393,8 @@ async def ask_for_bill(context: Context, order_id: UUID) -> None:
 
 
 async def stop_asking(context: Context, order_id: UUID) -> None:
+    if await _was_paid_meanwhile(context, order_id):
+        return
     async with changing(context, order_id) as order:
         order.asked_at = order.asked_by = order.asked_pay_by = None
 

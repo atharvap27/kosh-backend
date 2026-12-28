@@ -47,7 +47,7 @@ async def get_day(context: Context) -> shape.DayState:
 
 
 @router.post("/day/allow", status_code=204)
-@changes(till, waits=True)
+@changes(till)
 async def let_close_day(context: Context) -> None:
     """After a manager agreed that this person closes the day."""
     await day.let_close(context)

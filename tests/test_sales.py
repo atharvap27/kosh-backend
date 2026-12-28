@@ -7,6 +7,8 @@ import pytest
 
 from tests.conftest import problem
 
+CALENDAR = datetime.now(ZoneInfo("Asia/Kolkata")).date()
+# The day that a sale counts for: until 5 am it is still the evening before.
 TODAY = (datetime.now(ZoneInfo("Asia/Kolkata")) - timedelta(hours=5)).date()
 DAYS = f"from={TODAY}&to={TODAY}"
 BOTH = f"{DAYS}&beforeFrom={TODAY - timedelta(days=1)}&beforeTo={TODAY - timedelta(days=1)}"

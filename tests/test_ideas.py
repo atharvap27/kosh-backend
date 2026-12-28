@@ -12,7 +12,7 @@ from kosh.counter import store as steps
 from kosh.demo.ids import demo_id
 from tests.conftest import problem
 from tests.test_ai import id_of
-from tests.test_sales import BOTH, TODAY
+from tests.test_sales import BOTH, CALENDAR, TODAY
 from tests.test_stock import KG, Store
 
 
@@ -171,7 +171,8 @@ async def test_less_is_ordered_of_what_is_thrown_away(place, office, database, a
     store = await Store(place).fill()
     await place.pay(await place.start("Naan"), 5300)
     await move(admin, 28)
-    tomorrow = TODAY + timedelta(days=1)
+    # The supplier comes on the next calendar day.
+    tomorrow = CALENDAR + timedelta(days=1)
     for _ in range(4):
         wasted = {"itemId": store.paneer, "quantity": 2 * KG, "reason": "Spoiled"}
         await office.do("POST", f"/office/stock/{store.paneer}/adjust", {"thereIs": 9 * KG, "reason": "Counted"})
@@ -180,7 +181,9 @@ async def test_less_is_ordered_of_what_is_thrown_away(place, office, database, a
         await admin("update stock.entries set business_day = business_day - 7 where kind = 'waste'")
         await admin("alter table stock.entries enable trigger all")
     await admin("alter table stock.entries disable trigger all")
-    await admin("update stock.entries set business_day = business_day + 1 where kind = 'waste'")
+    await admin(
+        f"update stock.entries set business_day = business_day + {(tomorrow - TODAY).days} where kind = 'waste'"
+    )
     await admin("alter table stock.entries enable trigger all")
     assert await look(place, database) == 1
     [idea] = await waiting(office)

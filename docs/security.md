@@ -41,7 +41,7 @@ Who can do what, what could go wrong, and how customer data is handled. The plan
 - An approval counts **once, for one action**: this discount on this bill, or this dish cancelled. If the discount is typed again, or another bill is meant, it does not count.
 - It ends after 2 minutes. It saves who asked, who agreed, the amount and the device.
 - The cashier chooses who agrees: a manager or the owner. That person types their PIN on the same device. Approving from another phone comes later (OA-30).
-- An approval that a till checked offline is saved and shown as "approved offline".
+- An approval that a till checked offline is saved, and shows "offline" beside the name under "Who did what".
 
 ## 4. Removing a device
 
@@ -67,6 +67,14 @@ It covers: cancelled dishes, discounts above the limit, printed bills that were 
 - An approved month is locked: its attendance, overtime, advances and payslips no longer change.
 - Photos of suppliers' bills are private: the server checks the sign-in and the right "Manage stock and buying" each time. Photos for posters are open to anyone who has their address, like photos of dishes, because they are made for guests.
 - Offers go only to people with the tick, checked again when they go out, and to at most 250 people a day.
+
+**Changed while building phase 7:**
+
+- A till keeps the open day and the 7 days before it in its own database, with the names and numbers on those bills. Everything else about customers stays on the server.
+- Each device gets its own form of the PINs, only of people who may use it. It checks a PIN with it when there is no connection, and proves to the server afterwards that the PIN was right. The PIN itself is never saved or sent later.
+- A change that the server could not do is kept for support without keys, proofs, mobile numbers and card details.
+- The Windows apps show only their own screens. Their web part may talk only to Kosh. The key of the device is in the Windows Credential Manager, for that Windows user.
+- `KOSH_ADDRESS` can point a Windows app only to this same computer, for trying things out. Every other address is ignored.
 
 ## 6. How staff could steal, and what stops or shows it
 
@@ -97,7 +105,7 @@ It covers: cancelled dishes, discounts above the limit, printed bills that were 
 | Text on a screen that runs as code | All text is shown as plain text, and a strict content policy |
 | A dangerous file | Size and type checks. Files are read, never run |
 | A key in Git or in a log | A check before each push. Logs hide keys, codes, PINs and mobile numbers |
-| Too many requests | Now 1,200 a minute per internet address, because all devices of a restaurant share one. Limits per person, and a higher one for a till that catches up after an outage, come in phase 7 |
+| Too many requests | Now 1,200 a minute per internet address, because all devices of a restaurant share one. A till that catches up after an outage stays far below it, because it sends up to 200 changes in one request |
 
 These limits are settings. We check them again after the first load test.
 

@@ -359,6 +359,7 @@ class Activity(Shape):
     who: str
     what: str
     agreed_by: str
+    agreed_offline: bool
     # Such as "Till 1" or "Back office".
     place: str
 

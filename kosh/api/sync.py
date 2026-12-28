@@ -17,6 +17,7 @@ from kosh.api.access import app_of, biller, cook, cookie_of, device, staff, till
 from kosh.api.convert import dish, rights_shape, staff_member
 from kosh.api.devices import KITCHEN_TITLES
 from kosh.api.routing import WAITING, Endpoint, Enter, database_of, reads
+from kosh.billing import RESTAURANT_SERVICE
 from kosh.billing.states import place_of_supply
 from kosh.core import checks, commands, live
 from kosh.core.context import CheckedPin, Context, GivenNumber, Sent
@@ -179,11 +180,9 @@ async def _check_person(context: Context, enter: Enter, command: shape.Command, 
 
 
 def _person_here(context: Context, person: UUID) -> UUID:
-    return (
-        catching_up.missing_id(person, 0)
-        if context.device is None
-        else catching_up.missing_id(context.device, person.int)
-    )
+    """So that the owner is asked once a day about each person at each device."""
+    day = (context.sent.at if context.sent else now()).toordinal()
+    return catching_up.missing_id(context.device or person, person.int + day)
 
 
 def _why(error: Exception) -> str:
@@ -270,7 +269,7 @@ async def get_copy(context: Context) -> shape.TillCopy:
         next_takeaway=int(await orders.next_takeaway(context, place.outlet, place.day)),
         people=await _people(context),
         dishes=[
-            shape.CopyDish(dish=dish(row), hindi=row.name_hindi, hsn=row.hsn, sold_from=row.sold_from, sold_to=row.sold_to)
+            shape.CopyDish(dish=dish(row), hindi=row.name_hindi, hsn=row.hsn or RESTAURANT_SERVICE, sold_from=row.sold_from, sold_to=row.sold_to)
             for row in dishes
         ],
         series=[await _series(context, starts) for starts in _years(place.calendar_day)] if context.till else [],

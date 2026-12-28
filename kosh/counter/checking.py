@@ -55,7 +55,7 @@ async def waiting(context: Context) -> Sequence[Row[Any]]:
         " left join lateral (select n.* from billing.bill_numbers n where n.order_id = o.id order by n.state = 'cancelled', n.given_at desc limit 1) n on true"
         " left join billing.bills b on b.number_id = n.id"
         " left join identity.devices d on d.id::text = coalesce(c.details ->> 'device', o.device_id::text)"
-        " left join identity.people w on w.id = coalesce(o.closed_by, o.opened_by)"
+        " left join identity.people w on w.id::text = coalesce(c.details ->> 'person', o.closed_by::text, o.opened_by::text)"
         " where c.outlet_id = :outlet and c.done_at is null and c.kind = any(:kinds) order by c.at",
         outlet=context.outlet, kinds=list(ANSWERS),
     )  # fmt: skip

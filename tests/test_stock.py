@@ -18,6 +18,7 @@ from kosh.demo.store import _Outlet
 from kosh.stock.forecast import Kitchen, Use, runs_out, urgency, usual_order
 from tests.conftest import problem
 from tests.test_menu import JPEG
+from tests.test_sales import DAYS
 from tests.test_walls import _restaurant_id
 
 KG = 1000
@@ -213,14 +214,13 @@ async def test_recipes_and_food_cost(place, store):
     assert start["recipe"]["cost"] == 4500 and not start["isNew"]
     strange = {"ingredients": [{"itemId": new_id(), "quantity": 1, "cost": 0}]}
     assert (await office.ask("PUT", f"/office/recipes/{store.dal}", strange)).status_code == 404
-    here = f"from={date.today()}&to={date.today()}"
-    [rice] = [row for row in await office.get(f"/office/reports/stock?{here}") if row["name"] == "Rice"]
+    [rice] = [row for row in await office.get(f"/office/reports/stock?{DAYS}") if row["name"] == "Rice"]
     assert (rice["planned"], rice["actual"], rice["worth"]) == (200, 1200, 10000)
-    [day] = await office.get(f"/office/reports/food-cost?{here}")
+    [day] = await office.get(f"/office/reports/food-cost?{DAYS}")
     assert (day["sales"], day["covered"], day["cost"]) == (25000, 20000, 14100)
-    shares = {row["name"]: row["foodCost"] for row in await office.get(f"/office/reports/items?{here}")}
+    shares = {row["name"]: row["foodCost"] for row in await office.get(f"/office/reports/items?{DAYS}")}
     assert shares == {"Dal": 0.225, "Naan": None}
-    assert (await office.get(f"/office/reports/outlets?{here}"))[0]["foodCost"] == 0.705
+    assert (await office.get(f"/office/reports/outlets?{DAYS}"))[0]["foodCost"] == 0.705
     await office.do("DELETE", f"/office/recipes/{store.dal}")
     assert (await office.get(f"/office/recipes/{store.dal}"))["isNew"]
 

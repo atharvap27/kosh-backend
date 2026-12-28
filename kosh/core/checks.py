@@ -16,6 +16,12 @@ type Kind = Literal[
 
 async def add(context: Context, kind: Kind, subject: UUID, amount: int = 0, **details: object) -> None:
     """Asks once about each subject. `details` never hold a customer's name or number."""
+    if kind == "not-allowed":
+        # Who did it, and where. The bill may belong to someone else.
+        details |= {
+            "person": str(context.person) if context.person else None,
+            "device": str(context.device) if context.device else None,
+        }
     await context.tx.run(
         "insert into core.checks (id, restaurant_id, outlet_id, kind, subject_id, amount, details)"
         " values (:id, :restaurant, :outlet, :kind, :subject, :amount, cast(:details as jsonb)) on conflict (kind, subject_id) do nothing",
