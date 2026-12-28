@@ -196,7 +196,7 @@ The pickup website must know its restaurant. Online and on the laptop there is o
 | `getSetup` | `GET /setup` | owner | setup |
 | `finishStep`, `saveDetails`, `saveAreas` | `POST /setup/steps/{step}`, `PUT /setup/details`, `/setup/areas` | owner | setup, settings, tables |
 | `findGstinOwner` | None in v1: the app checks the format and check digit itself, and nobody looks up the name | owner | none |
-| `readMenu` | `POST /menu-imports` with the files, then follows its progress | owner | setup |
+| `readMenu` | `POST /office/menu/import/files`, then follows its progress. The clear dishes are saved at once, the others wait | owner | setup |
 | `saveUnsureDishes`, `addSetupDish`, `removeSetupDish` | `POST /setup/dishes/checked`, `POST` and `DELETE /setup/dishes` | owner | setup, menu |
 | `addDishes`, `unsureReasons`, `getSampleSheet` | Stays in the app: helpers and an example file | | |
 | `getTableQrCodes` | `POST /tables/qr-codes` gives the codes, the app makes the PDF from them | owner | tables |
@@ -214,7 +214,7 @@ The pickup website must know its restaurant. Online and on the laptop there is o
 | `addOutlet` | `POST /office/outlets` | owner | outlets |
 | `getOutletsOverview` | `GET /office/outlets/overview` | owner | bills |
 | `getSectionCounts` | `GET /office/counts` | office: any | office |
-| `getIdeas`, `getIdea`, `approveIdea`, `dismissIdea`, `bringBackIdea` | Phase 6: `/office/ideas` | office: sales | ideas |
+| `getIdeas`, `getIdea`, `approveIdea`, `dismissIdea`, `bringBackIdea` | `GET /office/ideas` and `/office/ideas/{id}`, `POST .../approve`, `/dismiss`, `/bring-back` | owner | ideas |
 | `getSales`, `getSale` | `GET /office/sales`, `/{id}`. The search text goes in a header, because it may be a mobile number | office: sales | bills |
 | `refundSale` | `POST /office/sales/{id}/refund` | office: void | bills, day |
 | `voidSale` | `POST /office/sales/{id}/void` | office: void + own PIN | bills, day |
@@ -239,7 +239,7 @@ The menu belongs to the whole restaurant. A manager with this right changes it f
 | `saveAddOn`, `deleteAddOn` | `PUT` and `DELETE /office/add-ons/{id}` | office: menu | menu |
 | `savePrices` | `PUT /office/prices` | office: menu | menu |
 | the photo of a dish | `POST /office/files`. `GET /files/{id}` gives the photo, with `?small=true` a small copy for lists. Anyone who knows its long random ID can see it, like the guest menu | office: menu | none |
-| `importMenu`, `getMenuImport`, `readPageAgain`, `cancelMenuImport`, `saveMenuImport` | Phase 6: `/menu-imports` | office: menu | menu-import |
+| `importMenu`, `getMenuImport`, `readPageAgain`, `cancelMenuImport`, `saveMenuImport` | `/office/menu/import`: `POST .../files`, `PUT .../page`, `POST .../save`, `GET` and `DELETE` | office: menu | menu-import |
 | `priceAt`, `changePrice` | Stays in the app | | |
 
 ## Back office: stock
@@ -304,10 +304,11 @@ All need the right *customers*. All writes send the topic `promote`.
 | Function | Endpoint |
 |---|---|
 | `getPromote`, `getPost`, `getPosterDishes`, `startPost` | `GET /office/promote`: the posts, the dishes for a poster, and how many people agreed to offers |
-| `writePost`, `changeCaption`, `captionChanges`, `captionOf`, `channelNames` | Stays in the app: the words follow the offer that the owner typed. Writing with Gemini comes in phase 6 |
+| `writePost` | `POST /office/posts/words`, then follows its progress. If the AI cannot write, the app fills in plain words |
+| `changeCaption`, `captionChanges`, `captionOf`, `channelNames` | Stays in the app |
 | `savePost`, `deletePost` | `PUT` and `DELETE /office/posts/{id}`. A photo goes to `POST /office/posts/photos` first |
 | `publishPost`, `unschedulePost` | `POST /office/posts/{id}/publish` with a time or right away, `/unschedule`. Only WhatsApp can be chosen. The answer says whether messages leave Kosh. Today they never do, and the screen says "Only saved" |
-| `refuseOffer`, `bringBackOffers` | Phase 6, with the ideas: `POST /office/offers/{id}/refuse`, `/office/offers/restore` |
+| `refuseOffer`, `bringBackOffers` | `POST /office/offers/{id}/refuse`, `/office/offers/restore` |
 
 - Kosh looks up who agreed when the post goes out, not when it is written.
 - At most 250 people a day for each restaurant. That is how many a new business may write to on WhatsApp. The rest follows the next day at 10 am.
@@ -351,7 +352,7 @@ Owner only. The topic is `conversations`.
 
 | Function | Endpoint |
 |---|---|
-| `askOffice` | `POST /office/conversations/{id}/questions` |
+| `askOffice` | `POST /office/conversations/{id}/questions`, then `GET /office/questions/{turnId}` until it is answered |
 | `getConversations` | `GET /office/conversations` |
 | `editAction`, `approveAction`, `cancelAction`, `undoAction` | `PUT /office/actions/{turnId}`, `POST .../approve`, `/cancel`, `/undo` |
 | `officeQuestions` | Stays in the app |

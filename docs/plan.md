@@ -335,6 +335,20 @@ Lists load a small copy of each photo, which the server makes when the photo is 
 
 **Measured in phase 5,** with the laptop on battery, on two days. Everything is within its limit except two values that change from one measurement to the next. **"Add a dish"** took 0.10 to 0.14 s on the first day and 0.05 s on the second (0.1 s is allowed). **The guest menu on 4G** opened in 2.6 s on the first day and in 3.0 to 3.4 s on the second (3 s are allowed), with exactly the same guest app. Both have to be measured again with the charger plugged in.
 
+**Measured in phase 6,** with the laptop on battery:
+
+| Target | Allowed | Measured |
+|---|---|---|
+| Counter opens | 5 s | 0.4 s |
+| Add a dish | 0.1 s | 0.099 s, very close to the limit |
+| Bill saved as PDF | 2 s | 0.4 s |
+| Order shows in the kitchen | 2 s | 0.8 s |
+| Guest menu with 15 photos opens on 4G | 3 s | 2.9 s, but two of five openings took longer: 3.1 and 3.5 s |
+| Menu dishes and prices read right | 95% | **Not measured yet.** Needs your Gemini key |
+| Ask Kosh answers right | 95 of 100 | **Not measured yet,** for the same reason. The numbers behind the 100 questions are right, checked against separate database queries |
+
+Google's package adds 23 MB to the worker, which leaves room on the laptop and on Render.
+
 **The trial with 1,500 bills: yes, a browser can keep them.** Each bill was saved in about 3 ms, all 1,500 needed 6 MB, and all were there after the browser was closed and opened again. Two things are left for phase 7. The browser did not promise to keep the data when the disk is full, and a real power cut was not tried.
 
 A last one needs people, not tests: a new cashier takes 10 orders alone after 30 minutes of explanation. Please try this with someone in phase 8.
@@ -350,7 +364,7 @@ The order stays. The size changes in two places: phase 2 grows a little, and pha
 | 3 (approved, merged) | Guest | Limits on orders, message after 5 minutes | J7 | Medium |
 | 4 (approved, merged) | Back office for the daily work | The list of who did what as a page, late bills in the day report. One more test: a refund after a complaint | J1 by typing, J6 by hand | Large |
 | 5 (approved, merged) | The rest of the Back office | none | J5 without AI | Large |
-| 6 | AI | 95% tests, limits, quoted text | J1 by photo, J5, J6 and J8 with AI | Medium |
+| 6 (built, waits for your yes) | AI | 95% tests, limits, quoted text | J1 by photo, J5, J6 and J8 with AI | Medium |
 | 7 | Offline and Windows, in two steps: **7a** web Counter, captain and kitchen, **7b** Windows apps | Catching up, missing bills, taking over a table, old versions | J3 | Large, was medium |
 | 8 | Final check | Restore test, load test, cleaning old data, all journeys again | all | Medium |
 

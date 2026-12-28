@@ -46,8 +46,8 @@ A request sets the restaurant for its transaction only. Lookups that happen befo
 | **customers** | `customers`, `consents`, `loyalty_programs`, `points_entries`, `due_entries`, `customer_groups`, `contact_imports` | `feedback`, `addresses` |
 | **stock** | `items`, `outlet_items`, `entries`, `count_lines`, `recipes`, `recipe_lines`, `suppliers`, `supplier_entries`, `purchase_orders`, `purchase_order_lines` | `transfers`, `transfer_lines`, `supplier_bill_scans`, `batches` (expiry, central kitchen) |
 | **staff** | `employments`, `attendance`, `overtime`, `roster_weeks`, `shifts_planned`, `advances`, `pay_months`, `payslips` | `payslip_lines` (with the first deduction that needs it), `punches`, `leave_types`, `leave_entries`, `leave_requests` |
-| **promote** | `posts`, and `offers` with the ideas of phase 6 | `social_accounts`, `post_results`, `campaigns` |
-| **ai** | `ideas`, `conversations`, `turns`, `actions`, `ai_calls` | `forecasts`, `briefs`, `festivals` |
+| **promote** | `posts`, `offers`, `wordings` | `social_accounts`, `post_results`, `campaigns` |
+| **ai** | `ideas`, `looks`, `conversations`, `turns`, `actions`, `calls` | `forecasts`, `briefs`, `festivals` |
 | **messaging** | `messages` | `message_templates` (once Meta approves texts), `sender_accounts` (each restaurant's own number) |
 | **printing** | `printers`, `station_printers`, `print_jobs` | nothing new: a real printer uses the same jobs |
 | **reports** | none: reads the others through their public functions | `sales_daily`, `dish_sales_daily`, `stock_use_daily` (when reports get slow), `exports`, `ledger_names` (Tally) |
@@ -136,7 +136,7 @@ A Z report is saved as closed and never worked out again. Bills that come later 
 | 3 (built) | `order_requests`, `table_visits`, `waiter_calls`, `refunds` |
 | 4 (built) | `credit_notes` with their lines and taxes, `gstin_corrections`, `files`, `consents`, `customer_groups`, `contact_imports`, `printers`, and the view `sales_entries` |
 | 5 (built) | stock, staff and `posts` |
-| 6 | ai, `menu_imports` |
+| 6 (built) | ai, `menu_imports` with their pages, `offers` and `wordings` |
 | 7 | `day_additions`. `commands`, `checks` and the series of each till are already there |
 
 **Changed while building phase 2:** `kitchen.kot_orders` is new, because one kitchen ticket belongs to two bills after a split by dish. Dishes got a product code for the tax invoice (`hsn`), and people got `buzz` for the captain's phone. `events` waits until something reads it.
@@ -158,6 +158,13 @@ A Z report is saved as closed and never worked out again. Bills that come later 
 - What someone earns is one current row. An approved month keeps its own copy in `payslips`, and only "paid" can change there.
 - A post waits in `posts` with the time when it goes out. Who got it is in `messages`, one row for each person.
 - Old points: the clock adds a line "expired" for what nobody used in time. What was used counts against the oldest points.
+
+**Changed while building phase 6:**
+
+- `menu_import_pages` keeps a photo or PDF page only until it is read. Then the picture is deleted, and the dishes stay until the owner saves or cancels. So it needs no file storage online.
+- `calls` is the cost log: one row for each question to Gemini, with its tokens and price. The monthly limit is checked against it.
+- `actions` holds what Ask Kosh prepared, and what an undo needs. `looks` says when Kosh last looked for ideas at an outlet, so it does so once a day.
+- `wordings` holds the words that Gemini wrote for an offer until the post is saved.
 
 Each table comes with the phase that first uses it. An empty table that nothing writes to cannot be tested, and would only have to change later.
 

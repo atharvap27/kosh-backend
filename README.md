@@ -2,9 +2,11 @@
 
 The server for the four Kosh apps in `../kosh-frontend`: Counter, Kitchen, Back office and Guest. Python, FastAPI, PostgreSQL and Redis.
 
-**Now working (phases 1 to 5):** signing in, setting up a restaurant, devices, PINs, roles, menu and tables. The Counter, the kitchen and the captain's phone work for a whole evening: bills, tickets, tables, payments, split bills, customers with points and dues, PDF prints and closing the day. Guests order from their own phones: at the table with the QR code, or for pickup with payment in Razorpay's test window. They can call a waiter, and money for a refused order goes back by itself. In the Back office: dashboard, sales with refunds and voids, reports with files for Excel, Tally and GST, menu with photos, customers, settings, and a sign-in for managers. Also stock with recipes, suppliers and purchase orders, staff with attendance, roster, pay and "Who did what", and posts with offers for guests.
+**Now working (phases 1 to 6):** signing in, setting up a restaurant, devices, PINs, roles, menu and tables. The Counter, the kitchen and the captain's phone work for a whole evening: bills, tickets, tables, payments, split bills, customers with points and dues, PDF prints and closing the day. Guests order from their own phones: at the table with the QR code, or for pickup with payment in Razorpay's test window. They can call a waiter, and money for a refused order goes back by itself. In the Back office: dashboard, sales with refunds and voids, reports with files for Excel, Tally and GST, menu with photos, customers, settings, and a sign-in for managers. Also stock with recipes, suppliers and purchase orders, staff with attendance, roster, pay and "Who did what", and posts with offers for guests.
 
-**Not connected yet:** suggestions, Ask Kosh and reading a menu from photos (phase 6), and WhatsApp messages: Kosh writes them down but sends none, and no screen says that it did. Those pages say "Not connected yet". There is only sample data: Kosh is not ready for real customers.
+With a Gemini key also: a menu read from photos or a PDF, Ask Kosh, and words for posts. Kosh finds ideas and offers by itself after four weeks of bills, with normal code. Without a key they keep plain words.
+
+**Not connected yet:** WhatsApp messages. Kosh writes them down but sends none, and no screen says that it did. There is only sample data: Kosh is not ready for real customers.
 
 ## Start it
 
@@ -49,6 +51,9 @@ Open a terminal in this folder.
 | `.\kosh backup` | Saves a copy of all data in `backups` |
 | `.\kosh try-backup FILE` | Restores a copy into a throwaway database, to be sure that it works |
 | `.\kosh restore FILE` | Restores a copy, only into an empty database |
+| `.\kosh check-ai menus` | Reads 28 test menus with your Gemini key and says how many dishes and prices are right. About 7 minutes |
+| `.\kosh check-ai questions` | Asks Ask Kosh 100 questions and checks the answers. About 45 minutes, because a free key is slow |
+| `.\kosh check-ai look-ups` | Checks the numbers behind the 100 questions. Needs no key |
 | `.\kosh prepare-online` | Gets the online database ready, and writes the values for Render and Vercel |
 | `.\kosh backup-online` | Saves a copy of the online data on this laptop. Supabase's free plan makes none |
 | `.\kosh restore-online FILE` | Restores a copy online, only into an empty database |
@@ -87,7 +92,13 @@ A restaurant that you register yourself takes only cash at first. In the Back of
 
 **A manager in the Back office:** as the owner, open Staff, choose the manager, and turn on "Can open the Back office". In the sample restaurant, Kavita signs in with 98220 00112, and the code appears in the same window as yours. This works only after you turned it on.
 
-**Gemini** comes in phase 6. On Google's free tier, Google may read and keep what it gets, so only sample data may go there: never customer names, mobile numbers, staff pay or PINs.
+**Gemini** reads menus, answers in Ask Kosh and writes the words of ideas and posts. Without a key, everything else works.
+
+1. On aistudio.google.com, choose "Get API key", then "Create API key".
+2. On the laptop, put it into `.env` as `KOSH_GEMINI_KEY`, and start Kosh again. Online, add the same name on Render, service `kosh-api`, under Environment.
+3. Run `.\kosh check-ai menus`, then `.\kosh check-ai questions`. Switch the AI on for a restaurant only if both reach 95%. If the free key stops in the middle, the command says how to go on later.
+
+On Google's free tier, Google may read and keep what it gets, so only sample data may go there. Kosh never sends customer names, mobile numbers, staff pay or PINs, and refuses a Gemini key as soon as `KOSH_SAMPLE_DATA_ONLY` is `false`. The paid tier for real restaurants comes before the first real customer. One restaurant may use at most $5 a month at the paid price, or what you set in `KOSH_AI_DOLLARS_A_MONTH`.
 
 ## Put it online
 
@@ -122,7 +133,7 @@ While `KOSH_MESSAGES` is `console`, sign-in codes are in the log on Render. Anyo
     uv sync
     docker compose up --detach --wait
     uv run pytest -n 4                # needs the database and Redis from the line above, and makes databases of its own
-    uv run ruff check . && uv run ruff format --check . && uv run mypy kosh migrations
+    uv run ruff check . && uv run ruff format --check . && uv run mypy kosh migrations evaluations
     pnpm --filter @kosh/shared test:live     # in kosh-frontend: the real apps against a server of their own
     pnpm --filter @kosh/shared test:razorpay # in kosh-frontend: payments and a refund through Razorpay's own test window, needs the test keys in .env
     pnpm --filter @kosh/shared api           # in kosh-frontend: new types after the API changed, needs the running server
@@ -130,4 +141,6 @@ While `KOSH_MESSAGES` is `console`, sign-in codes are in the log on Render. Anyo
 - `/api/connection` says how the server sees you: through Vercel (`proxy`), with a wrong secret, or directly, and whether Redis answers.
 - The API lists itself at http://127.0.0.1:5180/api/docs, only on the laptop.
 - Change the database only with a new migration in `migrations`.
+- **This repository is public.** Menus of real restaurants for `check-ai` belong in `evaluations/menus/private`, which Git ignores.
+- Once a year: add the dates of the moving festivals, such as Diwali and Eid, to `kosh/assistant/ideas/offers.py`. The list ends with 2027. Holi 2027 is missing, because sources do not agree on the day.
 - Plans and rules: [plan](docs/plan.md), [data](docs/data-model.md), [security](docs/security.md), [which function calls what](docs/function-map.md), [offline](docs/offline.md).

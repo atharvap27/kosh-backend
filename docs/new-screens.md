@@ -195,6 +195,10 @@ You said yes to these three on 28 December 2026. They are built.
 
 ![Two new buttons below the poster](screens/23-download-poster.png)
 
+## Phase 6 needed no new screen part
+
+Menu photos, Ask Kosh, ideas and offers use the screens of the sample version. Only a few texts are new, for things that the sample never had, such as "This photo did not open. Choose a JPG or PNG file."
+
 ## Texts that change
 
 | Where | Today | New |
