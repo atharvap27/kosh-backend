@@ -1,5 +1,6 @@
 """Looks for ideas in the last four weeks of an outlet. With less than that there are none, because they would be guesses."""
 
+import math
 from collections import defaultdict
 from dataclasses import dataclass
 from datetime import date, timedelta
@@ -15,7 +16,7 @@ from kosh.billing import figures
 from kosh.billing.figures import Period
 from kosh.core.context import Context
 from kosh.core.database import Database
-from kosh.core.words import amount_of, money
+from kosh.core.words import amount_of, estimate, money
 from kosh.counter import Here, store, team
 from kosh.customers import AWAY_AFTER, people
 from kosh.menu import editing
@@ -44,6 +45,8 @@ class Look:
 
 # ---------- dishes that go together
 A_FEW, ENOUGH_BILLS = 8, 40
+# At least one in ten orders both, clearly more often than on other bills, and by more than chance would explain.
+OFTEN, MORE_THAN_USUAL, NOT_BY_CHANCE = 0.1, 1.25, 3
 # One more guest in ten says yes when asked. Staff know this as a careful guess.
 SAY_YES = 0.10
 
@@ -63,10 +66,19 @@ async def pairs(look: Look) -> list[Idea]:
         if dish.category == other.category or other_price > price:
             continue
         rate, usual = row.both / row.with_dish, row.with_other / bills
-        if row.with_dish < ENOUGH_BILLS or row.both < A_FEW or rate > 0.5 or rate < usual * 1.15:
+        by_chance = row.with_dish * usual
+        if (
+            row.with_dish < ENOUGH_BILLS
+            or row.both < A_FEW
+            or not OFTEN <= rate <= 0.5
+            or rate < usual * MORE_THAN_USUAL
+        ):
+            continue
+        # So many standard deviations above what independent orders would give.
+        if row.both - by_chance < NOT_BY_CHANCE * math.sqrt(by_chance * (1 - usual)):
             continue
         cost = costs.get(row.other)
-        earns = other_price - (cost if cost is not None else round(other_price * look.food_share))
+        earns = round((other_price - (cost if cost is not None else other_price * look.food_share)) / 100) * 100
         more = round(row.with_dish * SAY_YES)
         facts = {
             "dish": dish.name, "other": other.name, "dishId": str(row.dish), "otherId": str(row.other), "both": row.both, "bills": row.with_dish,
@@ -77,7 +89,7 @@ async def pairs(look: Look) -> list[Idea]:
                 "pair", f"{row.dish}+{row.other}", facts, f"Offer {other.name} with {dish.name}",
                 f"{row.both} of {row.with_dish} bills with {dish.name} had {other.name} too. On all bills it is {facts['usual']} of 100, so the two go together.",
                 f"Guests who order {dish.name} like {other.name} with it, but most do not think of it. If your staff ask, some more will say yes.",
-                more * earns,
+                estimate(more * earns),
             )
         )  # fmt: skip
     chosen: list[Idea] = []
@@ -146,9 +158,9 @@ async def extra_captain(look: Look) -> list[Idea]:
     usual = round(sum(others) / len(others))
     if minutes[slowest] < usual * WAITS_LONGER or minutes[slowest] < usual + 5:
         return []
-    average = sum(total for _, total in nights) // max(1, sum(bills for bills, _ in nights))
+    average = round(sum(total for _, total in nights) / max(1, sum(bills for bills, _ in nights)) / 100) * 100
     pay_a_day = await team.pay_a_day(context, [row.id for row in captains])
-    worth = round(WEEKS * (MORE_TABLES * average * (1 - look.food_share) - (pay_a_day or 0)))
+    worth = estimate(WEEKS * (MORE_TABLES * average * (1 - look.food_share) - (pay_a_day or 0)))
     name = WEEKDAYS[slowest]
     facts = {
         "weekday": slowest, "minutes": minutes[slowest], "usual": usual, "by_weekday": known, "average": average, "pay": pay_a_day,
@@ -177,7 +189,7 @@ async def invite_back(look: Look) -> list[Idea]:
     spent, bills = sum(person.spent for person in agreed), sum(person.bills for person in agreed)
     if len(agreed) < ENOUGH_PEOPLE or not bills:
         return []
-    average, back = spent // bills, round(len(agreed) * COME_BACK)
+    average, back = round(spent / bills / 100) * 100, round(len(agreed) * COME_BACK)
     likes: defaultdict[str, int] = defaultdict(int)
     for person in away:
         if person.likes:
@@ -189,7 +201,7 @@ async def invite_back(look: Look) -> list[Idea]:
             "invite-back", "away", facts, f"Invite back {len(agreed)} regulars",
             f"{len(away)} regulars have not come for {AWAY_AFTER} days or more. {len(agreed)} of them agreed to messages, and a bill of theirs was {money(average)}.",
             "They liked your food before, so a friendly message is often enough. It costs you far less than finding new guests.",
-            back * average,
+            estimate(back * average),
         )
     ]  # fmt: skip
 

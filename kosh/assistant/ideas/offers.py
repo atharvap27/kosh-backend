@@ -6,7 +6,7 @@ from uuid import UUID
 
 from kosh.assistant.ideas.finding import WEEKDAYS, WEEKS, Look
 from kosh.billing import figures
-from kosh.core.words import money
+from kosh.core.words import estimate, money
 from kosh.menu import editing
 from kosh.menu.editing import Dish
 from kosh.promote.suggested import Offer
@@ -43,6 +43,11 @@ def nice_price(price: int, cut: int) -> int:
     rupees = price * (100 - cut) // 100 // 100
     nice = rupees // 10 * 10 - 1
     return (nice if nice >= rupees * 0.9 else rupees) * 100
+
+
+def _roughly(amount: int) -> str:
+    """An average in whole rupees."""
+    return money(round(amount / 100) * 100)
 
 
 async def find(look: Look, refused: set[tuple[str, str]]) -> list[Offer]:
@@ -103,11 +108,11 @@ async def _quiet_lunch(look: Look, meals: Meals, prices: dict[UUID, int]) -> lis
             break
         dish_id, dish = meals[weekday % min(len(meals), 3)]
         price, day_name = nice_price(prices[dish_id], LUNCH_CUT), WEEKDAYS[weekday]
-        more = round((average - amount) * CLOSES * WEEKS / 10_000) * 10_000
+        more = estimate((average - amount) * CLOSES * WEEKS)
         found.append((
             Offer(
                 "quiet-day", str(weekday), f"{dish.name} at {money(price)}, every {day_name}, 12 to 3 pm", f"{day_name} lunch: {dish.name} at {money(price)}",
-                f"On {day_name}s, lunch brings in {money(amount)}. On other days it is {money(average)}.", f"About {money(more)} a month expected" if more else "", more,
+                f"On {day_name}s, lunch brings in {_roughly(amount)}. On other days it is {_roughly(average)}.", f"About {money(more)} a month expected" if more else "", more,
             ),
             [dish_id], price,
         ))  # fmt: skip

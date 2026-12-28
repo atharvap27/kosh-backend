@@ -1,0 +1,139 @@
+"""python -m evaluations menus [photo, real or hard] | questions [first] [last] | look-ups
+
+`look-ups` needs no Gemini: it only checks that Kosh finds the right numbers when it is told what to look up.
+"""
+
+import asyncio
+import sys
+from collections.abc import Awaitable, Callable, Iterable, Sequence
+from pathlib import Path
+from time import monotonic
+from uuid import UUID, uuid7
+
+from evaluations import menus, questions
+from kosh import ai, restaurants
+from kosh.ai import talks
+from kosh.assistant.asking import answer
+from kosh.assistant.privacy import Hidden
+from kosh.assistant.queries import Lookup, look_up
+from kosh.core.context import Context
+from kosh.core.database import Database
+from kosh.counter import here
+from kosh.demo.ids import demo_id
+from kosh.settings import get_settings
+
+TARGET = 95
+# Google's free keys take only a few requests in a minute.
+SECONDS_FOR_EACH = 13
+TADKA = demo_id("restaurant")
+
+
+async def _slowly[Item](items: Iterable[Item], calls: int, work: Callable[[Item], Awaitable[None]]) -> None:
+    for item in items:
+        started = monotonic()
+        await work(item)
+        await asyncio.sleep(max(0, calls * SECONDS_FOR_EACH - (monotonic() - started)))
+
+
+def _result(what: str, right: int, of: int) -> str:
+    percent = right * 100 / of if of else 0
+    return f"{what}: {right} of {of} right, {percent:.1f}%. The target is {TARGET}%."
+
+
+async def read_menus(database: Database, groups: Sequence[str]) -> None:
+    totals = {group: [0, 0, 0] for group in groups}
+
+    async def one(case: tuple[str, Path, list[list[object]]]) -> None:
+        group, path, expected = case
+        right, dishes, unnoticed = menus.score(expected, await menus.read(database, TADKA, path))
+        totals[group] = [a + b for a, b in zip(totals[group], (right, dishes, len(unnoticed)), strict=True)]
+        print(f"{path.name}: {right} of {dishes}", *(f"  without a warning: {each}" for each in unnoticed), sep="\n")
+
+    await _slowly([(group, *case) for group in groups for case in menus.cases(group)], 1, one)
+    for group, (right, dishes, unnoticed) in totals.items():
+        print(_result(f"Menus, {menus.GROUPS[group]}", right, dishes), f"{unnoticed} mistakes without a warning.")
+
+
+async def _place(database: Database) -> tuple[dict[str, UUID], Context]:
+    async with database.transaction(TADKA) as tx:
+        context = Context(tx, restaurant=TADKA)
+        outlets = {name: own for own, name in await restaurants.outlets(context)}
+        context.outlet = next(iter(outlets.values()))
+        return outlets, context
+
+
+async def ask_questions(database: Database, first: int, last: int) -> None:
+    outlets, context = await _place(database)
+    right = 0
+    chosen = [each for each in questions.every() if first <= each.id <= last]
+
+    async def one(asked: questions.Question) -> None:
+        nonlocal right
+        turn = uuid7()
+        async with database.transaction(TADKA) as tx:
+            context.tx = tx
+            today = (await here(context)).opening_day
+            truth = await questions.truth_of(tx, asked, outlets, today)
+            context.person = await tx.value("select id from identity.people order by id limit 1")
+            await talks.add_turn(context, uuid7(), turn, asked.question)
+        await answer(database, TADKA, {"turn": str(turn)})
+        async with database.transaction(TADKA) as tx:
+            context.tx = tx
+            row = await talks.turn(context, turn)
+        if row is None or row.state != "answered":
+            raise SystemExit(f"No answer to question {asked.id}: {row and row.problem}\nGo on later with: kosh check-ai questions {asked.id}")  # fmt: skip
+        is_right = questions.is_right(asked, truth, row.answer["text"], row.looked_up["choice"])
+        right += is_right
+        print(f"{asked.id} {'right' if is_right else 'WRONG'}: {asked.question}\n    {row.answer['text']}")
+        if not is_right:
+            print(f"    Right: {truth}\n    Looked up: {row.looked_up['choice']}")
+
+    await _slowly(chosen, 2, one)
+    print(_result(f"Questions {first} to {min(last, chosen[-1].id)}", right, len(chosen)))
+
+
+async def check_look_ups(database: Database) -> list[str]:
+    """The questions for which Kosh's own figures are wrong."""
+    outlets, context = await _place(database)
+    wrong = []
+    async with database.transaction(TADKA) as tx:
+        context.tx = tx
+        today = (await here(context)).opening_day
+        every = await restaurants.outlets(context)
+        for asked in questions.every():
+            choice = questions.right_look_up(asked)
+            if choice is None:
+                continue
+            found = await look_up(context, Lookup.model_validate(choice), every, Hidden())
+            truth = await questions.truth_of(tx, asked, outlets, today)
+            said = f"{found.plain} {ai.quoted(found.facts)}"
+            if not questions.is_right(asked, truth, said, {"lookups": [choice], "cannot": ""}):
+                wrong.append(f"{asked.id}: {asked.question} Right: {truth}. Kosh: {said}")
+    return wrong
+
+
+async def main(what: str, *more: str) -> None:
+    database = Database(get_settings().database_url.get_secret_value(), connections=0)
+    try:
+        if what == "look-ups":
+            wrong = await check_look_ups(database)
+            if wrong:
+                raise SystemExit("\n".join(wrong))
+            print("Kosh finds every right number.")
+            return
+        if get_settings().ai == "none":
+            raise SystemExit("KOSH_GEMINI_KEY is missing in .env. The README says how to get one.")
+        talks.ASKED_AT_ONCE = talks.A_DAY = 1000
+        if what == "questions":
+            first, last = (*(int(each) for each in more), *(1, 1000)[len(more) :])
+            await ask_questions(database, first, last)
+        elif what == "menus":
+            await read_menus(database, more or list(menus.GROUPS))
+        else:
+            raise SystemExit(__doc__)
+    finally:
+        await database.close()
+
+
+if __name__ == "__main__":
+    asyncio.run(main(*(sys.argv[1:] or ["help"])))

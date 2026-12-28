@@ -25,6 +25,7 @@ def few(monkeypatch):
     """Few bills are enough in a test."""
     for name in ("A_FEW", "ENOUGH_BILLS", "WORTHWHILE", "ENOUGH_PEOPLE"):
         monkeypatch.setattr(finding, name, 1)
+    monkeypatch.setattr(finding, "NOT_BY_CHANCE", 0)
     monkeypatch.setattr(finding, "SAY_YES", 1)
     monkeypatch.setattr(finding, "COME_BACK", 1)
 
@@ -77,7 +78,7 @@ async def test_dishes_that_go_together_become_an_idea(place, office, database, c
     [idea] = await waiting(office)
     assert idea["title"] == "Offer Chai with Dal" and idea["what"] == "pair"
     # Three more in four weeks, at 65% of 30 rupees.
-    assert (idea["worth"], idea["expected"]) == (5850, "₹58.50 more a month")
+    assert (idea["worth"], idea["expected"]) == (6000, "₹60 more a month")
     assert "Write the recipe" in idea["remark"]
     assert (await office.get("/office/counts"))["ideas"] == 1
     # The same idea does not come twice.
@@ -229,7 +230,8 @@ async def test_a_slow_evening_asks_for_one_more_captain(place, office, database,
     [idea] = await waiting(office)
     assert idea["title"] == f"Add one captain on {slow:%A} evening"
     assert "31 minutes" in idea["reason"] and "19 minutes" in idea["reason"]
-    assert idea["worth"] == 4 * 2 * 131000 * 65 // 100
+    # 4 evenings, 2 more tables, ₹1,310 each, less 35% for food: ₹6,812.
+    assert idea["worth"] == 680000
     day = slow + timedelta(days=7)
     monday = day - timedelta(days=day.weekday())
 

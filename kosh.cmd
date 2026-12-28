@@ -5,7 +5,7 @@ cd /d "%~dp0"
 set "command=%~1"
 set "copy=backups\%~nx2"
 if "%command%"=="" goto help
-for %%c in (check-settings backup try-backup restore prepare-online backup-online restore-online) do if "%command%"=="%%c" goto known
+for %%c in (check-settings backup try-backup restore prepare-online backup-online restore-online check-ai) do if "%command%"=="%%c" goto known
 echo There is no command "%command%".
 :help
 echo   kosh check-settings         which settings are set or missing, never their values
@@ -15,12 +15,15 @@ echo   kosh restore FILE           restores a copy, only into an empty database
 echo   kosh prepare-online         makes the online database ready, and the values for Render and Vercel
 echo   kosh backup-online          saves a copy of the online data in the folder backups
 echo   kosh restore-online FILE    restores a copy online, only into an empty database
+echo   kosh check-ai menus         how well Gemini reads 28 test menus, about 7 minutes
+echo   kosh check-ai questions     how well Ask Kosh answers 100 test questions, about 45 minutes
 echo To start Kosh, open start-kosh.cmd.
 exit /b
 
 :known
 if "%command%"=="prepare-online" goto prepare-online
 docker ps >nul 2>&1 || (echo Docker Desktop is not running. Start it, wait until it is ready, then try again.& exit /b 1)
+if "%command%"=="check-ai" goto check-ai
 if not "%command%"=="check-settings" docker compose build --quiet backup || exit /b 1
 for %%c in (try-backup restore restore-online) do if "%command%"=="%%c" if not exist "backups\%~nx2" goto no-file
 for %%c in (try-backup restore restore-online) do if "%command%"=="%%c" if "%~2"=="" goto no-file
@@ -64,6 +67,13 @@ exit /b
 
 :restore-online
 %online% restore < "%copy%"
+exit /b
+
+:check-ai
+set "throwaway=docker compose --progress quiet -p kosh-check -f compose.yaml -f compose.check-ai.yaml"
+%throwaway% build prepare check-ai
+%throwaway% run --rm check-ai %2 %3 %4
+%throwaway% down --volumes
 exit /b
 
 :prepare-online
