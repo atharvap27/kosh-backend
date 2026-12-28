@@ -22,7 +22,7 @@ from kosh.assistant.privacy import Hidden
 from kosh.billing import figures
 from kosh.billing.figures import Period
 from kosh.core.context import Context
-from kosh.core.words import amount_of, money
+from kosh.core.words import amount_of, money, whole_rupees
 from kosh.counter import Here, here, store, team
 from kosh.customers import people
 from kosh.menu import editing
@@ -162,7 +162,7 @@ async def sales(asking: Asking) -> Found:
     if not bills and not total:
         return _nothing(asking, "sales")
     before_tax, discounts = _total(now, "before_tax"), _total(now, "discounts")
-    average = total // bills if bills else 0
+    average = whole_rupees(total / bills) if bills else 0
     facts: dict[str, object] = {
         **asking.about, "sales with GST (what people mean by sales)": money(total), "bills": f"{bills:,}", "guests": f"{_total(now, 'guests'):,}",
         "average bill": money(average), "net sales, before GST and after discounts": money(before_tax),
@@ -180,7 +180,7 @@ async def sales(asking: Asking) -> Found:
         ]
         blocks.append(
             table(["Outlet", ">Bills", ">Sales", ">Average bill"], [
-                [asking.outlets[outlet], f"{now[outlet].bills:,}", money(now[outlet].total), money(now[outlet].total // (now[outlet].bills or 1))]
+                [asking.outlets[outlet], f"{now[outlet].bills:,}", money(now[outlet].total), money(whole_rupees(now[outlet].total / (now[outlet].bills or 1)))]
                 for outlet in ranked
             ])
         )  # fmt: skip
@@ -225,7 +225,7 @@ def _weekdays(by_day: dict[date, int]) -> list[tuple[str, int]]:
     for name in WEEKDAYS:
         amounts = [amount for day, amount in by_day.items() if f"{day:%A}".lower() == name]
         if amounts:
-            found.append((name.capitalize(), sum(amounts) // len(amounts)))
+            found.append((name.capitalize(), whole_rupees(sum(amounts) / len(amounts))))
     return sorted(found, key=lambda each: -each[1])
 
 
@@ -277,7 +277,7 @@ async def months(asking: Asking) -> Found:
         total = sum(amount for hour, amount in sold.items() if first <= hour < last)
         days_open = len({row.day for row in await figures.by_day(context, Period(list(asking.outlets), start, end))})
         if days_open:
-            found.append((f"{start:%B}", total // days_open))
+            found.append((f"{start:%B}", whole_rupees(total / days_open)))
     if not found:
         return _nothing(asking, "sales by month")
     span = "" if (first, last) == (0, 24) else f" from {hour_text(first)} to {hour_text(last)}"
@@ -437,7 +437,7 @@ async def staff(asking: Asking) -> Found:
     }  # fmt: skip
     return Found(
         "staff", facts, f"**{first.name}** sold the {asking.lookup.order}, {money(first.sales)} on {many(first.bills, 'bill')}, {asking.days.text}.",
-        [table(["Name", ">Bills", ">Sales", ">Average bill"], [[row.name, f"{row.bills:,}", money(row.sales), money(row.sales // (row.bills or 1))] for row in [*captains, *billers]])],
+        [table(["Name", ">Bills", ">Sales", ">Average bill"], [[row.name, f"{row.bills:,}", money(row.sales), money(whole_rupees(row.sales / (row.bills or 1)))] for row in [*captains, *billers]])],
         ["Added up the bills of each captain by the tables they served.", "Everyone else counts with the bills they took money for."],
         [("Bills", asking.days.text)], link=asking.link("See staff performance", "/reports/staff"),
     )  # fmt: skip
@@ -503,7 +503,7 @@ async def one_guest(asking: Asking) -> Found:
     likes = [each.dish for each in await people.favourites(asking.context, row.id, asking.place.day)]
     facts: dict[str, object] = {
         "guest": wanted, "visits": f"{row.visits:,}", "spent in total": money(row.spent), "spent this month": money(row.this_month),
-        "average bill": money(people.average(row)), "last visit": day_text(row.last_visit) if row.last_visit else "never",
+        "average bill": money(whole_rupees(people.average(row))), "last visit": day_text(row.last_visit) if row.last_visit else "never",
         "usually has": likes or "not known yet", "agreed to offers": "yes" if row.agreed else "no",
     }  # fmt: skip
     return Found(
@@ -541,7 +541,7 @@ async def given_away(asking: Asking) -> Found:
 async def spending(asking: Asking) -> Found:
     context, days, outlets = asking.context, asking.days, list(asking.outlets)
     costs = await store.food_cost(context, outlets, days.first, days.last)
-    food_cost = sum(cost for cost, _ in costs.values())
+    food_cost = whole_rupees(sum(cost for cost, _ in costs.values()))
     pay = [await team.cost(context, outlet, days.first, days.last) for outlet in outlets]
     sold = await figures.sales(context, asking.period)
     wasted = 0
@@ -549,9 +549,9 @@ async def spending(asking: Asking) -> Found:
         wasted += sum(row.worth for row in await food.use(replace(context, outlet=outlet), days.first, days.last))
     lines = [("Food and drinks", "from recipes and wastage", food_cost), ("Discounts", "", _total(sold, "discounts"))]
     unknown = ["rent", "gas", "electricity"]
-    facts: dict[str, object] = {**asking.about, "food and drinks": money(food_cost), "discounts": money(_total(sold, "discounts")), "part of the food that was wasted or missing": money(wasted)}  # fmt: skip
+    facts: dict[str, object] = {**asking.about, "food and drinks": money(food_cost), "discounts": money(_total(sold, "discounts")), "part of the food that was wasted or missing": money(whole_rupees(wasted))}  # fmt: skip
     if any(each is not None for each in pay):
-        staff_pay = sum(each or 0 for each in pay)
+        staff_pay = whole_rupees(sum(each or 0 for each in pay))
         lines.append(("Staff pay", "for these days", staff_pay))
         facts["staff pay"] = asking.hidden.amount(money(staff_pay))
     else:
@@ -583,7 +583,7 @@ async def food_cost(asking: Asking) -> Found:
         )  # fmt: skip
     share = f"{cost * 100 / covered:.1f}%"
     facts: dict[str, object] = {
-        **asking.about, "food cost": share, "food cost in rupees": money(cost), "sales before GST of dishes with a recipe": money(covered),
+        **asking.about, "food cost": share, "food cost in rupees": money(whole_rupees(cost)), "sales before GST of dishes with a recipe": money(covered),
         "compared with": {"days": days.text_before, "food cost": f"{cost_before * 100 / covered_before:.1f}%" if covered_before else "not known"},
     }  # fmt: skip
     return Found(
@@ -694,7 +694,11 @@ async def wastage(asking: Asking) -> Found:
     for name, own in groupby(sorted(rows, key=lambda row: row.name), key=lambda row: row.name):
         lines = list(own)
         by_item.append(
-            (name, amount_of(sum(row.quantity for row in lines), lines[0].unit), sum(row.cost for row in lines))
+            (
+                name,
+                amount_of(sum(row.quantity for row in lines), lines[0].unit),
+                whole_rupees(sum(row.cost for row in lines)),
+            )
         )
     by_item.sort(key=lambda each: -each[2])
     total = sum(cost for *_, cost in by_item)

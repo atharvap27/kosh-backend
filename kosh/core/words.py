@@ -17,6 +17,11 @@ def estimate(paise: float) -> int:
     return round(paise / step) * step
 
 
+def whole_rupees(paise: float) -> int:
+    """For averages, and for what Kosh works out from recipes or monthly pay."""
+    return round(paise / 100) * 100
+
+
 def amount_of(quantity: int, unit: str) -> str:
     """ "6.5 kg", from thousandths."""
     return f"{quantity / 1000:,.3f}".rstrip("0").rstrip(".") + f" {unit}"

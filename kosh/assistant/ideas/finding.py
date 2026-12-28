@@ -122,9 +122,9 @@ async def buy_less(look: Look) -> list[Idea]:
         found.append(
             Idea(
                 "buy-less", f"{item}+{weekday}", facts, f"Buy {amount_of(less, unit)} less {name} for {day}s",
-                f"{name} worth {money(cost)} was thrown away on the last {WEEKS} {day}s.",
+                f"{name} worth about {money(estimate(cost))} was thrown away on the last {WEEKS} {day}s.",
                 f"On {day}s you lose {name} nearly every week. With {amount_of(less, unit)} less on the order, most of it is not bought in the first place.",
-                cost,
+                estimate(cost),
             )
         )  # fmt: skip
     return found

@@ -87,9 +87,12 @@ def _migrate_address(settings: Settings) -> str:
 
 
 def load_demo() -> None:
+    from kosh.core.database import know_sizes
     from kosh.demo.load import load
 
-    print(asyncio.run(load(get_settings())))
+    settings = get_settings()
+    print(asyncio.run(load(settings)))
+    asyncio.run(know_sizes(_migrate_address(settings)))
 
 
 def prepare_online() -> None:

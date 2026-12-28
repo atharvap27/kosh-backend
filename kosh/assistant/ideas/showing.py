@@ -93,11 +93,11 @@ def plan_of(row: Row[Any], today: date) -> Plan:
 
 
 # ---------- the numbers behind it
-def _pair(facts: dict[str, Any]) -> Shown:
-    dish, other, worth = facts["dish"], facts["other"], facts["more"] * facts["earns"]
+def _pair(row: Row[Any]) -> Shown:
+    facts, dish, other = row.facts, row.facts["dish"], row.facts["other"]
     now, then = facts["rate"], round(facts["rate"] + SAY_YES * 100)
     return Shown(
-        "Raise revenue", f"{money(worth)} more a month",
+        "Raise revenue", f"{money(row.worth)} more a month",
         [
             _parts(f"Bills with {dish}, last {WEEKS} weeks", [(f"With {other}", now), (f"Without {other}", 100 - now)]),
             _numbers([
@@ -105,7 +105,7 @@ def _pair(facts: dict[str, Any]) -> Shown:
                 [f"Guests who take {other} with it", f"{now}%", f"{then}%"],
                 [f"More {other} sold", "", f"{facts['more']:,}"],
                 ["Left from each one after food", money(facts["earns"]), money(facts["earns"])],
-                ["Extra each month", "", money(worth)],
+                ["Extra each month", "", f"about {money(row.worth)}"],
             ]),
         ],
         f"This counts that 1 more guest in 10 says yes when asked.{_food(facts, facts['knowsCost'])}",
@@ -113,7 +113,8 @@ def _pair(facts: dict[str, Any]) -> Shown:
     )  # fmt: skip
 
 
-def _buy_less(facts: dict[str, Any]) -> Shown:
+def _buy_less(row: Row[Any]) -> Shown:
+    facts = row.facts
     unit, less, name, day = (
         facts["unit"],
         amount_of(facts["less"], facts["unit"]),
@@ -129,12 +130,12 @@ def _buy_less(facts: dict[str, Any]) -> Shown:
     chart["bars"] = [{"label": f"{each.day} {each:%b}", "value": round(quantity / 1000, 2)} for each, quantity in weeks]
     lost = sum(quantity for _, quantity in weeks)
     return Shown(
-        "Save money", f"{money(facts['cost'])} saved a month",
+        "Save money", f"{money(row.worth)} saved a month",
         [
             chart,
             _numbers([
                 [f"Thrown away on {WEEKS} {day}s", amount_of(lost, unit), "nothing"], ["Less on each order", "", less],
-                ["Saved each month", "", money(facts["cost"])],
+                ["Saved each month", "", f"about {money(row.worth)}"],
             ]),
         ],
         f"This counts that nothing is thrown away on {day}s any more. Order more again before a holiday.",
@@ -155,7 +156,7 @@ def _extra_captain(row: Row[Any]) -> Shown:
             _numbers([
                 [f"Tables on a {day} evening", str(facts["tables"]), str(facts["tables"] + MORE_TABLES)], ["Average bill", money(facts["average"]), money(facts["average"])],
                 ["Food, of each ₹100", f"₹{facts['foodShare']}", f"₹{facts['foodShare']}"], ["Pay for the captain, one evening", "", money(facts["pay"]) if facts["pay"] else "not known"],
-                ["Extra each month", "", money(row.worth)],
+                ["Extra each month", "", f"about {money(row.worth)}"],
             ]),
         ],
         remark + ("" if facts["knowsFood"] else " The food cost is the usual one, because Kosh does not know yours yet."),
@@ -163,8 +164,8 @@ def _extra_captain(row: Row[Any]) -> Shown:
     )  # fmt: skip
 
 
-def _invite_back(facts: dict[str, Any]) -> Shown:
-    worth = facts["back"] * facts["average"]
+def _invite_back(row: Row[Any]) -> Shown:
+    facts = row.facts
     blocks: list[Block] = []
     if facts["favourites"]:
         many = [(name, round(count * 100 / facts["people"])) for name, count in facts["favourites"]]
@@ -172,11 +173,11 @@ def _invite_back(facts: dict[str, Any]) -> Shown:
     blocks.append(
         _numbers([
             ["Guests who get the message", "", f"{facts['agreed']:,}"], ["Guests who come back", "", f"{facts['back']:,}"],
-            ["Average bill", money(facts["average"]), money(facts["average"])], ["Extra, one time", "", money(worth)],
+            ["Average bill", money(facts["average"]), money(facts["average"])], ["Extra, one time", "", f"about {money(row.worth)}"],
         ])
     )  # fmt: skip
     return Shown(
-        "Raise revenue", f"{money(worth)} more, one time", blocks,
+        "Raise revenue", f"{money(row.worth)} more, one time", blocks,
         f"This counts that {round(COME_BACK * 100)} of 100 guests come back once. Only people who agreed to offers get the message.",
         f"The message is ready for {facts['agreed']} people at the time you chose. {NO_WHATSAPP}",
     )  # fmt: skip
@@ -185,13 +186,13 @@ def _invite_back(facts: dict[str, Any]) -> Shown:
 def shown(row: Row[Any]) -> Shown:
     match row.kind:
         case "pair":
-            return _pair(row.facts)
+            return _pair(row)
         case "buy-less":
-            return _buy_less(row.facts)
+            return _buy_less(row)
         case "extra-captain":
             return _extra_captain(row)
         case _:
-            return _invite_back(row.facts)
+            return _invite_back(row)
 
 
 # ---------- what it brought in

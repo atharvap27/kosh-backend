@@ -70,3 +70,16 @@ def make_engine(address: str, connections: int = 5) -> AsyncEngine:
     return create_async_engine(
         url, **options, pool_size=connections, max_overflow=0, pool_pre_ping=True, pool_recycle=1800
     )
+
+
+async def know_sizes(address: str) -> None:
+    """PostgreSQL plans badly for a table that was just filled, until it looks at it by itself. Needs the role that owns the tables."""
+    engine = make_engine(address, connections=0)
+    async with engine.begin() as connection:
+        unknown = await connection.exec_driver_sql(
+            "select oid::regclass::text from pg_class where relkind = 'r' and reltuples = -1"
+            " and relowner = (select oid from pg_roles where rolname = current_user) and pg_relation_size(oid) > 0"
+        )
+        for (table,) in unknown.all():
+            await connection.exec_driver_sql(f"analyze {table}")
+    await engine.dispose()

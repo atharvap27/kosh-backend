@@ -123,7 +123,7 @@ async def test_what_an_idea_brought_in(place, office, database, admin, chai):
     [idea] = found["ideas"]
     bars = [bar["value"] for bar in idea["result"]["chart"]["bars"]]
     # The first bills of `chai` are in the second week too: 2 of 4 had one there, when 1 of 3 was usual.
-    assert bars == [1300, round((2 - 4 / 3) * 1950)]
+    assert bars == [round((1 - 1 / 3) * 2000), round((2 - 4 / 3) * 2000)]
     assert idea["result"]["actual"] == sum(bars) // 2 * 4
     assert found["earned"]["amount"] == sum(bars)
     assert found["counts"] == {"waiting": 0, "approved": 1, "dismissed": 0}
@@ -181,7 +181,8 @@ async def test_less_is_ordered_of_what_is_thrown_away(place, office, database, a
     [idea] = await waiting(office)
     day = f"{tomorrow:%A}"
     assert idea["title"] == f"Buy 2 kg less Paneer for {day}s"
-    assert idea["worth"] == 4 * 2 * 32000
+    # ₹2,560, as an estimate.
+    assert idea["worth"] == 260000
     await office.do("POST", f"/office/ideas/{idea['id']}/approve", chosen(idea))
     restaurant = await id_of(database, place.restaurant)
     async with database.transaction(restaurant) as tx:
