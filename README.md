@@ -2,9 +2,9 @@
 
 The server for the four Kosh apps in `../kosh-frontend`: Counter, Kitchen, Back office and Guest. Python, FastAPI, PostgreSQL and Redis.
 
-**Now working (phases 1 to 4):** signing in, setting up a restaurant, devices, PINs, roles, menu and tables. The Counter, the kitchen and the captain's phone work for a whole evening: bills, tickets, tables, payments, split bills, customers with points and dues, PDF prints and closing the day. Guests order from their own phones: at the table with the QR code, or for pickup with payment in Razorpay's test window. They can call a waiter, and money for a refused order goes back by itself. In the Back office: dashboard, sales with refunds and voids, reports with files for Excel, Tally and GST, menu with photos, customers, staff with "Who did what", settings, and a sign-in for managers.
+**Now working (phases 1 to 5):** signing in, setting up a restaurant, devices, PINs, roles, menu and tables. The Counter, the kitchen and the captain's phone work for a whole evening: bills, tickets, tables, payments, split bills, customers with points and dues, PDF prints and closing the day. Guests order from their own phones: at the table with the QR code, or for pickup with payment in Razorpay's test window. They can call a waiter, and money for a refused order goes back by itself. In the Back office: dashboard, sales with refunds and voids, reports with files for Excel, Tally and GST, menu with photos, customers, settings, and a sign-in for managers. Also stock with recipes, suppliers and purchase orders, staff with attendance, roster, pay and "Who did what", and posts with offers for guests.
 
-**Not connected yet:** stock, buying, attendance, roster, pay and Promote (phase 5), suggestions, Ask Kosh and reading a menu from photos (phase 6), and WhatsApp messages: Kosh writes them down but sends none, and no screen says that it did. Those pages say "Not connected yet". There is only sample data: Kosh is not ready for real customers.
+**Not connected yet:** suggestions, Ask Kosh and reading a menu from photos (phase 6), and WhatsApp messages: Kosh writes them down but sends none, and no screen says that it did. Those pages say "Not connected yet". There is only sample data: Kosh is not ready for real customers.
 
 ## Start it
 

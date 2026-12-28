@@ -14,6 +14,7 @@ Everything that I add to your finished screens, one picture each. The plan is in
 | 13 to 17 | They follow from your answers 5, 6, 8 and 14 | Yes |
 | 18 | Three new lines in the roles table (question 13) | Yes |
 | 19 and 20 | Managers in the Back office, as your brief asks | Yes |
+| 21 to 23 | Found while building phase 5 | **Open** |
 
 **Offers on WhatsApp need no new part.** The tick for "agreed to offers" and the Send button exist already.
 
@@ -165,6 +166,34 @@ The text on the kitchen screen is corrected too. Today it asks for paper KOTs, w
 **Where:** Back office, Staff, a new tab for the owner only. **When:** you want to know who cancelled a dish or gave a discount, and who agreed. Nobody can change or delete a line, not even you.
 
 ![A list with time, person, what they did, who agreed and where](screens/20-who-did-what.png)
+
+## Found while building phase 5
+
+These three are not built. They wait for your yes.
+
+### 21. Overtime hours
+
+**Where:** Back office, Staff, Pay. **When:** someone worked longer. The column "Overtime" exists today, but nobody can enter the hours. Without this, overtime stays empty for a real restaurant.
+
+**Example:** Deepak stayed 9 hours longer in November. You enter 9, and ₹1,125 more is on the payslip.
+
+![A new button "Add overtime" beside "Give an advance"](screens/21a-add-overtime-button.png)
+
+![The window: person and hours in the month](screens/21b-add-overtime-window.png)
+
+### 22. Joined on
+
+**Where:** Back office, Staff, a person. **When:** you add people who worked for you before Kosh. Today Kosh counts their pay from the day you added them.
+
+**Example:** you start with Kosh on 10 January and add Pooja, who has worked for you since 2024. Without this field her pay for January starts on the 10th, unless you mark the days before by hand.
+
+![A new date field below the pay](screens/22-joined-on.png)
+
+### 23. Download the poster
+
+**Where:** Back office, Promote, a post. **When:** you want to put the poster on Instagram or your WhatsApp status yourself. Kosh is not connected to these apps in version 1, so the poster has no other way out.
+
+![Two new buttons below the poster](screens/23-download-poster.png)
 
 ## Texts that change
 

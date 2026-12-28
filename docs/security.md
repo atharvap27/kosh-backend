@@ -61,6 +61,13 @@ It covers: cancelled dishes, discounts above the limit, printed bills that were 
 - A manager's sign-in checks the access at every request. When the owner takes it back, the next tap signs that person out, and their open page closes within seconds.
 - Photos of dishes are open to anyone who has their address, because guests see them without signing in. The address is a long random ID. Contact files are never kept as files: their rows wait in the database until they are added or cancelled.
 
+**Changed while building phase 5:**
+
+- Pay is only sent to the owner and to people with the right "See pay". Everyone else gets an empty value, not a hidden one.
+- An approved month is locked: its attendance, advances and payslips no longer change.
+- Photos of suppliers' bills are private: the server checks the sign-in and the right "Manage stock and buying" each time. Photos for posters are open to anyone who has their address, like photos of dishes, because they are made for guests.
+- Offers go only to people with the tick, checked again when they go out, and to at most 250 people a day.
+
 ## 6. How staff could steal, and what stops or shows it
 
 | Trick | What stops it | What shows it |
