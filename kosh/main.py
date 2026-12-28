@@ -20,6 +20,7 @@ from kosh.api import (
     office,
     payments,
     people,
+    promote,
     reports,
     sales,
     settings,
@@ -82,6 +83,7 @@ def create_app() -> FastAPI:
         settings,
         stock,
         team,
+        promote,
         guests,
         live,
     ):

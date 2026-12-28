@@ -9,7 +9,7 @@ from kosh.core.database import Transaction
 
 # What screens can show. A change names its topics, and only screens that show them load again.
 Topic = Literal[
-    "bills", "customers", "day", "devices", "kitchen", "menu", "office", "orders", "outlets", "session", "settings", "setup", "staff",
+    "bills", "customers", "day", "devices", "kitchen", "menu", "office", "orders", "outlets", "promote", "session", "settings", "setup", "staff",
     "stock", "tables", "waiter",
 ]  # fmt: skip
 

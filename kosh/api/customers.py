@@ -9,14 +9,14 @@ from uuid import UUID
 from fastapi import APIRouter, Body, Header, Query
 from sqlalchemy import Row
 
-from kosh import billing, cash, customers, messaging, orders
+from kosh import billing, cash, customers, messaging, orders, promote
 from kosh.api import customer_shapes as shape
 from kosh.api.access import office_right
 from kosh.api.bill_shapes import Due
 from kosh.api.routing import changes, reads
 from kosh.core import audit, sheets
 from kosh.core.context import Context
-from kosh.core.problems import not_found
+from kosh.core.problems import not_found, refused
 from kosh.core.times import milliseconds
 from kosh.counter import here
 from kosh.counter.bills import long_place
@@ -176,6 +176,8 @@ async def add_group(context: Context, body: shape.NewGroup) -> None:
 @router.delete("/office/customer-groups/{group}", status_code=204)
 @changes(may_manage)
 async def delete_group(context: Context, group: UUID) -> None:
+    if await promote.waits_for(context, str(group)):
+        raise refused("A post still has to go to this group. Take it back in Promote first.")
     await people.remove_group(context, group)
     context.changed("customers")
 

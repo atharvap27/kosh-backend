@@ -10,7 +10,7 @@ from tests.conftest import Place
 from tests.test_sales import BOTH, TODAY
 
 OURS = ("core", "restaurants", "identity", "kitchen", "menu", "floor", "messaging",
-        "customers", "orders", "billing", "payments", "cash", "printing", "stock", "staff")  # fmt: skip
+        "customers", "orders", "billing", "payments", "cash", "printing", "stock", "staff", "promote")  # fmt: skip
 # Tables without a restaurant, and why.
 WITHOUT_RESTAURANT = {
     "restaurants.plans": "the same for everyone",
@@ -141,6 +141,10 @@ AN_ORDER = {
     "lines": [{"itemId": str(uuid.uuid4()), "quantity": 1}],
     "send": True,
 }
+A_POST = {
+    "offer": "Mine now", "language": "english", "caption": "x", "captionHindi": "", "channels": [], "group": None,
+    "poster": {"headline": "x", "lines": "", "headlineHindi": "", "linesHindi": "", "design": 0, "dishes": [1, 2], "photo": None},
+}  # fmt: skip
 A_CUSTOMER = {"name": "Mine now", "birthday": None, "note": ""}
 # The same for the Back office.
 OFFICE_PATHS = {
@@ -157,7 +161,8 @@ OFFICE_PATHS = {
     "/api/office/suppliers/{supplier}/payments": {"amount": 1, "how": "upi", "reference": ""}, "/api/office/purchase-orders/{order}": AN_ORDER,
     "/api/office/purchase-orders/{order}/cancel": {}, "/api/office/purchase-orders/{order}/photo": {},
     "/api/office/purchase-orders/{order}/receive": {"lines": [], "billNumber": "", "payment": "later", "note": "", "photo": None},
-    "/api/office/pay/{month}/payslips/{person}/send": {},
+    "/api/office/pay/{month}/payslips/{person}/send": {}, "/api/office/posts/{post}": A_POST,
+    "/api/office/posts/{post}/publish": {"channels": ["whatsapp"], "at": None}, "/api/office/posts/{post}/unschedule": {},
 }  # fmt: skip
 WITHOUT_OWN_ID = {
     "/api/files/{file}": "a photo on the menu, for every guest",
@@ -261,6 +266,9 @@ async def test_the_back_office_does_not_find_things_of_others(place, other_resta
     await office.do("PUT", f"/office/recipes/{ids['dish']}", {"ingredients": [rice | {"cost": 0}]})
     await office.do("PUT", f"/office/purchase-orders/{ids['order']}", AN_ORDER | {"supplierId": ids["supplier"], "lines": [rice]})  # fmt: skip
 
+    ids["post"] = str(uuid.uuid4())
+    await office.do("PUT", f"/office/posts/{ids['post']}", A_POST)
+
     async def everything():
         paths = (
             "menu",
@@ -272,6 +280,7 @@ async def test_the_back_office_does_not_find_things_of_others(place, other_resta
             "recipes",
             "suppliers",
             "purchase-orders",
+            "promote",
             f"sales/{bill['id']}",
             "dashboard?" + BOTH,
         )
@@ -325,6 +334,7 @@ async def test_only_the_right_app_gets_in(restaurant, app, browser):
         "item",
         "supplier",
         "order",
+        "post",
     )
     ids |= {name: str(uuid.uuid4()) for name in names} | {
         "day": "2026-01-01",
@@ -395,7 +405,13 @@ async def test_only_the_right_app_gets_in(restaurant, app, browser):
                 assert answer.status_code == 401, (method, route.path, answer.status_code, answer.text)
 
 
-FILES = ("/api/office/files", "/api/office/contacts", "/api/office/stock/sheet", "/api/office/purchase-orders/photos")
+FILES = (
+    "/api/office/files",
+    "/api/office/contacts",
+    "/api/office/stock/sheet",
+    "/api/office/purchase-orders/photos",
+    "/api/office/posts/photos",
+)
 
 
 def _routes(app):

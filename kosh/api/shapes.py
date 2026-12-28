@@ -402,6 +402,7 @@ class SectionCounts(Shape):
     running_out: int | None
     # How many came to work today.
     working: int
+    scheduled_posts: int
 
 
 class Permission(Shape):

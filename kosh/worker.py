@@ -8,7 +8,8 @@ from celery import Celery
 from kosh.core import jobs
 from kosh.core.database import Database
 from kosh.core.logs import set_up_logs
-from kosh.counter import online, paying
+from kosh.counter import offers, online, paying
+from kosh.customers import points
 from kosh.identity import codes
 from kosh.payments import refunds
 from kosh.settings import get_settings
@@ -44,6 +45,17 @@ celery.conf.update(
             "schedule": 60,
             "options": {"queue": "normal", "expires": 50},
         },
+        "scheduled posts": {
+            "task": "kosh.look_at_posts",
+            "schedule": 30,
+            "options": {"queue": "normal", "expires": 25},
+        },
+        # Often, because a free server is not awake every night.
+        "old points": {
+            "task": "kosh.let_points_run_out",
+            "schedule": 600,
+            "options": {"queue": "normal", "expires": 500},
+        },
         "old codes": {"task": "kosh.forget_old", "schedule": 6 * 3600, "options": {"queue": "normal"}},
     },
 )
@@ -77,6 +89,16 @@ def look_at_orders() -> None:
 @celery.task(name="kosh.look_at_refunds")
 def look_at_refunds() -> None:
     asyncio.run(refunds.look_at_open(_database()))
+
+
+@celery.task(name="kosh.look_at_posts")
+def look_at_posts() -> None:
+    asyncio.run(offers.look_at_posts(_database()))
+
+
+@celery.task(name="kosh.let_points_run_out")
+def let_points_run_out() -> None:
+    asyncio.run(points.let_run_out(_database()))
 
 
 @celery.task(name="kosh.forget_old")

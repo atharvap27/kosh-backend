@@ -84,6 +84,11 @@ def _how_many(people: int) -> str:
     return "1 person" if people == 1 else f"{people} people"
 
 
+def _offer(line: Line) -> str:
+    name, people, day = line.after["name"], _how_many(line.after["people"]), line.after["day"]
+    return f"Approved the offer {name} for {people}{f', on {day}' if day else ''}"
+
+
 def _export(line: Line) -> str:
     said = line.after
     return f"Exported {said['what']}, {said['from']} to {said['to']}" + (
@@ -152,6 +157,7 @@ WORDS: dict[str, tuple[Group, Callable[[Line], str]]] = {
     "customer.removed": ("other", lambda line: "Deleted a customer with their number and notes"),
     "contacts.added": ("other", lambda line: f"Added {line.after['people']} customers from a file"),
     "customer.message": ("other", lambda line: "Wrote a message to a customer"),
+    "offer.approved": ("other", _offer),
     "settings.changed": ("other", _settings),
     "plan.changed": ("other", lambda line: f"Chose the plan {line.after['plan']}"),
     "outlet.added": ("other", lambda line: f"Added the outlet {line.after['name']}"),

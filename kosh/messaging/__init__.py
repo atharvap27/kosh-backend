@@ -1,7 +1,8 @@
 """Messages to phones. `console` writes them to the server's log, `meta` sends them with WhatsApp's own service."""
 
 import sys
-from datetime import date
+from collections.abc import Sequence
+from datetime import date, datetime
 from typing import Literal
 from uuid import UUID, uuid7
 
@@ -20,7 +21,7 @@ class MessageNotSent(Exception):
 
 async def write_down(
     context: Context,
-    kind: Literal["e-bill", "z-report", "personal", "for-accountant", "purchase-order", "roster", "payslip"],
+    kind: Literal["e-bill", "z-report", "personal", "for-accountant", "purchase-order", "roster", "payslip", "offer"],
     subject: UUID,
     mobile: str,
     text: str,
@@ -41,6 +42,35 @@ async def forget(context: Context, mobile: str) -> None:
 async def written_since(context: Context, day: date) -> int:
     count: int = await context.tx.value("select count(*) from messaging.messages where created_at >= :day", day=day)
     return count
+
+
+async def offers_since(context: Context, start: datetime) -> int:
+    """How many offers the restaurant wrote. One post at a time, so that two together stay below the limit of a day."""
+    await context.tx.run(
+        "select pg_advisory_xact_lock(hashtextextended('offers ' || :restaurant, 0))",
+        restaurant=str(context.restaurant_id),
+    )
+    count: int = await context.tx.value(
+        "select count(*) from messaging.messages where kind = 'offer' and created_at >= :start", start=start
+    )
+    return count
+
+
+async def who_has(context: Context, post: UUID) -> set[str]:
+    rows = await context.tx.all(
+        "select mobile from messaging.messages where subject_id = :post and kind = 'offer'", post=post
+    )
+    return {row.mobile for row in rows}
+
+
+async def reached(context: Context, posts: Sequence[UUID]) -> dict[UUID, tuple[int, int]]:
+    """By post: for how many people there is a message, and how many of these were sent."""
+    rows = await context.tx.all(
+        "select subject_id, count(*) as written, count(*) filter (where state = 'sent') as sent from messaging.messages"
+        " where kind = 'offer' and subject_id = any(:posts) group by subject_id",
+        posts=list(posts),
+    )
+    return {row.subject_id: (row.written, row.sent) for row in rows}
 
 
 async def send_code(mobile: str, code: str, minutes: int) -> None:
