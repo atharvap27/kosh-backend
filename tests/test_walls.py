@@ -159,6 +159,7 @@ OFFICE_PATHS = {
     "/api/office/add-ons/{add_on}": {"name": "Mine now", "hindi": "", "price": 1, "dishes": []}, "/api/office/customers/{customer}": A_CUSTOMER,
     "/api/office/customers/{customer}/note": {"note": "x"}, "/api/office/customers/{customer}/consent": {"agreed": True},
     "/api/office/customers/{customer}/messages": {"text": "Hello"}, "/api/office/customer-groups/{group}": {},
+    "/api/office/feedback/{bill}/hidden": {"why": "insults"},
     "/api/office/stock/{item}": {}, "/api/office/stock/{item}/adjust": {"thereIs": 1, "reason": "x"}, "/api/office/stock-count/lines/{item}": {"counted": 1, "reason": ""},
     "/api/office/recipes/{dish}": {"ingredients": [A_PART]}, "/api/office/suppliers/{supplier}": A_SUPPLIER,
     "/api/office/suppliers/{supplier}/payments": {"amount": 1, "how": "upi", "reference": ""}, "/api/office/purchase-orders/{order}": AN_ORDER,
@@ -246,6 +247,7 @@ async def test_the_back_office_does_not_find_things_of_others(place, other_resta
     await theirs.pay(bill, 21000)
     ids = {
         "sale": bill["id"],
+        "bill": bill["id"],
         "customer": customer["id"],
         "person": theirs.manager,
         "month": "2026-01",
@@ -268,6 +270,11 @@ async def test_the_back_office_does_not_find_things_of_others(place, other_resta
             "insert into core.checks (id, restaurant_id, outlet_id, kind, subject_id, amount)"
             " select :id, restaurant_id, id, 'extra-payment', :bill, 100 from restaurants.outlets",
             id=ids["check"], bill=bill["id"],
+        )  # fmt: skip
+        await tx.run(
+            "insert into customers.feedback (order_id, restaurant_id, outlet_id, stars, words, business_day, is_public)"
+            " select :bill, restaurant_id, id, 1, 'Cold', current_date, true from restaurants.outlets",
+            bill=bill["id"],
         )  # fmt: skip
 
     ids["supplier"], ids["item"], ids["order"] = (str(uuid.uuid4()) for _ in range(3))
@@ -302,6 +309,7 @@ async def test_the_back_office_does_not_find_things_of_others(place, other_resta
             "menu",
             "customers",
             "customer-groups",
+            "feedback?most=9",
             "printers",
             "people",
             "stock",
@@ -410,6 +418,7 @@ async def test_only_the_right_app_gets_in(restaurant, app, browser):
         "/api/office/prices": {"prices": [], "notAt": {}}, "/api/office/categories": {"before": None, "category": {"name": "x", "hindi": "", "gst": "5%", "shown": True}},
         "/api/office/categories/place": {"name": "x", "to": 0}, "/api/office/categories/removal": {"name": "x"},
         "/api/office/customers": A_CUSTOMER | {"id": ids["bill"], "mobile": "9822000199", "agreed": False},
+        "/api/office/feedback/{bill}/hidden": {"why": None},
         "/api/office/customer-groups": {"id": ids["bill"], "name": "x", "rule": {"kind": "visits", "value": 1}},
         "/api/office/loyalty": (await office.get("/office/loyalty"))["settings"], "/api/office/contacts/columns": {"index": 0, "goesTo": "Name"},
         "/api/office/contacts/people": {"agreed": False}, "/api/office/menu/import/save": {"dishes": [], "goesOn": False},

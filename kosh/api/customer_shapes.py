@@ -8,6 +8,7 @@ from pydantic import Field, StringConstraints
 
 from kosh.api.bill_shapes import Due
 from kosh.api.shapes import Mobile, Name, Shape, Text
+from kosh.customers.feedback import HideReason
 from kosh.customers.feedback import Reason as WentWrong
 
 type Group = Literal["Regular", "New", "Not seen lately"]
@@ -133,7 +134,7 @@ class NewGroup(Shape):
 
 
 # ---------- feedback
-class LowRating(Shape):
+class GuestRating(Shape):
     bill: UUID
     stars: int
     reasons: list[WentWrong]
@@ -144,6 +145,14 @@ class LowRating(Shape):
     number: str
     # One of the last 7 days. Kosh's suggestions are about these.
     recent: bool
+    # Everyone can read it. Older ones are only for the owner.
+    is_public: bool
+    hidden: HideReason | None
+
+
+class HideComment(Shape):
+    # Null shows the words again.
+    why: HideReason | None
 
 
 class AdviceStep(Shape):
@@ -164,8 +173,10 @@ class FeedbackPage(Shape):
     # Of the last 30 days, with every rating.
     guests: int
     average: float
-    # Below 4 stars, the newest first.
-    low: list[LowRating]
+    # The newest first: those below 4 stars, or all of them.
+    ratings: list[GuestRating]
+    # Whether there are older ones.
+    more: bool
     advice: FeedbackAdvice | None
 
 

@@ -1,8 +1,9 @@
 """What a guest's own phone may ask. A phone at a table reaches that table only; on the website, its own orders only."""
 
+from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, Request, Response
+from fastapi import APIRouter, Query, Request, Response
 
 from kosh.api import guest_shapes as shape
 from kosh.api import guest_views as views
@@ -41,6 +42,10 @@ def _choices(dishes: list[DishChoice]) -> list[Choice]:
     return [Choice(each.code, each.size, each.add_ons, each.note, each.quantity) for each in dishes]
 
 
+def _said(body: shape.Rating) -> feedback.Said:
+    return feedback.Said(body.stars, body.reasons, body.words, body.is_public, body.shows_name)
+
+
 # ---------- the restaurant and its menu
 @router.get("/menu")
 @reads(guest)
@@ -52,6 +57,22 @@ async def get_guest_menu(context: Context) -> shape.GuestMenu:
 @reads(guest)
 async def get_guest_restaurant(context: Context) -> shape.GuestRestaurant:
     return views.restaurant(await restaurant_now(context, await here(context)))
+
+
+@router.get("/reviews")
+@reads(guest)
+async def get_reviews(context: Context, most: Annotated[int, Query(ge=1, le=5000)] = 30) -> shape.Reviews:
+    """What guests said, whatever the stars."""
+    guests, stars = await feedback.public_average(context)
+    return shape.Reviews(
+        guests=guests, stars=stars,
+        reviews=[
+            shape.Review(
+                stars=row.stars, reasons=row.reasons, words=row.words, hidden=row.hidden, name=row.name, day=row.business_day
+            )
+            for row in await feedback.public(context, most)
+        ],
+    )  # fmt: skip
 
 
 # ---------- at a table
@@ -100,7 +121,7 @@ async def ask_for_table_bill(context: Context, body: shape.BillWish) -> bool:
 @router.post("/visit/rating", status_code=204)
 @changes(table_guest)
 async def rate_visit(context: Context, body: shape.Rating) -> None:
-    await rating.of_table(context, body.stars, body.reasons, body.words)
+    await rating.of_table(context, _said(body))
 
 
 @router.post("/visit/waiter-call", status_code=204)
@@ -150,7 +171,7 @@ async def get_pickup_order(context: Context, number: str) -> shape.GuestOrder | 
 @router.post("/pickup/orders/{number}/rating", status_code=204)
 @changes(pickup_guest)
 async def rate_pickup(context: Context, number: str, body: shape.Rating) -> None:
-    await rating.of_pickup(context, number, body.stars, body.reasons, body.words)
+    await rating.of_pickup(context, number, _said(body))
 
 
 def _wish(body: shape.PickupWish) -> pickup.Wish:

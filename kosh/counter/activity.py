@@ -106,6 +106,8 @@ def _export(line: Line) -> str:
     )
 
 
+HIDDEN = {"insults": "insults", "private": "private details"}
+
 # Every action that is written down must have its words here. A test looks for those that are missing.
 WORDS: dict[str, tuple[Group, Callable[[Line], str]]] = {
     "dish.cancelled": ("dishes", _dish),
@@ -175,6 +177,8 @@ WORDS: dict[str, tuple[Group, Callable[[Line], str]]] = {
     "customer.removed": ("other", lambda line: "Deleted a customer with their number and notes"),
     "contacts.added": ("other", lambda line: f"Added {line.after['people']} customers from a file"),
     "customer.message": ("other", lambda line: "Wrote a message to a customer"),
+    "comment.hidden": ("other", lambda line: f"Hid the comment about bill {line.bill}, because of {HIDDEN[line.after['why']]}"),
+    "comment.shown": ("other", lambda line: f"Shows the comment about bill {line.bill} again"),
     "offer.approved": ("other", _offer),
     "settings.changed": ("other", _settings),
     "plan.changed": ("other", lambda line: f"Chose the plan {line.after['plan']}"),

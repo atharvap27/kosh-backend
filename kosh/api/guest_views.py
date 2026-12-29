@@ -57,6 +57,7 @@ def restaurant(now: Restaurant) -> shape.GuestRestaurant:
             open=now.pickup.is_open, from_=milliseconds(now.pickup.opens), until=milliseconds(now.pickup.last),
             times=[milliseconds(each) for each in now.pickup.times],
         ),
+        rating=shape.Average(guests=now.rated[0], stars=now.rated[1]) if now.rated[0] else None,
     )  # fmt: skip
 
 

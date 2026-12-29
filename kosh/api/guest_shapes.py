@@ -1,5 +1,6 @@
 """What travels about guests who order on their own phones. The names are those of the front end's types.ts."""
 
+from datetime import date
 from typing import Annotated, Literal
 from uuid import UUID
 
@@ -7,6 +8,7 @@ from pydantic import Field, StringConstraints
 
 from kosh.api.bill_shapes import Bill, BillLine, BillRules, DishChoice, Kot, PayBy, Reason, Tip
 from kosh.api.shapes import Dish, Mobile, Name, Shape
+from kosh.customers.feedback import HideReason
 from kosh.customers.feedback import Reason as WentWrong
 
 type WaiterNeed = Literal["water", "cutlery", "clean", "other"]
@@ -42,6 +44,11 @@ class PickupHours(Shape):
     times: list[int]
 
 
+class Average(Shape):
+    guests: int
+    stars: float
+
+
 class GuestRestaurant(Shape):
     name: str
     outlet: str
@@ -59,6 +66,8 @@ class GuestRestaurant(Shape):
     ways: list[PayBy]
     rules: BillRules
     pickup: PickupHours
+    # What guests said in public. Null until the first of them.
+    rating: Average | None
 
 
 # ---------- orders
@@ -149,6 +158,24 @@ class Rating(Shape):
     # What went wrong. It only counts with fewer than 4 stars.
     reasons: Annotated[tuple[WentWrong, ...], Field(max_length=6)] = ()
     words: Annotated[str, StringConstraints(strip_whitespace=True, max_length=500)] = ""
+    # The phone told the guest that everyone can read it.
+    is_public: bool = False
+    shows_name: bool = False
+
+
+class Review(Shape):
+    stars: int
+    reasons: list[WentWrong]
+    words: str
+    # Why the restaurant hid the words.
+    hidden: HideReason | None
+    name: str | None
+    day: date
+
+
+class Reviews(Average):
+    # The newest first.
+    reviews: list[Review]
 
 
 # ---------- pickup
