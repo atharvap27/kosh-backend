@@ -7,6 +7,7 @@ from uuid import UUID
 
 from sqlalchemy import Row, text
 from sqlalchemy.engine import make_url
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine, create_async_engine
 from sqlalchemy.pool import NullPool
 
@@ -52,6 +53,13 @@ class Database:
             if restaurant_id:
                 await transaction.enter_restaurant(restaurant_id)
             yield transaction
+
+    async def answers(self) -> bool:
+        try:
+            async with self.transaction() as tx:
+                return bool(await tx.value("select true"))
+        except SQLAlchemyError, OSError:
+            return False
 
     async def close(self) -> None:
         await self.engine.dispose()

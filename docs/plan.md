@@ -368,6 +368,34 @@ Google's package adds 23 MB to the worker, which leaves room on the laptop and o
 
 A last one needs people, not tests: a new cashier takes 10 orders alone after 30 minutes of explanation. Please try this with someone in phase 8.
 
+**Measured in phase 8,** with the charger plugged in:
+
+| Target | Allowed | Measured |
+|---|---|---|
+| Counter opens | 5 s | 0.3 s |
+| Add a dish | 0.1 s | 0.01 s |
+| Search the menu | 0.15 s | under 0.01 s |
+| Bill saved as PDF | 2 s | 0.15 s |
+| Order shows in the kitchen | 2 s | 0.5 s |
+| An order with three dishes | 10 s | 0.5 s |
+| 300 bills made without internet are sent (1,051 changes) | no target | 34 s |
+| Guest menu with 15 photos opens on 4G | 3 s | 2.3 to 3.0 s in the middle of five openings. A single one took up to 3.1 s, so this is only just within the target |
+| The same on a weak 4G connection | no target | about 3.6 s |
+| Backup of the sample data | no target | 1.6 s, 4.4 MB |
+| Everything deleted and restored from the backup | 4 hours | 2.7 s. All 192,830 rows in 112 tables were the same as before. A second restore into the full database was refused |
+| Power cut of the whole server while a till bills | nothing is lost | Nothing was lost, and everyone was still signed in |
+| Cleaning of old data | nobody waits | 0.6 to 0.8 s an hour, in small portions |
+
+**How many outlets one server holds.** Each outlet had a till, a captain's phone and a kitchen screen, and made 5 bills a minute. "Slow" means that 5 of 100 answers took longer.
+
+| Server | Outlets | Middle answer | Slow |
+|---|---|---|---|
+| Laptop, one processor core | 20 | 0.09 s | 0.25 s |
+| As small as Render's free server (a tenth of a core) | 1 | 0.5 s | 1.4 s |
+| The same | 3 | 2.2 s | 6.6 s |
+
+So the **free server is enough for a pilot with one busy outlet**. A Counter does not wait for it, because it saves by itself, but kitchen screens and guests do. Before several busy outlets start, take a bigger server: Render's next size costs $7 a month and has five times the power. One full core holds about 20 outlets. 1,000 outlets are not proven: they need many servers.
+
 ## 8. The phases
 
 The order stays. The size changes in two places: phase 2 grows a little, and phase 7 clearly.
@@ -380,8 +408,8 @@ The order stays. The size changes in two places: phase 2 grows a little, and pha
 | 4 (approved, merged) | Back office for the daily work | The list of who did what as a page, late bills in the day report. One more test: a refund after a complaint | J1 by typing, J6 by hand | Large |
 | 5 (approved, merged) | The rest of the Back office | none | J5 without AI | Large |
 | 6 (approved, online) | AI | 95% tests, limits, quoted text | J1 by photo, J5, J6 and J8 with AI | Medium |
-| 7 (built, waits for your yes) | Offline and Windows, in two steps: **7a** web Counter, captain and kitchen, **7b** Windows apps | Catching up, missing bills, taking over a table, old versions | J3 | Large, was medium |
-| 8 | Final check | Restore test, load test, cleaning old data, all journeys again. A content policy for the web apps, as the Windows apps have. The guest menu within 3 s on 4G. Updates of the Windows apps | all | Medium |
+| 7 (approved, online) | Offline and Windows, in two steps: **7a** web Counter, captain and kitchen, **7b** Windows apps | Catching up, missing bills, taking over a table, old versions | J3 | Large, was medium |
+| 8 (built, waits for your yes) | Final check | Restore test, load test, cleaning old data, all journeys again. A content policy for the web apps, as the Windows apps have. The guest menu within 3 s on 4G. Updates of the Windows apps | all | Medium |
 
 **Since phase 7** the Counter, the captains and the kitchen go on without a connection. Sample mode stays as it is.
 
@@ -397,6 +425,35 @@ The order stays. The size changes in two places: phase 2 grows a little, and pha
 | J6 | Kosh notices three dishes that one cashier cancelled after cooking. The owner opens the list of who did what and sees who approved each | A false alarm. The approval was given offline |
 | J7 | A guest scans the code at table 9 and orders. The cashier accepts, and the kitchen gets it | Nobody accepts for 5 minutes. A dish ran out meanwhile. The guest left and orders from home. The guest loses the connection while sending |
 | J8 | Kosh suggests a Tuesday lunch offer. The owner changes the words, approves, and downloads the poster to share | The dish is out of stock on Tuesday. The offer has ended. Kosh must never say "posted" |
+
+**The list of BACKEND-PROMPT.md, section 13,** and the test for each point. "Live" is `shared/e2e-live` in `kosh-frontend`, with real browsers against a real server.
+
+| Point | Test |
+|---|---|
+| 1. A new owner up to the first bill | Live `owner` |
+| 2. A captain's order until it is paid | Live `evening` |
+| 3. An order with a table's QR code | Live `guest` |
+| 4. A prepaid order that is refused, with the refund once | Live `guest`, and `e2e-razorpay` with Razorpay's own window |
+| 5. A split bill, to the paisa | Live `evening` and `counter` |
+| 6. A day with ₹10,000 that closes without a difference | Live `days` |
+| 7. A new price everywhere, and paid bills stay | Live `office` |
+| 8. A dish that is out of stock everywhere | Live `counter` |
+| 9. Two tills and a captain at once | Live `busy` |
+| 10. The server stops during billing | Live `offline` and `many` |
+| 11. A debt that is paid the next day | Live `days` |
+| 12. A removed till, and a role without a right | Live `till`, `owner` and `offline`, and `test_walls` |
+| 13. Ask Kosh gives the number of the report | `test_assistant`, and live `assistant` |
+| 14. Restaurant A cannot reach B | `test_walls`, and live `till` |
+| 15. The whole server restarts | Live `restart` |
+| 16. A manager in the Back office | Live `office` |
+
+**What these new tests found in phase 8,** all repaired:
+
+- With two busy tills, a tap could take many seconds. Every answer of the server was saved once for each part of the screen, up to hundreds of times.
+- Sales in the first second after "Open a new day" still counted for the closed day.
+- An owner who paired many devices could reach the limit for wrong codes, although all codes were right.
+- The first version of the cleaning took the dishes off old bills in the Back office.
+- A Windows app that was opened again right after a crash or "End task" could vanish without a word, because Windows still held its files. Now it waits until they are free, usually for less than a second.
 
 Left out, because no screen exists: free staff meals (J6), and counting how often an offer code was used (J8).
 

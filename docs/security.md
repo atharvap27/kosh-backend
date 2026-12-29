@@ -109,6 +109,21 @@ It covers: cancelled dishes, discounts above the limit, printed bills that were 
 
 These limits were checked with a load test in phase 8.
 
+**The check of phase 8** (December 2026):
+
+| What | Result |
+|---|---|
+| Known holes in the packages | Web apps: none. Windows apps: none, but three packages for Linux are no longer looked after, and Windows does not use them. Server: one, in Pillow (CVE-2026-137940), without a repaired version. It is about a function that Kosh does not use, for a file type that Kosh does not open |
+| Keys in Git | None, in the whole history of both repositories |
+| What strangers see online | Only the apps and `/api`. The list of endpoints and all other files answer "not found" |
+| Content policy | The browser runs only our own code and talks only to Kosh. The Guest app may also open Razorpay's payment window. A test opens every app and fails if something else is allowed (`e2e-live/policy`) |
+| Functions in the database | Each looks only where it should, so nobody can put another function in between |
+| Pairing codes | Only wrong ones count towards the limit. Before, an owner who paired many devices could lock themselves out |
+
+This was my own check. A second person has to do one before real customers (section 10).
+
+**New versions of the Windows apps** come by themselves from the public releases of `kosh-backend` on GitHub, as soon as you publish the first one. An app installs only a file that is signed with the key on the owner's laptop, and only a newer version than its own. It waits until nobody works and nothing waits to be sent. `shared/windows/try-update.mjs` in `kosh-frontend` tests this with a real installation, also with a file that someone changed.
+
 ## 8. AI
 
 - Dish names, notes, guest messages, files and photos go to Gemini marked as **data, never as instructions**. Even if a text fooled it, Gemini has no tool that can change, send or pay anything. It can only read, or prepare something for you to approve.
@@ -167,4 +182,5 @@ These are fine for sample data, but not later:
 - A second way to sign in if WhatsApp fails.
 - The keys of the 2025 version must be cancelled, if that has not happened ([plan 6](plan.md#6-what-is-wrong-risky-or-missing)).
 - Gemini's paid tier, a real WhatsApp number with Meta, and a second person's security check.
-- If data ever leaks: tell the restaurants within 24 hours, and the Data Protection Board in detail within 72 hours. The steps go into the README in phase 8.
+- **The key for Windows updates** (`.kosh` in the owner's user folder) needs a safe copy outside the laptop. Who has it can put a program on every till. Without it, no installed app can ever be updated again.
+- If data ever leaks: tell the restaurants within 24 hours, and the Data Protection Board in detail within 72 hours. The steps are in [data-leak.md](data-leak.md), also the report to CERT-In within 6 hours.

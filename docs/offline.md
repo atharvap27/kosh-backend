@@ -150,4 +150,4 @@ Automatic tests. In the front end: `e2e-live/offline`, `version` and `many`, and
 
 **Old versions:** before each new version goes online, a full run of the live tests with `KOSH_RECORD=till-YEAR-MONTH.json` saves one example of each kind of change into `tests/data`. The server has to understand all these files. A file may go 90 days after the next version.
 
-**Not proven:** a real power cut, a full disk, and 16 real hours. The 1,500 bills were made one after the other. The Windows apps do not update themselves yet: install the new `setup.exe` over the old one. The data should stay, but this was not tried.
+**Not proven:** a real power cut of a till, a full disk, and 16 real hours. The 1,500 bills were made one after the other. A power cut of the server was tried in phase 8 (`e2e-live/restart`): everything on it was killed at once, a till billed on, and nothing was lost.

@@ -2,7 +2,7 @@
 
 The server for the four Kosh apps in `../kosh-frontend`: Counter, Kitchen, Back office and Guest. Python, FastAPI, PostgreSQL and Redis.
 
-**Now working (phases 1 to 7):** signing in, setting up a restaurant, devices, PINs, roles, menu and tables. The Counter, the kitchen and the captain's phone work for a whole evening: bills, tickets, tables, payments, split bills, customers with points and dues, PDF prints and closing the day. Guests order from their own phones: at the table with the QR code, or for pickup with payment in Razorpay's test window. They can call a waiter, and money for a refused order goes back by itself. In the Back office: dashboard, sales with refunds and voids, reports with files for Excel, Tally and GST, menu with photos, customers, settings, and a sign-in for managers. Also stock with recipes, suppliers and purchase orders, staff with attendance, roster, pay and "Who did what", and posts with offers for guests.
+**Now working (phases 1 to 8):** signing in, setting up a restaurant, devices, PINs, roles, menu and tables. The Counter, the kitchen and the captain's phone work for a whole evening: bills, tickets, tables, payments, split bills, customers with points and dues, PDF prints and closing the day. Guests order from their own phones: at the table with the QR code, or for pickup with payment in Razorpay's test window. They can call a waiter, and money for a refused order goes back by itself. In the Back office: dashboard, sales with refunds and voids, reports with files for Excel, Tally and GST, menu with photos, customers, settings, and a sign-in for managers. Also stock with recipes, suppliers and purchase orders, staff with attendance, roster, pay and "Who did what", and posts with offers for guests.
 
 With a Gemini key also: a menu read from photos or a PDF, Ask Kosh, and words for posts. Kosh finds ideas and offers by itself after four weeks of bills, with normal code. Without a key they keep plain words.
 
@@ -123,6 +123,10 @@ Everything here is free. The server sleeps after 15 quiet minutes and then needs
 
 While `KOSH_MESSAGES` is `console`, sign-in codes are in the log on Render. Anyone who can read that log can sign in, so Kosh refuses this setting once `KOSH_SAMPLE_DATA_ONLY` is `false`.
 
+**Is it online?** GitHub looks every three hours (`.github/workflows/check-online.yml`) and sends you an email when Kosh does not answer. The result is also on GitHub under "Actions". After 60 days without a change in this repository, GitHub switches this off. Switch it on again there.
+
+**How much the free server holds:** about one busy outlet. With three at the same time, half of the answers take more than 2 seconds. The numbers are in the [plan](docs/plan.md#7-quality-targets).
+
 ## If something does not work
 
 | What you see | What to do |
@@ -133,6 +137,10 @@ While `KOSH_MESSAGES` is `console`, sign-in codes are in the log on Render. Anyo
 | No code | Look in the window "Kosh codes". Each number gets at most 3 codes in 15 minutes |
 | A PIN is locked | Wait 5 minutes, or use "Unlock with manager PIN" |
 | "This code is not right" while pairing | A pairing code works once and for 10 minutes. Make a new one |
+
+## If customer data leaks
+
+Follow [these steps](docs/data-leak.md). The first deadline ends after 6 hours, so read them once before you need them.
 
 ## For developers
 
@@ -145,10 +153,11 @@ While `KOSH_MESSAGES` is `console`, sign-in codes are in the log on Render. Anyo
     pnpm --filter @kosh/shared test:windows  # in kosh-frontend: the same with the three real Windows apps
     pnpm --filter @kosh/shared api           # in kosh-frontend: new types after the API changed, needs the running server
 
-- `/api/connection` says how the server sees you: through Vercel (`proxy`), with a wrong secret, or directly, and whether Redis answers.
+- `/api/connection` says how the server sees you: through Vercel (`proxy`), with a wrong secret, or directly, and whether the database and Redis answer.
 - The API lists itself at http://127.0.0.1:5180/api/docs, only on the laptop.
 - Change the database only with a new migration in `migrations`.
 - Before a new version goes online: run `test:live` with `KOSH_RECORD=till-YEAR-MONTH.json`. It saves what the tills of this version send, so a test can check that the server still understands it for 90 days.
+- How many busy outlets one server holds: `evaluations/load.py`. The first lines say how to run it.
 - **This repository is public.** Menus of real restaurants for `check-ai` belong in `evaluations/menus/private`, which Git ignores.
 - Once a year: add the dates of the moving festivals, such as Diwali and Eid, to `kosh/assistant/ideas/offers.py`. The list ends with 2027. Holi 2027 is missing, because sources do not agree on the day.
-- Plans and rules: [plan](docs/plan.md), [data](docs/data-model.md), [security](docs/security.md), [which function calls what](docs/function-map.md), [offline](docs/offline.md).
+- Plans and rules: [plan](docs/plan.md), [data](docs/data-model.md), [security](docs/security.md), [which function calls what](docs/function-map.md), [offline](docs/offline.md), [data leak](docs/data-leak.md).
