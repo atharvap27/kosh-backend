@@ -16,8 +16,9 @@ Everything that I add to your finished screens, one picture each. The plan is in
 | 19 and 20 | Managers in the Back office, as your brief asks | Yes |
 | 21 to 23 | Found while building phase 5 | Yes, built in phase 5 |
 | 24 | Captains answer guests' orders, and help at every table | Yes, built on 29 December 2026 |
-| 25 to 27, without 26c | Tips, stars and feedback, designs for the table codes | Yes |
-| 26c, 28 to 32 | The simple version of payments, Google and salaries | Waiting |
+| 25 to 27, without 26c and 26d | Tips, stars and feedback, designs for the table codes | Yes |
+| 26c, 26d | The page with every rating, and hiding insults or private details | Waiting |
+| 28 to 32 | The simple version of payments, Google and salaries | Waiting |
 
 **Offers on WhatsApp need no new part.** The tick for "agreed to offers" and the Send button exist already.
 
@@ -248,17 +249,22 @@ You asked for this on 29 December 2026.
 ![Three phones: the stars, five stars, two stars](screens/26a-guest-rates-the-visit.png)
 ![Back office: ratings below 4 stars, and what Kosh suggests](screens/26b-owner-reads-feedback.png)
 
-**Example:** a guest gives 5 stars and writes about the butter chicken. That will appear on Tadka House's page on Kosh by itself, once you say yes to picture 26c. Another guest gives 2 stars, because the naan was cold after 40 minutes. The owner sees it with the bill, and Kosh suggests a second person at the tandoor on Friday and Saturday.
+**Example:** a guest gives 5 stars and writes about the butter chicken. Another guest gives 2 stars, because the naan was cold after 40 minutes. Both appear on Tadka House's page on Kosh, once you say yes to picture 26c. The owner also sees the 2 stars with the bill, and Kosh suggests a second person at the tandoor on Friday and Saturday.
 
-- **4 and 5 stars** go to the restaurant's page by themselves (26c, waiting for your answer). Until then, Kosh keeps them and counts them in the average. The first name shows only if the guest ticks it. The owner can hide a text with insults.
-- **1 to 3 stars** go to the owner. The words do not appear on the page, but the average there counts every rating.
+- **1 to 3 stars** also go to the owner, with what Kosh suggests.
 - **Google:** no program can write a review for a guest there. Google also forbids asking only happy guests. So everyone gets the same button (29, waiting for your answer).
 - **The suggestions:** normal code counts the ratings and the minutes in the kitchen. Gemini gets the words of the guests without names and mobile numbers, and only writes the text.
 - **One rating for each bill.** At a table, the phone asks for 30 minutes after paying. A pickup order can be rated for 7 days.
 
-**The restaurant's page (26c, waiting for your answer):** the average shows below the name on the menu. A tap opens what guests say.
+**The restaurant's page (26c and 26d, waiting for your answer):** the average shows below the name on the menu. A tap opens what guests say.
 
-![Menu with 4.3 stars, and the page with what guests say](screens/26c-what-guests-say.png)
+![Menu with 4.3 stars, and the page with good and bad ratings](screens/26c-what-guests-say.png)
+![Back office: hiding a comment that has a phone number in it](screens/26d-hide-a-comment.png)
+
+- **Every rating is public,** whatever the stars. You decided this on 29 December 2026. A page with only good comments would mislead guests.
+- **The guest knows it before sending:** "Everyone can read this on Tadka House's page on Kosh." Ratings given before this line exists stay private, and do not count on the page.
+- **The first name** shows only if Kosh knows it and the guest ticks the box. Otherwise it says "A guest". The page never shows the table, the bill or a mobile number.
+- **The owner can hide a comment** only because of insults or private details. The stars stay, the average stays, and guests read that a comment was hidden, and why. The owner can show it again.
 
 ### 27. QR codes for tables, in four designs
 
