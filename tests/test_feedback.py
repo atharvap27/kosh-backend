@@ -40,7 +40,8 @@ async def test_a_happy_and_an_unhappy_guest(place, guests):  # noqa: F811
     await phone.do("POST", "/guest/visit/rating", rating(2, "cold", "taste", words="  The naan came cold.  "))
     assert (await phone.get("/guest/visit"))["rated"] is True
     # Someone else at the table, or a second tap. The first one stays.
-    await phone.do("POST", "/guest/visit/rating", rating(5))
+    again = await phone.ask("POST", "/guest/visit/rating", rating(5))
+    assert "orders" in again.headers["X-Kosh-Changed"].split(",")
     happy, _ = await eat(place, guests, "T2")
     await happy.do("POST", "/guest/visit/rating", rating(5, "price", words="Best dal in Pune"))
 

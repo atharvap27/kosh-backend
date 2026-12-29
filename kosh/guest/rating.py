@@ -28,8 +28,8 @@ async def _rate(context: Context, order: Order | None, stars: int, reasons: Sequ
     outlet = await here(context)
     if order is None or order.closed_at is None or order.closed_at < outlet.at - STAYS_OPEN:
         no("not-now", "You can rate a visit for 7 days after paying.")
-    if not await feedback.give(context, order.id, stars, reasons, words, outlet.day):
-        return
-    context.changed("customers")
-    if stars < feedback.HAPPY:
+    is_first = await feedback.give(context, order.id, stars, reasons, words, outlet.day)
+    # With "orders", every phone at the table stops asking.
+    context.changed("customers", "orders")
+    if is_first and stars < feedback.HAPPY:
         await advice.ask(context)
