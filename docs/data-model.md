@@ -173,6 +173,12 @@ A Z report is saved as closed and never worked out again. Bills that come later 
 - `customers.feedback` has one rating for each bill. Only fewer than 4 stars can have reasons.
 - `ai.advice` holds what Gemini wrote about the last ratings of an outlet, together with a fingerprint of the facts. With new facts it no longer counts, and the page shows our own words until Gemini has written again.
 
+**Added with the page of ratings** (migration 0010), all in `customers.feedback`:
+
+- `is_public` is true only if the phone told the guest that everyone can read it. Older ratings stay private and do not count in the public average.
+- `shows_name`: the guest ticked "Show my first name".
+- `hidden` says why the owner hid the words: `insults` or `private`. The words stay in the table. The database refuses any other reason, and there is none for stars.
+
 Each table comes with the phase that first uses it. An empty table that nothing writes to cannot be tested, and would only have to change later.
 
 **Tests that run on every change:** every table with `restaurant_id` has its wall; each module writes only to its own schema; every migration runs on an empty database and on one with data; the sums in section 7 agree with each other.

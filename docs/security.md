@@ -148,11 +148,12 @@ This was my own check. A second person has to do one before real customers (sect
 India's privacy law (DPDP) makes the restaurant responsible and Kosh its helper. This is my reading. A lawyer should check it before the first real customer.
 
 - **Two separate purposes:** bills and loyalty, and offers. Yes to one is not yes to the other. Each yes is saved with who, when and how. Offers check it again at the moment of sending.
+- **Ratings are public, whatever the stars,** and the phone says so before the guest sends one. The page shows stars, reasons, words and the day. It never shows the table, the bill, the time or a mobile number, and the first name only if the guest ticked the box. The owner can hide words with insults or private details. Guests read why, the stars stay, and "Who did what" keeps who hid it.
 - **Who gives the yes to offers:** the cashier or owner sets the tick, as you decided. The guest confirms nothing extra. So the restaurant must really ask, and must be able to show it later.
 - **Offers go out in v1** when the owner presses Send, with a daily limit. If a guest no longer wants offers, someone removes the tick, and the next offer leaves them out.
 - **People from an imported list** count as "not agreed", unless the owner says that they agreed. The owner's word is enough, and it is saved with name and time.
 - **Deleting a customer** removes the name, number, notes, points, birthday and messages. Bills stay, without the name, because tax law needs them. Someone who still owes money cannot be deleted, and the screen says why.
-- **Ratings** have no name on them. If a customer is deleted, the words of their ratings go too, and only the stars stay.
+- **Ratings** hold no name. The page takes the first name from the customer list, so it goes when the customer does. If a customer is deleted, the words of their ratings go too, and only the stars stay.
 - **Less is safer:** tills keep names only for 8 days. The kitchen never sees mobile numbers. Reports and logs have none.
 
 **How long we keep things**

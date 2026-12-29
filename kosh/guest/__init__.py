@@ -15,6 +15,7 @@ from kosh.core.context import Context
 from kosh.core.problems import Problem
 from kosh.counter import Here
 from kosh.counter.bills import Choice, priced, rules_now
+from kosh.customers import feedback
 from kosh.orders import Line, place_line, requests
 from kosh.orders.requests import Request
 from kosh.payments import gateway
@@ -41,6 +42,8 @@ class Restaurant:
     ways: list[str]
     rules: sums.Rules
     pickup: Pickup
+    # How many guests rated it in public, and their average.
+    rated: tuple[int, float]
 
 
 async def restaurant(context: Context, outlet: Here) -> Restaurant:
@@ -51,7 +54,7 @@ async def restaurant(context: Context, outlet: Here) -> Restaurant:
         outlet.details, now, outlet.at >= now.opens, settings.online_paused_at is not None,
         "online" in settings.ways_to_pay and gateway.name() != "none", settings.online_charge,
         [way for way in ("upi", "cash", "card") if way in settings.ways_to_pay], await rules_now(context, outlet),
-        opening.pickup(hours, outlet.at, outlet.opening_day, outlet.zone),
+        opening.pickup(hours, outlet.at, outlet.opening_day, outlet.zone), await feedback.public_average(context),
     )  # fmt: skip
 
 

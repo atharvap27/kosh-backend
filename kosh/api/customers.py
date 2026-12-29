@@ -182,24 +182,38 @@ async def delete_group(context: Context, group: UUID) -> None:
 # ---------- feedback
 @router.get("/office/feedback")
 @reads(may_manage)
-async def get_feedback(context: Context) -> shape.FeedbackPage:
+async def get_feedback(
+    context: Context, most: Annotated[int | None, Query(ge=1, le=5000)] = None
+) -> shape.FeedbackPage:
+    """Those below 4 stars of the last 30 days. With `most`, the newest ones, whatever the stars and the day."""
     place = await here(context)
     since, fresh = (place.opening_day - timedelta(days=days - 1) for days in (FEEDBACK_DAYS, advice.DAYS))
     guests, average = await feedback.average(context, since)
+    rows = await feedback.not_happy(context, since) if most is None else await feedback.newest(context, most + 1)
     found = await advice.current(context, place)
     return shape.FeedbackPage(
         guests=guests, average=average,
-        low=[
-            shape.LowRating(
+        more=most is not None and len(rows) > most,
+        ratings=[
+            shape.GuestRating(
                 bill=row.order_id, stars=row.stars, reasons=row.reasons, words=row.words, at=milliseconds(row.at), place=row.place,
-                number=row.short, recent=row.business_day >= fresh,
+                number=row.short, recent=row.business_day >= fresh, is_public=row.is_public, hidden=row.hidden,
             )
-            for row in await feedback.not_happy(context, since)
+            for row in rows[:most]
         ],
         advice=shape.FeedbackAdvice(
             summary=found.summary, steps=[shape.AdviceStep(**step._asdict()) for step in found.steps], by_ai=found.by_ai
         ) if found else None,
     )  # fmt: skip
+
+
+@router.put("/office/feedback/{bill}/hidden", status_code=204)
+@changes(may_manage)
+async def hide_comment(context: Context, bill: UUID, body: shape.HideComment) -> None:
+    """Only the words. The stars stay in public, and guests read why the words are gone."""
+    await feedback.hide(context, bill, body.why)
+    # Phones of guests hear about "orders".
+    context.changed("customers", "orders")
 
 
 # ---------- points
