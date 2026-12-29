@@ -124,6 +124,9 @@ async def test_two_people_answer_at_once(guests, place):
         place.till.ask("POST", f"/orders/{number}/reject", {"reason": "Closing soon"}),
     )
     assert sorted([yes.status_code, no.status_code])[1] == 409 and min(yes.status_code, no.status_code) != 409
+    late = no if yes.is_success else yes
+    done = "accepted" if yes.is_success else "rejected"
+    assert late.json()["detail"] == f"Sunita has already {done} the order of table 1."
     assert len(await place.kitchen.get("/kitchen/tickets")) == (1 if yes.is_success else 0)
 
 
@@ -262,6 +265,75 @@ async def test_accepted_by_mistake(guests, place):
     # The guest's second try is accepted again, and only then ends on the bill.
     await guests.answer(number)
     assert sum(line["quantity"] for line in (await place.till.get(f"/bills/{first}"))["lines"]) == 3
+
+
+# ---------- captains
+async def _second_captain(place):
+    arjun, phone = (
+        await place.restaurant.add_person("Captain", "4567", "Arjun Thapa"),
+        await place.restaurant.pair("Captain"),
+    )
+    await phone.sign_in(arjun, "4567", "kitchen")
+    return phone
+
+
+async def test_any_captain_accepts_and_the_table_stays_with_its_own(guests, place):
+    bill, arjun = await place.seat("T2", "Dal"), await _second_captain(place)
+    number = await guests.order(await guests.sit("T2"), "Naan")
+    for phone in (place.phone, arjun):
+        assert [each["id"] for each in (await phone.get("/orders/incoming"))["orders"]] == [number]
+    answers = await asyncio.gather(
+        *(phone.ask("POST", f"/orders/{number}/accept", {"readyAt": None}) for phone in (place.phone, arjun))
+    )
+    assert sorted(each.status_code for each in answers) == [200, 409]
+    first = "Pooja" if answers[0].is_success else "Arjun"
+    late = next(each for each in answers if not each.is_success)
+    assert late.json()["detail"] == f"{first} has already accepted the order of table 2."
+    seen = await place.till.get(f"/bills/{bill['id']}")
+    assert (seen["captain"], [line["name"] for line in seen["lines"]]) == ("Pooja Kale", ["Dal", "Naan"])
+    assert len(await place.kitchen.get("/kitchen/tickets")) == 1
+    assert (await arjun.get("/orders/incoming"))["orders"] == []
+    log = (await place.restaurant.office.get("/office/activity?group=other"))["lines"][0]
+    assert (log["who"].split()[0], log["what"]) == (first, "Accepted the order of table 2, ₹53")
+
+
+async def test_a_captain_who_accepts_for_a_free_table_looks_after_it(guests, place):
+    guest = await guests.sit("T3")
+    number = await guests.order(guest, "Dal")
+    bill = (await place.phone.do("POST", f"/orders/{number}/accept", {"readyAt": None}))["billId"]
+    assert (await place.till.get(f"/bills/{bill}"))["captain"] == "Pooja Kale"
+    # By mistake: the table is nobody's again.
+    await place.phone.do("POST", "/orders/last-accepted/undo")
+    assert (await place.till.get("/orders/incoming"))["orders"][0]["id"] == number
+    # The counter accepts, which gives the table no captain. The next captain who accepts gets it.
+    bill = (await guests.answer(number))["billId"]
+    assert (await place.till.get(f"/bills/{bill}"))["captain"] is None
+    number = await guests.order(guest, "Naan")
+    await place.phone.do("POST", f"/orders/{number}/accept", {"readyAt": None})
+    assert (await place.till.get(f"/bills/{bill}"))["captain"] == "Pooja Kale"
+
+
+async def test_a_captain_rejects_and_the_dish_is_out(guests, place):
+    guest = await guests.sit("T4")
+    number, naan = await guests.order(guest, "Naan"), place.dishes["Naan"]
+    await place.phone.do("POST", f"/orders/{number}/reject", {"reason": "A dish is out of stock", "out": [naan]})
+    refused = (await guest.get("/guest/visit"))["refused"]
+    assert refused["answer"]["reason"] == "A dish is out of stock"
+    assert next(dish for dish in await place.till.get("/menu") if dish["code"] == naan)["outSince"]
+    log = (await place.restaurant.office.get("/office/activity?group=other"))["lines"][0]
+    assert log["what"] == "Rejected the order of table 4, ₹53. A dish is out of stock"
+
+
+async def test_pickup_stays_at_the_counter(guests, place):
+    number, _ = await guests.pay(guests.browser("guest"), "Dal")
+    assert (await place.phone.get("/orders/incoming"))["orders"] == [], "nor its customer's number"
+    for what, body in (("accept", {"readyAt": None}), ("reject", {"reason": "Closing soon"})):
+        assert (await place.phone.ask("POST", f"/orders/{number}/{what}", body)).status_code == 403
+    # The same person at the till may, but cannot take it back on the phone.
+    await place.till.sign_in(place.captain, "3456")
+    await guests.answer(number)
+    await problem(await place.phone.ask("POST", "/orders/last-accepted/undo"))
+    await place.till.do("POST", "/orders/last-accepted/undo")
 
 
 # ---------- pickup
@@ -441,8 +513,7 @@ async def test_a_till_answers_only_its_own_orders(guests, place, other_restauran
         ("POST", f"/waiter-calls/{call['id']}/done", None),
     ):
         assert (await till.ask(method, path, body)).status_code == 404, path
-    # A captain takes orders, but only the counter answers phones.
-    assert (await place.phone.ask("POST", f"/orders/{number}/accept", {"readyAt": None})).status_code == 403
+    assert (await place.kitchen.ask("POST", f"/orders/{number}/accept", {"readyAt": None})).status_code == 403, "a chef"
     assert len((await place.till.get("/orders/incoming"))["orders"]) == 1
 
 

@@ -61,7 +61,7 @@ def restaurant(now: Restaurant) -> shape.GuestRestaurant:
 
 # ---------- orders
 async def online_orders(context: Context, requests: Sequence[Request]) -> list[shape.OnlineOrder]:
-    """For the counter."""
+    """For whoever answers them."""
     tables = await floor.names(context, [each.table_id for each in requests if each.table_id])
     return [_online_order(each, tables.get(each.table_id) if each.table_id else None) for each in requests]
 

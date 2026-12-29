@@ -21,7 +21,8 @@ Who can do what, what could go wrong, and how customer data is handled. The plan
 **What stops a stranger with a table's code:**
 
 - The code opens a visit. It ends 30 minutes after the bill is paid, 4 hours after the last order, or at once when you make new codes. After that the phone sees nothing of the table. The visit belongs to the browser window, so someone who opens the page again at home has to scan the code again.
-- Nothing goes to the kitchen until the counter accepts it.
+- Nothing goes to the kitchen until the counter or a captain accepts it. "Who did what" shows who accepted or rejected.
+- A captain's phone gets orders from tables only. Pickup orders, with the customer's name and number, stay at the Counter.
 - At most 4 orders of a table and 3 of a pickup guest wait for an answer at the same time. Each table can send 20 orders and 20 waiter calls in 10 minutes, and 20 wrong codes from one address lock it out for 10 minutes.
 - The phone never says that it paid. The server checks Razorpay's signature, then asks Razorpay itself.
 

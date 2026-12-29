@@ -15,6 +15,7 @@ Everything that I add to your finished screens, one picture each. The plan is in
 | 18 | Three new lines in the roles table (question 13) | Yes |
 | 19 and 20 | Managers in the Back office, as your brief asks | Yes |
 | 21 to 23 | Found while building phase 5 | Yes, built in phase 5 |
+| 24 | Captains answer guests' orders, and help at every table | Yes, built on 29 December 2026 |
 
 **Offers on WhatsApp need no new part.** The tick for "agreed to offers" and the Send button exist already.
 
@@ -194,6 +195,32 @@ You said yes to these three on 28 December 2026. They are built.
 **Where:** Back office, Promote, a post. **When:** you want to put the poster on Instagram or your WhatsApp status yourself. Kosh is not connected to these apps in version 1, so the poster has no other way out.
 
 ![Two new buttons below the poster](screens/23-download-poster.png)
+
+## Captains help at every table
+
+You asked for this on 29 December 2026.
+
+### 24. A captain accepts a guest's order
+
+**Where:** the captain's phone, "Ready". **When:** guests order on their own phone. Every captain's phone buzzes, and the order still shows at the Counter. Whoever answers first decides. The order then goes to the kitchen and disappears from the other phones.
+
+| Whose table | Colour | Words |
+|---|---|---|
+| Your own | Yellow | "Your table" |
+| Nobody's yet | Yellow | "No captain yet" |
+| Another captain's | White | "Pooja's table" |
+
+![Three phones: your table, Pooja's table, a table without a captain](screens/24a-captains-see-guest-orders.png)
+
+**Example:** table 7 is Pooja's, and Pooja is on a break. Arjun accepts the order. The table stays Pooja's, and "Who did what" shows Arjun. If table 5 has no captain, it becomes Arjun's.
+
+**To reject,** the captain chooses a reason, and the guests read it. A dish that ran out is then out of stock for everyone for the rest of the day.
+
+<img src="screens/24b-captain-rejects-an-order.png" width="300" alt="Reasons for rejecting, and which dish ran out">
+
+- **The same rule holds for ready dishes, calls for a waiter and requests for the bill.** Every captain sees them, with the same colours. Before, only the table's own captain did.
+- **Pickup orders stay at the Counter,** because rejecting a paid one sends money back.
+- **Accepting needs the internet,** so that two people never accept the same order.
 
 ## Phase 6 needed no new screen part
 

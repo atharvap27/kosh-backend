@@ -423,7 +423,7 @@ The order stays. The size changes in two places: phase 2 grows a little, and pha
 | J4 | At 1:30 am the drawer is ₹180 short. The cashier gives a reason, a manager closes the day, and the report reaches the owner | A table is still eating. A printed bill is unpaid. The second till is offline, and its bills come the next morning |
 | J5 | Kosh says that paneer will run out by Saturday. The owner opens the purchase order, changes it and approves it. The supplier gets it on WhatsApp | Too little data for a forecast. The stock changed since the suggestion. WhatsApp is down |
 | J6 | Kosh notices three dishes that one cashier cancelled after cooking. The owner opens the list of who did what and sees who approved each | A false alarm. The approval was given offline |
-| J7 | A guest scans the code at table 9 and orders. The cashier accepts, and the kitchen gets it | Nobody accepts for 5 minutes. A dish ran out meanwhile. The guest left and orders from home. The guest loses the connection while sending |
+| J7 | A guest scans the code at table 9 and orders. The cashier or any captain accepts, and the kitchen gets it | Nobody accepts for 5 minutes. A dish ran out meanwhile. The guest left and orders from home. The guest loses the connection while sending |
 | J8 | Kosh suggests a Tuesday lunch offer. The owner changes the words, approves, and downloads the poster to share | The dish is out of stock on Tuesday. The offer has ended. Kosh must never say "posted" |
 
 **The list of BACKEND-PROMPT.md, section 13,** and the test for each point. "Live" is `shared/e2e-live` in `kosh-frontend`, with real browsers against a real server.

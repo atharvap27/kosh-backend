@@ -120,11 +120,11 @@ Any change to a printed bill (dishes, discount, customer, service charge, split,
 | `seatGuests` | `POST /tables/{id}/seat` | staff | tables, bills |
 | `moveTable` | `POST /tables/{id}/move` | staff | tables, bills |
 | `mergeTables` | `POST /bills/{id}/merge` | staff | tables, bills |
-| `getIncomingOrders` | `GET /orders/incoming` | till | orders |
+| `getIncomingOrders` | `GET /orders/incoming`. A captain's phone gets only the orders from tables | till, captain | orders |
 | `getPickupTimes` | `GET /orders/{id}/pickup-times`, from the real kitchen queue | till | orders, kitchen |
-| `acceptOrder` | `POST /orders/{id}/accept` | till | orders, bills, kitchen |
-| `undoAccept` | `POST /orders/last-accepted/undo`: only that order, only before the kitchen starts | till | orders, bills, kitchen |
-| `rejectOrder` | `POST /orders/{id}/reject`: a paid order's refund starts in the same step | till | orders, menu |
+| `acceptOrder` | `POST /orders/{id}/accept`. A table without a captain goes to the captain who accepts | till, captain (tables only) | orders, bills, kitchen |
+| `undoAccept` | `POST /orders/last-accepted/undo`: only that order, only before the kitchen starts | till, captain (tables only) | orders, bills, kitchen |
+| `rejectOrder` | `POST /orders/{id}/reject`: a paid order's refund starts in the same step | till, captain (tables only) | orders, menu |
 | `pauseOnlineOrders` | `PUT /orders/paused` | till | orders, settings |
 | `isForLater`, `refusalReasons` | Stays in the app | | |
 | `getWaiterCalls`, `finishWaiterCall` | `GET /waiter-calls`, `POST /waiter-calls/{id}/done` | staff | waiter |

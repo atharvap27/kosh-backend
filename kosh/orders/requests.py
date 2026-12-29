@@ -1,4 +1,4 @@
-"""What guests order on their own phones. A request waits until the counter accepts it; only then it joins a bill."""
+"""What guests order on their own phones. A request waits until the counter or a captain accepts it; only then it joins a bill."""
 
 import json
 from collections.abc import Sequence
@@ -8,7 +8,7 @@ from typing import Any, Literal
 from uuid import UUID, uuid7
 
 from kosh.core.context import Context
-from kosh.core.problems import not_found, refused
+from kosh.core.problems import not_found
 from kosh.orders import AddOn, Line
 
 type Source = Literal["table-qr", "website"]
@@ -187,8 +187,8 @@ async def lock_by_id(context: Context, request_id: UUID) -> Request:
     return found[0]
 
 
-async def lock_waiting(context: Context, number: str) -> Request:
-    """For an answer. Of two people who answer at once, the second reads that it was answered."""
+async def lock_by_number(context: Context, number: str) -> Request:
+    """For an answer, whether or not it still waits for one."""
     source, serial = _parsed(number)
     found = await _load(
         context, "outlet_id = :outlet and source = :source and serial = :serial", lock=True,
@@ -196,8 +196,6 @@ async def lock_waiting(context: Context, number: str) -> Request:
     )  # fmt: skip
     if not found:
         raise not_found("This order")
-    if found[0].state != "waiting":
-        raise refused(f"Order {number} is no longer waiting. Someone has answered it.")
     return found[0]
 
 
