@@ -94,6 +94,7 @@ def _post(data: Data, _: Sequence[File]) -> dict[str, object]:
 
 ANSWERS: dict[str, Callable[[Data, Sequence[File]], Mapping[str, object]]] = {
     "menu.page": _menu_page, "ask.choose": _choose, "ask.write": _write, "post.words": _post,
+    "feedback.words": lambda data, _: {"summary": data["summary"], "steps": data["steps"]},
     "ideas.words": lambda data, _: {"reason": data["reason"], "why": data["why"]},
 }  # fmt: skip
 

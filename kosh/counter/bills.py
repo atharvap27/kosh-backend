@@ -88,7 +88,7 @@ async def changing(context: Context, order_id: UUID) -> AsyncIterator[Order]:
             if not context.sent:
                 raise refused(f"The guests already paid ₹{paid / 100:,.0f}. The bill cannot be lower than that.")
             await checks.add(context, "changed-twice", order.id, paid - totals_of(order).total, what="paid-more")
-        order.asked_at = order.asked_by = order.asked_pay_by = None
+        order.nobody_asks()
         await _replace_paper(context, order)
     await orders.save(context, order)
     context.changed("bills")
@@ -112,7 +112,7 @@ async def start_rest(context: Context, order: Order, lines: Sequence[Line]) -> O
     rest = replace(
         order, id=rest_of(order.id), state="open", lines=list(lines), closed_at=None, closed_by=None, close_reason=None,
         joined_into_id=None, points_used=0, online_charge=0, opened_at=context.at, device_id=context.device, asked_at=None,
-        asked_by=None, asked_pay_by=None, held_at=None, held_by=None, hold_reason=None, _saved_lines={},
+        asked_by=None, asked_pay_by=None, asked_tip=0, held_at=None, held_by=None, hold_reason=None, _saved_lines={},
     )  # fmt: skip
     _share_discount(rest, None)
     await begin(context, outlet, rest)
@@ -396,7 +396,7 @@ async def stop_asking(context: Context, order_id: UUID) -> None:
     if await _was_paid_meanwhile(context, order_id):
         return
     async with changing(context, order_id) as order:
-        order.asked_at = order.asked_by = order.asked_pay_by = None
+        order.nobody_asks()
 
 
 async def take_over(context: Context, order_id: UUID) -> None:
@@ -543,7 +543,7 @@ async def merge(context: Context, order_id: UUID, into_id: UUID, onto: Mapping[U
     into.customer_id = into.customer_id or order.customer_id
     into.online_charge += order.online_charge
     if _content(into) != before:
-        into.asked_at = into.asked_by = into.asked_pay_by = None
+        into.nobody_asks()
         await _replace_paper(context, into)
     old = await billing.not_yet_replaced(context, order_id)
     bill = await billing.current_bill(context, order_id)
@@ -596,7 +596,7 @@ async def split(
         for index, (lines, name, discount) in enumerate(zip(parts[1:], names[1:], discounts[1:], strict=False)):
             other = replace(
                 original, id=ids[index] if index < len(ids) else uuid7(), lines=lines, part=name, points_used=0, online_charge=0, device_id=context.device,
-                asked_at=None, asked_by=None, asked_pay_by=None, _saved_lines={},
+                asked_at=None, asked_by=None, asked_pay_by=None, asked_tip=0, _saved_lines={},
             )  # fmt: skip
             _share_discount(other, discount)
             others.append(other)

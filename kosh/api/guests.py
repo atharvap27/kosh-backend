@@ -24,8 +24,9 @@ from kosh.core.secrets import new_key
 from kosh.core.times import from_milliseconds, milliseconds
 from kosh.counter import here
 from kosh.counter.bills import Choice
+from kosh.customers import feedback
 from kosh.floor import visits
-from kosh.guest import pickup, table
+from kosh.guest import pickup, rating, table
 from kosh.guest import restaurant as restaurant_now
 from kosh.orders import requests
 from kosh.settings import get_settings
@@ -80,6 +81,7 @@ async def get_table_visit(context: Context) -> shape.TableVisit:
         refused=refused[0] if refused else None, call=views.call(seen.call) if seen.call else None,
         placed_at=milliseconds(seen.placed_at), accepted_at=milliseconds(seen.accepted_at),
         paid=(await views.guest_bills(context, [seen.paid]))[0] if seen.paid else None,
+        rated=bool(seen.paid and await feedback.rated(context, [seen.paid.id])),
     )  # fmt: skip
 
 
@@ -92,7 +94,13 @@ async def place_table_order(context: Context, body: shape.TableOrder) -> None:
 @router.post("/visit/bill-request")
 @changes(table_guest)
 async def ask_for_table_bill(context: Context, body: shape.BillWish) -> bool:
-    return await table.ask_for_bill(context, body.pay_by)
+    return await table.ask_for_bill(context, body.pay_by, body.tip)
+
+
+@router.post("/visit/rating", status_code=204)
+@changes(table_guest)
+async def rate_visit(context: Context, body: shape.Rating) -> None:
+    await rating.of_table(context, body.stars, body.reasons, body.words)
 
 
 @router.post("/visit/waiter-call", status_code=204)
@@ -137,6 +145,12 @@ async def get_pickup_orders(context: Context) -> list[shape.GuestOrder]:
 async def get_pickup_order(context: Context, number: str) -> shape.GuestOrder | None:
     found = await pickup.one(context, number)
     return (await views.guest_orders(context, [found]))[0] if found else None
+
+
+@router.post("/pickup/orders/{number}/rating", status_code=204)
+@changes(pickup_guest)
+async def rate_pickup(context: Context, number: str, body: shape.Rating) -> None:
+    await rating.of_pickup(context, number, body.stars, body.reasons, body.words)
 
 
 def _wish(body: shape.PickupWish) -> pickup.Wish:

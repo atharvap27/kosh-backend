@@ -79,7 +79,12 @@ def _bill(
     silent: Row[Any] | None, least: int | None,
 ) -> shape.Bill:  # fmt: skip
     asked = (
-        shape.Asked(at=milliseconds(order.asked_at), by=_get(names, order.asked_by), pay_by=order.asked_pay_by)
+        shape.Asked(
+            at=milliseconds(order.asked_at),
+            by=_get(names, order.asked_by),
+            pay_by=order.asked_pay_by,
+            tip=order.asked_tip,
+        )
         if order.asked_at
         else None
     )
@@ -110,7 +115,7 @@ def _bill(
         ),
         online_charge=order.online_charge, opened_at=milliseconds(order.opened_at),
         printed_at=milliseconds(printed.printed_at) if printed else None, asked=asked, hold=held,
-        payments=[shape.Payment(mode=row.method, amount=row.counted, at=milliseconds(row.at), from_=row.from_name) for row in paid],
+        payments=[shape.Payment(mode=row.method, amount=row.counted, tip=row.tip, at=milliseconds(row.at), from_=row.from_name) for row in paid],
         parts=[shape.Part(id=part.id, from_=part.from_name, mode=part.mode, amount=part.amount) for part in parts],
         paid_at=milliseconds(order.closed_at) if order.state == "closed" else None, paid_by=_get(names, order.closed_by),
         unpaid=bool(printed and printed.state == "unpaid"),

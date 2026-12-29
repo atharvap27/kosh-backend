@@ -30,7 +30,7 @@ LARGEST_NEWS = 200_000
 @router.post("/payment-requests")
 @changes(biller)
 async def request_payment(context: Context, body: shape.PaymentWish) -> shape.PaymentRequest:
-    request, link, expires = await paying.ask(context, body.bill, body.mode, body.amount)
+    request, link, expires = await paying.ask(context, body.bill, body.mode, body.amount, body.tip)
     is_by_hand = body.mode == "card" or gateway.name() == "none"
     return shape.PaymentRequest(id=request, upi_link=link, expires_at=expires, is_by_hand=is_by_hand)
 
@@ -74,6 +74,7 @@ async def pay_page(request: Request, key: str) -> Response:
     return _page(
         name,
         row.amount,
+        row.tip,
         row.provider,
         row.provider_order_id,
         is_open=row.state in ("waiting", "declined") and row.expires_at > now(),
@@ -97,7 +98,7 @@ async def pay_result(request: Request, key: str, result: str) -> shape.PaymentSt
     return shape.PaymentState(status=state)
 
 
-def _page(name: str, amount: int, provider: str, their_order: str, *, is_open: bool) -> HTMLResponse:
+def _page(name: str, amount: int, tip: int, provider: str, their_order: str, *, is_open: bool) -> HTMLResponse:
     nonce, settings = secrets.token_urlsafe(16), get_settings()
     checkout = json.dumps(
         {"key": settings.razorpay_key_id, "order_id": their_order, "amount": amount, "currency": "INR", "name": name}
@@ -123,7 +124,7 @@ body{{font:18px/1.4 system-ui,sans-serif;max-width:24rem;margin:0 auto;padding:1
 button{{display:block;width:100%;min-height:56px;margin:.75rem 0;border:0;border-radius:12px;background:#7a3e1d;color:#fff;font:inherit;font-weight:700}}
 .quiet{{background:#eadfd3;color:inherit}}</style></head><body>
 <p class="test">This is a test. No real money moves. Do not type a real card number.</p>
-<p>{html.escape(name)}</p><h1>₹{amount / 100:,.2f}</h1><div id="buttons">{buttons}</div><p id="result" role="status"></p>{script}
+<p>{html.escape(name)}</p><h1>₹{amount / 100:,.2f}</h1>{f"<p>With a tip of ₹{tip / 100:,.0f}</p>" if tip else ""}<div id="buttons">{buttons}</div><p id="result" role="status"></p>{script}
 <script nonce="{nonce}">
 const words = {{received: 'Paid (test). You can put your phone away.', declined: 'It did not work. Try again.', waiting: 'Not paid yet.', expired: 'This payment is over.'}};
 async function tell(result) {{

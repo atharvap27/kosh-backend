@@ -1,4 +1,4 @@
-"""What people earn in a month: their pay for the days that count, and overtime, less what they took in advance.
+"""What people earn in a month: their pay for the days that count, overtime and tips, less what they took in advance.
 
 While a month is open, its pay follows the attendance. Once it is approved, only its payslips count.
 """
@@ -44,11 +44,14 @@ class Slip:
     overtime: int
     advance: int
     advance_on: date | None
+    tips: int = 0
+    # How many bills the tips are from.
+    tip_bills: int = 0
     is_paid: bool = False
 
     @property
     def to_pay(self) -> int:
-        return self.base + self.overtime - self.advance
+        return self.base + self.overtime + self.tips - self.advance
 
 
 def half_up(amount: int, parts: int) -> int:
@@ -102,7 +105,7 @@ async def slips(context: Context, workers: Sequence[Worker], month: date, today:
 
 async def _approved(context: Context, month: date) -> list[Slip]:
     rows = await context.tx.all(
-        "select person_id as person, p.title, monthly_pay, overtime_pay, half_days, overtime_minutes, base, overtime, advance, advance_on,"
+        "select person_id as person, p.title, monthly_pay, overtime_pay, half_days, overtime_minutes, base, overtime, advance, advance_on, tips, tip_bills,"
         " paid_at is not null as is_paid from staff.payslips p join identity.people x on x.id = p.person_id"
         " where p.outlet_id = :outlet and p.month = :month order by x.created_at, x.id",
         outlet=context.outlet_id, month=month,
@@ -137,11 +140,20 @@ async def _earned(context: Context, workers: Sequence[Worker], month: date, unti
             **asked,
         )
     }
+    tips = {
+        row.person_id: row
+        for row in await context.tx.all(
+            "select person_id, sum(amount)::bigint as amount, count(*) as bills from (select t.person_id, sum(t.amount) as amount"
+            " from staff.tips t join payments.payments p on p.id = t.payment_id where t.person_id = any(:people)"
+            " and t.day between :month and :last group by t.person_id, p.order_id having sum(t.amount) > 0) b group by 1",
+            **asked,
+        )
+    }
     result = []
     for worker in workers:
         days = half_days(worker, marks.get(worker.id, {}), month, until)
-        advance = advances.get(worker.id)
-        if worker.id in paid_elsewhere or not (days or advance or worker.joined_on <= until):
+        advance, tip = advances.get(worker.id), tips.get(worker.id)
+        if worker.id in paid_elsewhere or not (days or advance or tip or worker.joined_on <= until):
             continue
         monthly, hourly = known.get(worker.id, (None, 0))
         overtime_minutes = minutes.get(worker.id, 0)
@@ -150,7 +162,9 @@ async def _earned(context: Context, workers: Sequence[Worker], month: date, unti
         result.append(
             Slip(
                 worker.id, worker.title, monthly, hourly, days, overtime_minutes, base, overtime,
+                # Tips are the guests' money for them, so no advance comes off those.
                 min(advance.amount, base + overtime) if advance else 0, advance.day if advance else None,
+                tip.amount if tip else 0, tip.bills if tip else 0,
             )
         )  # fmt: skip
     return result
@@ -160,6 +174,8 @@ async def approve(context: Context, workers: Sequence[Worker], month: date, toda
     """Locks the month. None if it was approved already."""
     if last_of(month) >= today:
         raise refused(f"{month_text(month)} is not over yet.")
+    # A tip that comes from an offline till right now goes to this month or the next, never nowhere.
+    await _lock_months(context, "")
     is_first = await context.tx.run(
         "insert into staff.pay_months (restaurant_id, outlet_id, month, approved_by) values (:restaurant, :outlet, :month, :by)"
         " on conflict do nothing",
@@ -175,8 +191,8 @@ async def approve(context: Context, workers: Sequence[Worker], month: date, toda
         raise refused(f"Enter the monthly pay of {' and '.join(unknown[:2])} first. It is under People, Edit.")
     await context.tx.run_each(
         "insert into staff.payslips (restaurant_id, person_id, month, outlet_id, title, monthly_pay, overtime_pay, half_days,"
-        " overtime_minutes, base, overtime, advance, advance_on, to_pay) values (:restaurant, :person, :month, :outlet, :title,"
-        " :monthly_pay, :overtime_pay, :half_days, :overtime_minutes, :base, :overtime, :advance, :advance_on, :to_pay)",
+        " overtime_minutes, base, overtime, advance, advance_on, tips, tip_bills, to_pay) values (:restaurant, :person, :month, :outlet, :title,"
+        " :monthly_pay, :overtime_pay, :half_days, :overtime_minutes, :base, :overtime, :advance, :advance_on, :tips, :tip_bills, :to_pay)",
         [
             {**vars(slip), "to_pay": slip.to_pay, "month": month, "restaurant": context.restaurant_id, "outlet": context.outlet_id}
             for slip in earned
@@ -214,6 +230,47 @@ async def give_advance(context: Context, person: UUID, amount: int, day: date) -
     if amount > monthly:
         raise refused("This is more than a month's pay.")
     await _write_advance(context, person, "given", amount, day)
+
+
+# ---------- tips
+async def _lock_months(context: Context, shared: Literal["", "_shared"]) -> None:
+    await context.tx.run(
+        f"select pg_advisory_xact_lock{shared}(hashtextextended(:id, 10))",
+        id=str(context.outlet_id),
+    )
+
+
+async def add_tip(context: Context, person: UUID, payment: UUID, amount: int, day: date) -> None:
+    """It comes with the pay for the month of the bill. If that is approved already, with the next."""
+    await _lock_months(context, "_shared")
+    last_paid = await context.tx.value(
+        "select greatest((select max(month) from staff.payslips where person_id = :person),"
+        " (select max(month) from staff.pay_months where outlet_id = :outlet))",
+        person=person, outlet=context.outlet_id,
+    )  # fmt: skip
+    await _write_tip(context, person, payment, amount, max(day, next_month(last_paid)) if last_paid else day)
+
+
+async def take_tip_back(context: Context, payment: UUID) -> bool:
+    """The bill was void. False if the captain got the tip with their pay already."""
+    await _lock_months(context, "_shared")
+    row = await context.tx.one(
+        "select t.person_id, t.amount, t.day from staff.tips t where t.payment_id = :payment and t.amount > 0"
+        " and not exists (select from staff.pay_months m where m.outlet_id = t.outlet_id and m.month = date_trunc('month', t.day)::date)"
+        " and not exists (select from staff.payslips p where p.person_id = t.person_id and p.month = date_trunc('month', t.day)::date)",
+        payment=payment,
+    )  # fmt: skip
+    if row:
+        await _write_tip(context, row.person_id, payment, -row.amount, row.day)
+    return row is not None
+
+
+async def _write_tip(context: Context, person: UUID, payment: UUID, amount: int, day: date) -> None:
+    await context.tx.run(
+        "insert into staff.tips (id, restaurant_id, outlet_id, person_id, payment_id, amount, day)"
+        " values (:id, :restaurant, :outlet, :person, :payment, :amount, :day)",
+        id=uuid7(), restaurant=context.restaurant_id, outlet=context.outlet_id, person=person, payment=payment, amount=amount, day=day,
+    )  # fmt: skip
 
 
 async def set_overtime(context: Context, person: UUID, month: date, minutes: int) -> bool:

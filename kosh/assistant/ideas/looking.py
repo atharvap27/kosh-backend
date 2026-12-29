@@ -5,6 +5,7 @@ from uuid import UUID
 import structlog
 
 from kosh.ai import ideas
+from kosh.assistant import advice
 from kosh.assistant.ideas import finding, offers
 from kosh.core.context import Context
 from kosh.core.database import Database
@@ -23,6 +24,8 @@ async def look(database: Database, restaurant: UUID, outlet: UUID) -> int:
         if seen:
             await suggested.replace_open(context, await offers.find(seen, await suggested.refused(context)))
             context.changed("promote")
+        # Yesterday's words may be about ratings that are too old by now.
+        await advice.ask(context)
     await context.after_saving()
     worded = [await finding.worded(database, restaurant, idea) for idea in found]
     async with database.transaction(restaurant) as tx:

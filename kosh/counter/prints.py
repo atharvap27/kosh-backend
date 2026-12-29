@@ -147,6 +147,8 @@ async def _bill(context: Context, outlet: Here, bill_id: UUID, *, is_duplicate: 
             paper.pair(
                 f"Paid by {MODES[payment.method].replace('On account', 'account, later')}", money(payment.counted)
             )
+        if tips := sum(payment.tip for payment in paid):
+            paper.pair("Tip, thank you", money(tips))
         paper.space()
         if bill.place_of_supply:
             paper.text(f"Place of supply: {bill.place_of_supply}")
@@ -276,17 +278,21 @@ async def _z_report(context: Context, outlet: Here, report_id: UUID) -> Drawn:
         # Reports from before phase 4 do not have this line.
         if report.get("refunds", {}).get("amount"):
             paper.pair(f"Refunds, {report['refunds']['bills']} bills", money(report["refunds"]["amount"]))
+        for mode, tips in report.get("tips", {}).items():
+            paper.pair(f"Tips, {MODES[mode]}, not in the sales", money(tips))
         for till in more["tills"]:
             paper.rule()
             paper.text(f"Cash of {till['name']}", bold=True)
             for label, name in (
                 ("Opening cash", "opening"),
                 ("Received", "received"),
+                ("Tips", "tips"),
                 ("Paid out", "paid_out"),
                 ("Expected", "expected"),
                 ("Counted", "counted"),
             ):
-                paper.pair(label, money(till[name]))
+                if name != "tips" or till.get(name):
+                    paper.pair(label, money(till[name]))
             paper.pair("Difference", money(till["counted"] - till["expected"]), bold=True)
             paper.text(", ".join(part for part in (till["reason"], till["note"]) if part))
         for name in more["not_counted"]:

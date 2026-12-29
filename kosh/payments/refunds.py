@@ -40,11 +40,24 @@ async def start(context: Context, payment: UUID, reason: str, day: date, amount:
 async def left_of(context: Context, order: UUID) -> Sequence[Row[Any]]:
     """The payments of a bill that did not go back yet, oldest first: `id`, `method`, `provider`, `drawer_id` and `left`."""
     return await context.tx.all(
-        "select * from (select p.id, p.method, p.provider, p.drawer_id, p.at, p.amount - p.extra - coalesce((select sum(r.amount)"
+        "select * from (select p.id, p.method, p.provider, p.drawer_id, p.at, p.amount - p.extra - p.tip - coalesce((select sum(r.amount)"
         " from payments.refunds r where r.payment_id = p.id and r.credit_note_id is not null and r.state <> 'failed'), 0) as left"
         " from payments.payments p where p.order_id = :order) p where p.left > 0 order by p.at, p.id",
         order=order,
     )
+
+
+async def tips_of(context: Context, order: UUID) -> Sequence[Row[Any]]:
+    """The payments of a bill whose tip did not go back, as in `left_of`."""
+    return await context.tx.all(
+        "select p.id, p.method, p.provider, p.drawer_id, p.tip as left from payments.payments p where p.order_id = :order and p.tip > 0"
+        " and not exists (select from payments.refunds r where r.payment_id = p.id and r.is_tip) order by p.at, p.id",
+        order=order,
+    )
+
+
+async def give_tip_back(context: Context, back: Back, reason: str, day: date, drawer: UUID | None = None) -> None:
+    await _add(context, back, reason, day, drawer=drawer, is_tip=True)
 
 
 async def give_back(
@@ -55,18 +68,25 @@ async def give_back(
 
 
 async def _add(
-    context: Context, back: Back, reason: str, day: date, credit_note: UUID | None = None, drawer: UUID | None = None
+    context: Context,
+    back: Back,
+    reason: str,
+    day: date,
+    credit_note: UUID | None = None,
+    drawer: UUID | None = None,
+    *,
+    is_tip: bool = False,
 ) -> str:
     outlet, refund = context.outlet_id, uuid7()
     await context.tx.run("select pg_advisory_xact_lock(hashtextextended(:id, 9))", id=str(outlet))
     serial = await context.tx.value(
         "insert into payments.refunds (id, restaurant_id, outlet_id, payment_id, serial, amount, reason, business_day, person_id,"
-        " credit_note_id, method, provider, drawer_id, state, done_at)"
+        " credit_note_id, method, provider, drawer_id, is_tip, state, done_at)"
         " select :id, :restaurant, :outlet, p.id, (select coalesce(max(serial), 0) + 1 from payments.refunds where outlet_id = :outlet),"
-        " :amount, :reason, :day, :person, :note, :method, case when :by_company then p.provider else 'by-hand' end, :drawer,"
+        " :amount, :reason, :day, :person, :note, :method, case when :by_company then p.provider else 'by-hand' end, :drawer, :is_tip,"
         " case when :by_company then 'waiting' else 'done' end, case when not :by_company then now() end"
         " from payments.payments p where p.id = :payment returning serial",
-        id=refund, restaurant=context.restaurant_id, outlet=outlet, person=context.person, note=credit_note, drawer=drawer,
+        id=refund, restaurant=context.restaurant_id, outlet=outlet, person=context.person, note=credit_note, drawer=drawer, is_tip=is_tip,
         reason=reason, day=day, **vars(back),
     )  # fmt: skip
     if back.by_company:

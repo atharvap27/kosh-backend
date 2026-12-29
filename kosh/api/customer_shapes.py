@@ -8,6 +8,7 @@ from pydantic import Field, StringConstraints
 
 from kosh.api.bill_shapes import Due
 from kosh.api.shapes import Mobile, Name, Shape, Text
+from kosh.customers.feedback import Reason as WentWrong
 
 type Group = Literal["Regular", "New", "Not seen lately"]
 type ContactField = Literal["Name", "Mobile", "Birthday", "Notes for staff", "Do not use"]
@@ -129,6 +130,43 @@ class NewGroup(Shape):
     id: UUID
     name: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=40)]
     rule: GroupRule
+
+
+# ---------- feedback
+class LowRating(Shape):
+    bill: UUID
+    stars: int
+    reasons: list[WentWrong]
+    words: str
+    at: int
+    # "Table 7"
+    place: str
+    number: str
+    # One of the last 7 days. Kosh's suggestions are about these.
+    recent: bool
+
+
+class AdviceStep(Shape):
+    todo: str
+    why: str
+    opens: Literal["roster", "menu", "customer"] | None
+    customer: UUID | None
+
+
+class FeedbackAdvice(Shape):
+    summary: str
+    steps: list[AdviceStep]
+    # Whether the AI wrote the words. The numbers are always Kosh's own.
+    by_ai: bool
+
+
+class FeedbackPage(Shape):
+    # Of the last 30 days, with every rating.
+    guests: int
+    average: float
+    # Below 4 stars, the newest first.
+    low: list[LowRating]
+    advice: FeedbackAdvice | None
 
 
 # ---------- points

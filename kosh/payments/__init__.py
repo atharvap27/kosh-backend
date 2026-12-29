@@ -38,6 +38,7 @@ async def add(
     order_request: UUID | None = None,
     customer: UUID | None = None,
     extra: int = 0,
+    tip: int = 0,
     from_name: str | None = None,
     proof: Proof | None = None,
     drawer: UUID | None = None,
@@ -46,17 +47,18 @@ async def add(
     provider: str = "by-hand",
     provider_payment: str | None = None,
 ) -> UUID:
-    """Money for a bill, for an order that the counter has not accepted yet, or for old dues."""
+    """Money for a bill, for an order that the counter has not accepted yet, or for old dues.
+    `amount` is all that the guest paid. `extra` is what the bill did not need, and `tip` is for the captain."""
     payment, proof = uuid7(), proof or Proof()
     await context.tx.run(
         "insert into payments.payments (id, restaurant_id, outlet_id, purpose, order_id, order_request_id, customer_id, method, provider,"
-        " provider_payment_id, request_id, amount, extra, business_day, from_name, reference, card_last4, approval_code,"
+        " provider_payment_id, request_id, amount, extra, tip, business_day, from_name, reference, card_last4, approval_code,"
         " person_id, device_id, drawer_id, approval_id, confirmed_at) values (:id, :restaurant, :outlet, :purpose,"
-        " :order, :order_request, :customer, :method, :provider, :provider_payment, :request, :amount, :extra, :day, :from_name, :reference,"
+        " :order, :order_request, :customer, :method, :provider, :provider_payment, :request, :amount, :extra, :tip, :day, :from_name, :reference,"
         " :card_last4, :approval_code, :person, :device, :drawer, :approval, :confirmed)",
         id=payment, restaurant=context.restaurant_id, outlet=context.outlet, purpose="bill" if order or order_request else "dues",
         order=order, order_request=order_request, customer=customer, method=method, provider=provider, provider_payment=provider_payment,
-        request=request, amount=amount, extra=extra, day=day, from_name=from_name, **vars(proof), person=context.person,
+        request=request, amount=amount, extra=extra, tip=tip, day=day, from_name=from_name, **vars(proof), person=context.person,
         device=context.device, drawer=drawer if method == "cash" else None, approval=approval,
         confirmed=now() if provider != "by-hand" else None,
     )  # fmt: skip
@@ -82,10 +84,10 @@ async def of_order_request(context: Context, order_request: UUID) -> UUID | None
 
 
 async def of_orders(context: Context, orders: Sequence[UUID]) -> dict[UUID, list[Row[Any]]]:
-    """The payments of each order, oldest first. `counted` leaves out what was more than the bill needed."""
+    """The payments of each order, oldest first. `counted` is only what the bill needed."""
     payments: dict[UUID, list[Row[Any]]] = {order: [] for order in orders}
     for row in await context.tx.all(
-        "select id, order_id, method, provider, amount - extra as counted, at, business_day, from_name, reference, card_last4"
+        "select id, order_id, method, provider, amount - extra - tip as counted, tip, at, business_day, from_name, reference, card_last4"
         " from payments.payments where order_id = any(:ids) and amount > extra order by at, id",
         ids=list(orders),
     ):
@@ -101,18 +103,19 @@ async def ask(
     amount: int,
     note: str,
     order_request: UUID | None = None,
+    tip: int = 0,
 ) -> tuple[UUID, str, datetime]:
-    """The answer is the request, the key in the link of our payment page, and when it ends."""
+    """`amount` is all that the guest pays, with the tip. The answer is the request, the key in the link of our payment page, and when it ends."""
     request, key, expires = uuid7(), new_key(), now() + REQUEST_WORKS_FOR
     # A card is paid at the bank's own machine, which Kosh does not talk to.
     provider = gateway.name() if mode == "upi" else "none"
     their_order = await gateway.new_order(request, amount, note) if provider != "none" else None
     await context.tx.run(
-        "insert into payments.payment_requests (id, restaurant_id, outlet_id, order_id, order_request_id, mode, amount, provider,"
+        "insert into payments.payment_requests (id, restaurant_id, outlet_id, order_id, order_request_id, mode, amount, tip, provider,"
         " provider_order_id, key_hash, person_id, device_id, expires_at) values (:id, :restaurant, :outlet, :order, :order_request, :mode,"
-        " :amount, :provider, :their_order, :key, :person, :device, :expires)",
+        " :amount, :tip, :provider, :their_order, :key, :person, :device, :expires)",
         id=request, restaurant=context.restaurant_id, outlet=context.outlet, order=order, order_request=order_request,
-        mode=mode, amount=amount, provider=provider, their_order=their_order, key=digest(key), person=context.person, device=context.device,
+        mode=mode, amount=amount, tip=tip, provider=provider, their_order=their_order, key=digest(key), person=context.person, device=context.device,
         expires=expires,
     )  # fmt: skip
     return request, key, expires
@@ -209,13 +212,13 @@ class Money:
 
 
 async def received_on(context: Context, outlet: UUID, day: date) -> list[Money]:
-    """What came in on a day. Money for bills that are finished later counts here, and their sale counts there.
+    """What came in on a day, without tips. Money for bills that are finished later counts here, and their sale counts there.
     Money for an order that nobody accepted is not the restaurant's, so it is left out."""
     rows = await context.tx.all(
         "select p.method, p.provider, case when p.purpose = 'dues' then 'dues'"
         " when exists (select from billing.bills b where b.order_id = p.order_id and b.business_day <= :day"
         "   and b.state in ('paid', 'on-account', 'unpaid')) then 'finished' else 'open' end as place,"
-        " count(*) as payments, sum(p.amount - p.extra)::bigint as amount"
+        " count(*) as payments, sum(p.amount - p.extra - p.tip)::bigint as amount"
         " from payments.payments p where p.outlet_id = :outlet and p.business_day = :day and p.amount > p.extra"
         " and (p.purpose = 'dues' or p.order_id is not null) group by 1, 2, 3",
         outlet=outlet, day=day,
@@ -226,7 +229,7 @@ async def received_on(context: Context, outlet: UUID, day: date) -> list[Money]:
 async def received_earlier(context: Context, outlet: UUID, day: date) -> dict[str, int]:
     """Money from before this day for bills that were finished on it."""
     rows = await context.tx.all(
-        "select p.method, sum(p.amount - p.extra)::bigint as amount from payments.payments p"
+        "select p.method, sum(p.amount - p.extra - p.tip)::bigint as amount from payments.payments p"
         " join billing.bills b on b.order_id = p.order_id and b.state in ('paid', 'on-account', 'unpaid')"
         " where b.outlet_id = :outlet and b.business_day = :day and p.business_day < :day group by 1",
         outlet=outlet, day=day,
@@ -253,13 +256,24 @@ async def by_hand_on(context: Context, outlet: UUID, day: date) -> list[Row[Any]
     ))  # fmt: skip
 
 
-async def cash_in_drawer(context: Context, drawer: UUID, day: date) -> int:
-    amount: int = await context.tx.value(
-        "select coalesce(sum(amount - extra), 0)::bigint from payments.payments"
+async def tips_on(context: Context, outlet: UUID, day: date) -> dict[str, int]:
+    """What guests gave for the captains on a day, by how they paid it. The tips of void bills went back."""
+    rows = await context.tx.all(
+        "select p.method, sum(p.tip)::bigint as amount from payments.payments p where p.outlet_id = :outlet and p.business_day = :day"
+        " and p.tip > 0 and not exists (select from payments.refunds r where r.payment_id = p.id and r.is_tip) group by 1",
+        outlet=outlet, day=day,
+    )  # fmt: skip
+    return {row.method: row.amount for row in rows}
+
+
+async def cash_in_drawer(context: Context, drawer: UUID, day: date) -> tuple[int, int]:
+    """For bills, and for the captains. Tips stay in the drawer until the pay."""
+    row: Any = await context.tx.one(
+        "select coalesce(sum(amount - extra - tip), 0)::bigint as bills, coalesce(sum(tip), 0)::bigint as tips from payments.payments"
         " where method = 'cash' and drawer_id = :drawer and business_day = :day",
         drawer=drawer, day=day,
     )  # fmt: skip
-    return amount
+    return row.bills, row.tips
 
 
 async def cash_given_back(context: Context, drawer: UUID, day: date) -> int:

@@ -174,6 +174,8 @@ async def _send_slip(context: Context, row: Member, slip: pay.Slip, month: date)
     text = f"your pay for {staff.month_text(month)} is {money(slip.to_pay)}: {money(slip.base)} for {slip.half_days / 2:g} days"
     if slip.overtime:
         text += f", {money(slip.overtime)} for overtime"
+    if slip.tips:
+        text += f", {money(slip.tips)} in tips from guests"
     if slip.advance:
         text += f", less an advance of {money(slip.advance)}"
     await _write_to(context, "payslip", row, f"{text}.")

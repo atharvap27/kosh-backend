@@ -198,6 +198,7 @@ WITHOUT_OWN_ID = {
     "/api/waiter-calls/{call}/done": "looked up in the own outlet",
     "/api/guest/orders/{number}/seen": "looked up among the orders of this phone",
     "/api/guest/pickup/orders/{number}": "the same",
+    "/api/guest/pickup/orders/{number}/rating": "the same",
     "/api/guest/pickup/drafts/{number}/payment-requests": "the same",
     "/api/guest/pickup/payment-requests/{request_id}": "the same",
     "/api/guest/pickup/payment-requests/{request_id}/checkout": "the same",
@@ -394,7 +395,8 @@ async def test_only_the_right_app_gets_in(restaurant, app, browser):
         "/api/kitchen/tickets/{number}/seen": {"lines": []},
         **{f"/api/kitchen/lines/{what}": {"lines": []} for what in ("ready", "not-ready", "served", "not-served")}, **BILL_PATHS,
         "/api/orders/paused": {"paused": True}, "/api/orders/{number}/accept": {"readyAt": None}, "/api/orders/{number}/reject": WHY,
-        "/api/guest/visit/orders": {"dishes": [CHOICE]}, "/api/guest/visit/bill-request": {"payBy": "upi"}, "/api/guest/pickup/drafts": wish,
+        "/api/guest/visit/rating": {"stars": 5}, "/api/guest/pickup/orders/{number}/rating": {"stars": 5},
+            "/api/guest/visit/orders": {"dishes": [CHOICE]}, "/api/guest/visit/bill-request": {"payBy": "upi"}, "/api/guest/pickup/drafts": wish,
         "/api/guest/pickup/orders": wish, "/api/guest/pickup/payment-requests/{request_id}/checkout": {"payment": "x", "signature": "x"},
     }  # fmt: skip
     office = restaurant.office

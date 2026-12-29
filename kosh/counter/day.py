@@ -57,6 +57,8 @@ class Figures:
     refunds: Count
     # In all tills, before anything went back.
     cash_received: int
+    # For the captains, by how they came. They are no sales.
+    tips: dict[str, int]
 
 
 @dataclass(frozen=True)
@@ -66,12 +68,14 @@ class Drawer:
     till: UUID
     count: Row[Any]
     received: int
+    # For the captains. They get it with their pay.
+    tips: int
     paid_out: int
     paid_out_for: str
 
     @property
     def expected(self) -> int:
-        return int(self.count.opening) + self.received - self.paid_out
+        return int(self.count.opening) + self.received + self.tips - self.paid_out
 
     @property
     def counted(self) -> int:
@@ -177,6 +181,7 @@ async def _figures(context: Context, outlet: UUID, day: date) -> Figures:
         Count(*await figures.voids_on(context, outlet, day)),
         Count(*await figures.refunds_on(context, outlet, day)),
         sum(each.amount for each in money if each.method == "cash"),
+        await payments.tips_on(context, outlet, day),
     )
 
 
@@ -198,8 +203,8 @@ async def drawer_of(context: Context, count: Row[Any], till: UUID, day: date) ->
     """What should be in it, beside what was counted."""
     out, given_back = await cash.paid_out(context, till, day), await payments.cash_given_back(context, till, day)
     names = ", ".join(dict.fromkeys([row.what_for for row in out] + (["Refunds"] if given_back else [])))
-    received = await payments.cash_in_drawer(context, till, day)
-    return Drawer(till, count, received, sum(row.amount for row in out) + given_back, names)
+    received, tips = await payments.cash_in_drawer(context, till, day)
+    return Drawer(till, count, received, tips, sum(row.amount for row in out) + given_back, names)
 
 
 async def save_pieces(context: Context, value: int, pieces: int) -> None:
@@ -321,11 +326,11 @@ async def z_report(
         "modes": [asdict(mode) for mode in of_day.modes.values() if mode.mode not in ("online", "later") or mode.amount],
         "part_payments": asdict(of_day.part_payments), "discounts": sales.discounts, "voids": asdict(of_day.voids),
         "refunds": asdict(of_day.refunds),
-        "unpaid": asdict(of_day.unpaid), "cash_difference": sum(drawer.counted - drawer.expected for drawer in drawers),
+        "tips": of_day.tips, "unpaid": asdict(of_day.unpaid), "cash_difference": sum(drawer.counted - drawer.expected for drawer in drawers),
     }  # fmt: skip
     details = {
         "tills": [
-            {"name": names[drawer.till], "opening": drawer.count.opening, "received": drawer.received, "paid_out": drawer.paid_out,
+            {"name": names[drawer.till], "opening": drawer.count.opening, "received": drawer.received, "tips": drawer.tips, "paid_out": drawer.paid_out,
              "expected": drawer.expected, "counted": drawer.counted, "reason": drawer.count.reason, "note": drawer.count.note}
             for drawer in drawers
         ],

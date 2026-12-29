@@ -329,7 +329,7 @@ async def record_payment(context: Context, bill: UUID, body: shape.ReceivedMoney
     sent = bills.Sending(kot=body.kot, onto=_onto(body.lines))
     paper = _paper(body.paper) if body.paper else None
     paid = await settling.pay(
-        context, bill, body.mode, body.amount, body.part_id, _proof(body.proof), body.request, sent, paper
+        context, bill, body.mode, body.amount, body.part_id, _proof(body.proof), body.request, sent, paper, body.tip
     )
     return await views.bill(context, paid)
 

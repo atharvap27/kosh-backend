@@ -15,6 +15,7 @@ from kosh.counter import Here, here
 from kosh.identity import approvals, devices
 from kosh.payments import Method, refunds
 from kosh.payments.refunds import Back
+from kosh.staff import pay
 
 
 async def refund(
@@ -43,6 +44,7 @@ async def void(context: Context, order_id: UUID, reason: str) -> CreditNote:
     if left <= 0:
         raise refused("This bill is already void or refunded.")
     note = await _take_off(context, bill, "void", left, [], reason)
+    await _give_tips_back(context, bill, await here(context), reason)
     if bill.customer_id and bill.state != "unpaid":
         await customers.not_a_visit(context, bill.customer_id)
     return note
@@ -87,12 +89,24 @@ async def _give_money_back(context: Context, bill: Row[Any], note: CreditNote, o
             part -= owed
         if not part:
             continue
-        method: Method = "cash" if payment.method == "later" else payment.method
-        drawer = await _drawer(context, payment.drawer_id) if method == "cash" else None
-        by_company = payment.provider != "by-hand"
-        await refunds.give_back(
-            context, note.id, Back(payment.id, part, method, by_company), reason, outlet.day, drawer
-        )
+        back, drawer = await _same_way(context, payment, part)
+        await refunds.give_back(context, note.id, back, reason, outlet.day, drawer)
+
+
+async def _give_tips_back(context: Context, bill: Row[Any], outlet: Here, reason: str) -> None:
+    """The bill was a mistake, so its tip was, too. A tip that the captain got with their pay already stays."""
+    for payment in await refunds.tips_of(context, bill.order_id):
+        if await pay.take_tip_back(context, payment.id):
+            back, drawer = await _same_way(context, payment, payment.left)
+            await refunds.give_tip_back(context, back, reason, outlet.day, drawer)
+            context.changed("staff")
+
+
+async def _same_way(context: Context, payment: Row[Any], amount: int) -> tuple[Back, UUID | None]:
+    """The way it came, and the till if it is cash. What was on an account comes from a till, too."""
+    method: Method = "cash" if payment.method == "later" else payment.method
+    drawer = await _drawer(context, payment.drawer_id) if method == "cash" else None
+    return Back(payment.id, amount, method, payment.provider != "by-hand"), drawer
 
 
 async def _drawer(context: Context, took_it: UUID | None) -> UUID:

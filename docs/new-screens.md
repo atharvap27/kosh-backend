@@ -251,13 +251,13 @@ You asked for this on 29 December 2026.
 
 - **4 and 5 stars** go to the restaurant's page by themselves. The first name shows only if the guest ticks it. The owner can hide a text with insults.
 - **1 to 3 stars** go to the owner. The words do not appear on the page, but the average there counts every rating.
-**The restaurant's page (26c, waiting for your answer):** the average shows below the name on the menu. A tap opens what guests say.
-
-![Menu with 4.3 stars, and the page with what guests say](screens/26c-what-guests-say.png)
-
 - **Google:** no program can write a review for a guest there. Google also forbids asking only happy guests. So everyone gets the same button.
 - **The suggestions:** normal code counts the ratings and the minutes in the kitchen. Gemini gets the words of the guests without names and mobile numbers, and only writes the text.
 - **One rating for each bill,** within 7 days.
+
+**The restaurant's page (26c, waiting for your answer):** the average shows below the name on the menu. A tap opens what guests say.
+
+![Menu with 4.3 stars, and the page with what guests say](screens/26c-what-guests-say.png)
 
 ### 27. QR codes for tables, in four designs
 

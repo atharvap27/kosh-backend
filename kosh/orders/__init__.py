@@ -102,6 +102,8 @@ class Order:
     asked_at: datetime | None = None
     asked_by: UUID | None = None
     asked_pay_by: str | None = None
+    # What the guest wants to give the captain, in paise.
+    asked_tip: int = 0
     held_at: datetime | None = None
     held_by: UUID | None = None
     hold_reason: str | None = None
@@ -117,6 +119,11 @@ class Order:
             if line.id == line_id:
                 return line
         raise not_found("This dish")
+
+    def nobody_asks(self) -> None:
+        """Nobody asks for the bill any more, or it changed since."""
+        self.asked_at = self.asked_by = self.asked_pay_by = None
+        self.asked_tip = 0
 
     @property
     def unsent(self) -> list[Line]:

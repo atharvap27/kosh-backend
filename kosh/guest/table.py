@@ -12,7 +12,7 @@ from kosh.core.context import Context
 from kosh.core.problems import Problem
 from kosh.core.redis import limit
 from kosh.counter import here, online
-from kosh.counter.bills import Choice, changing
+from kosh.counter.bills import Choice, changing, totals_of
 from kosh.floor import visits
 from kosh.guest import check_takes_orders, new_request, no
 from kosh.identity import people
@@ -92,19 +92,23 @@ async def order(context: Context, choices: Sequence[Choice], note: str) -> None:
     await requests.add(context, request)
 
 
-async def ask_for_bill(context: Context, pay_by: str) -> bool:
+async def ask_for_bill(context: Context, pay_by: str, tip: int) -> bool:
     """False while a captain is still adding dishes to it."""
     outlet = await here(context)
     if pay_by not in outlet.details.ways_to_pay:
         no("way", "The restaurant does not take this kind of payment.")
-    mine = [each.id for each in (await look(context)).open if each.lines]
+    mine = [each for each in (await look(context)).open if each.lines]
     if not mine:
         no("no-bill", "There is no bill for this table yet.")
-    for order_id in mine:
+    if tip > sum(totals_of(each).total for each in mine):
+        no("tip", "The tip is more than the bill. Please look at it again.")
+    for order_id in [each.id for each in mine]:
         async with changing(context, order_id) as changed:
             if changed.unsent:
                 return False
             changed.asked_at, changed.asked_by, changed.asked_pay_by = outlet.at, None, pay_by
+            # A table with two bills gives one tip.
+            changed.asked_tip = tip if order_id == mine[0].id else 0
     return True
 
 

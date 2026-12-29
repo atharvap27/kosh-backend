@@ -132,12 +132,13 @@ class OfflineTill:
         body = {"kind": "bill", "bill": bill["id"], "id": str(uuid.uuid4()), "paper": self.paper(bill)}
         self.do("print_paper", {}, body, [bill["number"]])
 
-    def pay(self, bill, mode="cash", **proof):
+    def pay(self, bill, mode="cash", tip=0, **proof):
         paper = self.paper(bill)
         kot = str(uuid.uuid4())
         body = {
             "mode": mode,
             "amount": paper["totals"]["total"],
+            "tip": tip,
             "proof": proof,
             "paper": paper,
             "kot": kot,
