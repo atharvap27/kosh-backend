@@ -18,10 +18,9 @@ from kosh.core import audit, sheets
 from kosh.core.context import Context
 from kosh.core.problems import not_found, refused
 from kosh.core.times import milliseconds
-from kosh.counter import here
+from kosh.counter import forgetting, here
 from kosh.counter.bills import long_place
 from kosh.customers import contacts, people
-from kosh.orders import requests
 
 router = APIRouter()
 may_manage = office_right("customers.manage")
@@ -121,11 +120,7 @@ async def set_consent(context: Context, customer: UUID, body: shape.Consent) -> 
 @router.delete("/office/customers/{customer}", status_code=204)
 @changes(may_manage)
 async def delete_customer(context: Context, customer: UUID) -> None:
-    mobile = await people.remove(context, customer)
-    if mobile:
-        await messaging.forget(context, mobile)
-        await requests.forget(context, mobile)
-    context.changed("customers", "bills")
+    await forgetting.customer(context, customer)
 
 
 @router.post("/office/customers/{customer}/messages")

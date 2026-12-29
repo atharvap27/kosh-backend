@@ -1,0 +1,26 @@
+# Looks from outside whether Kosh answers. GitHub writes an email to the owner when it does not. Free, because this repository is public.
+# It also keeps the free database from being paused after a quiet week.
+name: Is Kosh online?
+
+on:
+  schedule:
+    - cron: "17 */3 * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  look:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      # The free server sleeps, and needs up to a minute to wake up.
+      - name: Server, database and Redis
+        run: |
+          answer=$(curl --silent --show-error --fail --max-time 90 --retry 4 --retry-all-errors --retry-delay 10 https://kosh-live.vercel.app/api/connection)
+          jq --exit-status '.way == "proxy" and .database and .redis' <<< "$answer" > /dev/null || { echo "$answer" | jq 'del(.address)'; exit 1; }
+      - name: The four apps
+        run: |
+          for app in counter kitchen office guest; do
+            curl --silent --show-error --fail --max-time 30 --retry 2 --output /dev/null "https://kosh-live.vercel.app/$app/"
+          done

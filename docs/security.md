@@ -96,7 +96,7 @@ It covers: cancelled dishes, discounts above the limit, printed bills that were 
 |---|---|
 | Guessing sign-in codes | 3 tries, 10 minutes, then a new code. Asking for codes never locks out the real owner |
 | Someone makes us send many codes | 3 codes in 15 minutes and 10 a day per number, 20 an hour per internet address, Indian numbers only |
-| Guessing pairing or table codes | Pairing code: once, 10 minutes, 10 tries an hour. Table codes are long and random |
+| Guessing pairing or table codes | Pairing code: once, 10 minutes, 10 wrong tries an hour. Table codes are long and random |
 | Someone pretends to come from many addresses, to get around these limits | The server believes only the address that Vercel names, and Vercel proves itself with a secret |
 | Fake orders from a photo of a QR code | Staff must accept each one. 10 orders in 10 minutes per visit |
 | A fake "paid" message | The signature is checked, each message counts once, and the server asks Razorpay itself |
@@ -105,9 +105,24 @@ It covers: cancelled dishes, discounts above the limit, printed bills that were 
 | Text on a screen that runs as code | All text is shown as plain text, and a strict content policy |
 | A dangerous file | Size and type checks. Files are read, never run |
 | A key in Git or in a log | A check before each push. Logs hide keys, codes, PINs and mobile numbers |
-| Too many requests | Now 1,200 a minute per internet address, because all devices of a restaurant share one. A till that catches up after an outage stays far below it, because it sends up to 200 changes in one request |
+| Too many requests | 3,000 a minute per internet address, because all devices of a restaurant share one. Ten devices need about 1,600 on an evening with ten bills a minute (load test, `evaluations/load.py`). A till that catches up after an outage stays far below it, because it sends up to 200 changes in one request |
 
-These limits are settings. We check them again after the first load test.
+These limits were checked with a load test in phase 8.
+
+**The check of phase 8** (December 2026):
+
+| What | Result |
+|---|---|
+| Known holes in the packages | Web apps: none. Windows apps: none, but three packages for Linux are no longer looked after, and Windows does not use them. Server: one, in Pillow (CVE-2026-137940), without a repaired version. It is about a function that Kosh does not use, for a file type that Kosh does not open |
+| Keys in Git | None, in the whole history of both repositories |
+| What strangers see online | Only the apps and `/api`. The list of endpoints and all other files answer "not found" |
+| Content policy | The browser runs only our own code and talks only to Kosh. The Guest app may also open Razorpay's payment window. A test opens every app and fails if something else is allowed (`e2e-live/policy`) |
+| Functions in the database | Each looks only where it should, so nobody can put another function in between |
+| Pairing codes | Only wrong ones count towards the limit. Before, an owner who paired many devices could lock themselves out |
+
+This was my own check. A second person has to do one before real customers (section 10).
+
+**New versions of the Windows apps** come by themselves from the public releases of `kosh-backend` on GitHub, as soon as you publish the first one. An app installs only a file that is signed with the key on the owner's laptop, and only a newer version than its own. It waits until nobody works and nothing waits to be sent. `shared/windows/try-update.mjs` in `kosh-frontend` tests this with a real installation, also with a file that someone changed.
 
 ## 8. AI
 
@@ -142,14 +157,21 @@ India's privacy law (DPDP) makes the restaurant responsible and Kosh its helper.
 | Kind | How long |
 |---|---|
 | Bills, payments, credit notes, day reports, who did what, proof of consent | 72 months from the date the year's GST return is due |
-| Orders, stock, attendance, customers who no longer come | 24 months after the last use |
+| Orders without a bill, kitchen tickets, stock movements, attendance, customers who no longer come | 24 months after the last use |
 | Messages that were sent | 12 months |
-| Links to a bill | 90 days |
 | Imported files, Ask Kosh questions, technical records | 30 days |
 | Sign-in codes | 1 day |
 | Menu, tables, settings | Until 90 days after a restaurant leaves |
 
-The cleaning job is built in phase 8. Until then there is only sample data.
+**How it works.** The worker cleans once an hour, in small portions, so that nobody at a till waits (`migrations/sql/0008_forgetting.sql` and `kosh/counter/forgetting.py`). The app itself still cannot delete any of these records.
+
+- **The dishes on a bill stay with the bill.** The Back office shows an old bill from them, and the tax office may ask for it. Notes about a dish go after 24 months, unless they are printed on the bill.
+- **What a supplier sent stays with his bill**, because it is part of the accounts. Payslips and money given in advance stay too.
+- **A customer who owes money is never removed.** The others are removed after 24 months without a visit, exactly as if the owner had done it, and the activity list shows it.
+- **A till's last number stays**, because the till counts on from it.
+- **Bills and payments:** nothing deletes them yet. The first ones may go in January 2034 (a bill from the year that ends in March 2027, a return due on 31 December 2027, and 72 months).
+- **A restaurant that leaves:** v1 has no button for it. Until there is one, this is done by hand, together with the owner.
+- There is no line about links to a bill any more, because v1 has none: an e-bill is a text.
 
 ## 10. Before real customers
 
@@ -160,4 +182,5 @@ These are fine for sample data, but not later:
 - A second way to sign in if WhatsApp fails.
 - The keys of the 2025 version must be cancelled, if that has not happened ([plan 6](plan.md#6-what-is-wrong-risky-or-missing)).
 - Gemini's paid tier, a real WhatsApp number with Meta, and a second person's security check.
-- If data ever leaks: tell the restaurants within 24 hours, and the Data Protection Board in detail within 72 hours. The steps go into the README in phase 8.
+- **The key for Windows updates** (`.kosh` in the owner's user folder) needs a safe copy outside the laptop. Who has it can put a program on every till. Without it, no installed app can ever be updated again.
+- If data ever leaks: tell the restaurants within 24 hours, and the Data Protection Board in detail within 72 hours. The steps are in [data-leak.md](data-leak.md), also the report to CERT-In within 6 hours.

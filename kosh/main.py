@@ -40,7 +40,8 @@ from kosh.core.redis import close_redis, limit, redis_answers
 from kosh.settings import get_settings
 
 # A whole restaurant shares one address, and each device asks again after every change.
-MOST_IN_A_MINUTE = 1200
+# Ten devices behind one address, on an evening with ten bills a minute, need about 1,600.
+MOST_IN_A_MINUTE = 3000
 
 
 @asynccontextmanager
@@ -104,8 +105,9 @@ def create_app() -> FastAPI:
 
     @api.get("/connection", include_in_schema=False)
     async def connection(request: Request) -> dict[str, str | bool]:
-        """Tells visitors how the server sees them. For checking Vercel, Render and Redis after a change."""
-        return {"way": way_of(request), "address": address_of(request), "redis": await redis_answers()}
+        """Tells visitors how the server sees them. For checking Vercel, Render, the database and Redis from outside."""
+        database, redis = await request.app.state.database.answers(), await redis_answers()
+        return {"way": way_of(request), "address": address_of(request), "database": database, "redis": redis}
 
     app.include_router(api)
 

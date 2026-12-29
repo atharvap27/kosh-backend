@@ -44,10 +44,13 @@ async def redis_answers() -> bool:
         return False
 
 
+def _key(name: str, seconds: int) -> str:
+    return f"kosh:limit:{name}:{int(time.time()) // seconds}"
+
+
 async def limit(name: str, most: int, seconds: int, detail: str) -> None:
     """Refuses more than `most` calls with this name in each stretch of `seconds`."""
-    stretch = int(time.time()) // seconds
-    key = f"kosh:limit:{name}:{stretch}"
+    key = _key(name, seconds)
     try:
         async with redis().pipeline() as pipe:
             pipe.incr(key)
@@ -60,3 +63,15 @@ async def limit(name: str, most: int, seconds: int, detail: str) -> None:
         count = _counts[key]
     if count > most:
         raise too_many(detail)
+
+
+async def not_counted(name: str, seconds: int) -> None:
+    """Takes back one call of `limit`, for a try that was right. Counting it first means that nobody can try many at once."""
+    key = _key(name, seconds)
+    try:
+        async with redis().pipeline() as pipe:
+            pipe.decr(key)
+            pipe.expire(key, seconds)
+            await pipe.execute()
+    except RedisProblem:
+        _counts[key] -= 1

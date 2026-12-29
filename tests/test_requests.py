@@ -11,6 +11,7 @@ from pydantic import SecretStr
 from kosh import worker
 from kosh.api.live import live as live_socket
 from kosh.core import jobs, live
+from kosh.core.database import Database
 from kosh.core.logs import hide_secrets
 from kosh.settings import get_settings
 
@@ -34,6 +35,14 @@ async def test_a_change_says_what_it_was_about(app, restaurant, database):
     assert again.headers["X-Kosh-Changed"] == "everything"
     assert (await asyncio.wait_for(listener.news.get(), 2)).command == str(key)
     app.state.live.leave(listener)
+
+
+async def test_the_check_from_outside_sees_a_database_that_is_gone(restaurant, app):
+    ask = restaurant.office.http.get
+    assert {(await ask("/connection")).json()[part] for part in ("database", "redis")} == {True}
+    before, app.state.database = app.state.database, Database("postgresql+asyncpg://nobody:x@127.0.0.1:1/none")
+    assert (await ask("/connection")).json()["database"] is False
+    app.state.database = before
 
 
 async def test_a_change_needs_a_key(restaurant):
@@ -197,5 +206,5 @@ async def test_the_server_says_how_it_sees_a_visitor(browser, monkeypatch):
         (await http.get("/connection", headers={"X-Kosh-Proxy": secret, "X-Forwarded-For": "1.2.3.4, 5.6.7.8"})).json()
         for secret in ("right", "guess")
     ]
-    assert seen[0] == {"way": "proxy", "address": "1.2.3.4", "redis": True}
+    assert seen[0] == {"way": "proxy", "address": "1.2.3.4", "database": True, "redis": True}
     assert (seen[1]["way"], seen[1]["address"] == "1.2.3.4") == ("wrong secret", False)

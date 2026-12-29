@@ -35,7 +35,7 @@ from kosh.api.shapes import (
 )
 from kosh.core.context import Context
 from kosh.core.problems import Problem, not_found
-from kosh.core.redis import limit
+from kosh.core.redis import limit, not_counted
 from kosh.core.times import milliseconds, now
 from kosh.counter import SERVICE_CHARGE, team
 from kosh.identity import devices, people, pins
@@ -66,7 +66,8 @@ async def get_device(request: Request, response: Response) -> PairedDevice | Non
 @router.post("/device/pair")
 async def pair_device(request: Request, response: Response, body: PairRequest) -> PairResult:
     app = app_of(request)
-    await limit(f"pairing:{address_of(request)}", 10, 3600, "Too many codes were tried here. Wait an hour.")
+    tries = f"pairing:{address_of(request)}"
+    await limit(tries, 10, 3600, "Too many codes were tried here. Wait an hour.")
     async with entered(request, anyone) as context:
         pairing = await devices.enter_pairing(context, body.code)
         if pairing is None:
@@ -77,6 +78,7 @@ async def pair_device(request: Request, response: Response, body: PairRequest) -
             return OtherApp(app=pairing.app)
         key = await devices.pair(context, pairing, body.type)
         context.changed("devices", "setup")
+    await not_counted(tries, 3600)
     set_cookie(response, request, cookie_of(app), key, DEVICE_KEEPS)
     return Ok()
 
