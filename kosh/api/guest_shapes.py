@@ -5,8 +5,9 @@ from uuid import UUID
 
 from pydantic import Field, StringConstraints
 
-from kosh.api.bill_shapes import Bill, BillLine, BillRules, DishChoice, Kot, PayBy, Reason
+from kosh.api.bill_shapes import Bill, BillLine, BillRules, DishChoice, Kot, PayBy, Reason, Tip
 from kosh.api.shapes import Dish, Mobile, Name, Shape
+from kosh.customers.feedback import Reason as WentWrong
 
 type WaiterNeed = Literal["water", "cutlery", "clean", "other"]
 # Milliseconds, until the year 2100.
@@ -94,6 +95,8 @@ class GuestOrder(Shape):
     order: OnlineOrder
     answer: Yes | No | None
     bill: Bill | None
+    # Whether the guest rated it.
+    rated: bool
 
 
 class WaiterCall(Shape):
@@ -122,6 +125,8 @@ class TableVisit(Shape):
     placed_at: int | None
     accepted_at: int | None
     paid: Bill | None
+    # Whether someone at the table rated that bill.
+    rated: bool
 
 
 class TableOrder(Shape):
@@ -131,10 +136,19 @@ class TableOrder(Shape):
 
 class BillWish(Shape):
     pay_by: PayBy
+    # Only if the guest chose one.
+    tip: Tip = 0
 
 
 class Need(Shape):
     need: WaiterNeed
+
+
+class Rating(Shape):
+    stars: Annotated[int, Field(ge=1, le=5)]
+    # What went wrong. It only counts with fewer than 4 stars.
+    reasons: Annotated[tuple[WentWrong, ...], Field(max_length=6)] = ()
+    words: Annotated[str, StringConstraints(strip_whitespace=True, max_length=500)] = ""
 
 
 # ---------- pickup

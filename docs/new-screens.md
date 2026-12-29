@@ -15,6 +15,10 @@ Everything that I add to your finished screens, one picture each. The plan is in
 | 18 | Three new lines in the roles table (question 13) | Yes |
 | 19 and 20 | Managers in the Back office, as your brief asks | Yes |
 | 21 to 23 | Found while building phase 5 | Yes, built in phase 5 |
+| 24 | Captains answer guests' orders, and help at every table | Yes, built on 29 December 2026 |
+| 25 to 27, without 26c and 26d | Tips, stars and feedback, designs for the table codes | Yes |
+| 26c, 26d | The page with every rating, and hiding insults or private details | Waiting |
+| 28 to 32 | The simple version of payments, Google and salaries | Waiting |
 
 **Offers on WhatsApp need no new part.** The tick for "agreed to offers" and the Send button exist already.
 
@@ -194,6 +198,135 @@ You said yes to these three on 28 December 2026. They are built.
 **Where:** Back office, Promote, a post. **When:** you want to put the poster on Instagram or your WhatsApp status yourself. Kosh is not connected to these apps in version 1, so the poster has no other way out.
 
 ![Two new buttons below the poster](screens/23-download-poster.png)
+
+## Captains help at every table
+
+You asked for this on 29 December 2026.
+
+### 24. A captain accepts a guest's order
+
+**Where:** the captain's phone, "Ready". **When:** guests order on their own phone. Every captain's phone buzzes, and the order still shows at the Counter. Whoever answers first decides. The order then goes to the kitchen and disappears from the other phones.
+
+| Whose table | Colour | Words |
+|---|---|---|
+| Your own | Yellow | "Your table" |
+| Nobody's yet | Yellow | "No captain yet" |
+| Another captain's | White | "Pooja's table" |
+
+![Three phones: your table, Pooja's table, a table without a captain](screens/24a-captains-see-guest-orders.png)
+
+**Example:** table 7 is Pooja's, and Pooja is on a break. Arjun accepts the order. The table stays Pooja's, and "Who did what" shows Arjun. If table 5 has no captain, it becomes Arjun's.
+
+**To reject,** the captain chooses a reason, and the guests read it. A dish that ran out is then out of stock for everyone for the rest of the day.
+
+<img src="screens/24b-captain-rejects-an-order.png" width="300" alt="Reasons for rejecting, and which dish ran out">
+
+- **The same rule holds for ready dishes, calls for a waiter and requests for the bill.** Every captain sees them, with the same colours. Before, only the table's own captain did.
+- **Pickup orders stay at the Counter,** because rejecting a paid one sends money back.
+- **Accepting needs the internet,** so that two people never accept the same order.
+
+### 25. A tip for the captain
+
+**Where:** the guest's bill on their phone, "Take payment" at the Counter and on the captain's phone, and the payslip. **When:** the guests pay.
+
+![Guest's bill: nothing is chosen, then 10% is tapped](screens/25a-guest-adds-a-tip.png)
+![Counter: a row for the tip above the QR code](screens/25b-counter-adds-a-tip.png)
+![Payslip: tips from guests, 38 bills](screens/25c-tips-on-the-payslip.png)
+
+**Example:** the bill of table 7 is ₹1,588. The guest taps 10%, which is ₹151 of the ₹1,512 before GST. They pay ₹1,739 in one go. The bill stays ₹1,588, and Arjun gets ₹151 with the salary.
+
+- **Nothing is chosen for the guest.** India's consumer authority does not allow a charge that is added by default.
+- **The tip is not part of the bill.** It has no GST and does not count as a sale. The accountant should confirm this.
+- **All of it goes to the table's captain.** Without a captain, it goes to whoever took the payment.
+- **Cash:** a cash tip stays in the drawer until the salary, so the day close expects it there.
+- **Refund:** the tip stays with the captain. If the owner voids the bill, the tip goes, too, unless the captain already got it with the salary.
+- **Too much by mistake:** a tip is whole rupees and never more than the bill.
+
+### 26. Stars and feedback after paying
+
+**Where:** the guest's phone, and in the Back office Customers, "Feedback". **When:** the bill is paid.
+
+![Three phones: the stars, five stars, two stars](screens/26a-guest-rates-the-visit.png)
+![Back office: ratings below 4 stars, and what Kosh suggests](screens/26b-owner-reads-feedback.png)
+
+**Example:** a guest gives 5 stars and writes about the butter chicken. Another guest gives 2 stars, because the naan was cold after 40 minutes. Both appear on Tadka House's page on Kosh, once you say yes to picture 26c. The owner also sees the 2 stars with the bill, and Kosh suggests a second person at the tandoor on Friday and Saturday.
+
+- **1 to 3 stars** also go to the owner, with what Kosh suggests.
+- **Google:** no program can write a review for a guest there. Google also forbids asking only happy guests. So everyone gets the same button (29, waiting for your answer).
+- **The suggestions:** normal code counts the ratings and the minutes in the kitchen. Gemini gets the words of the guests without names and mobile numbers, and only writes the text.
+- **One rating for each bill.** At a table, the phone asks for 30 minutes after paying. A pickup order can be rated for 7 days.
+
+**The restaurant's page (26c and 26d, waiting for your answer):** the average shows below the name on the menu. A tap opens what guests say.
+
+![Menu with 4.3 stars, and the page with good and bad ratings](screens/26c-what-guests-say.png)
+![Back office: hiding a comment that has a phone number in it](screens/26d-hide-a-comment.png)
+
+- **Every rating is public,** whatever the stars. You decided this on 29 December 2026. A page with only good comments would mislead guests.
+- **The guest knows it before sending:** "Everyone can read this on Tadka House's page on Kosh." Ratings given before this line exists stay private, and do not count on the page.
+- **The first name** shows only if Kosh knows it and the guest ticks the box. Otherwise it says "A guest". The page never shows the table, the bill or a mobile number.
+- **The owner can hide a comment** only because of insults or private details. The stars stay, the average stays, and guests read that a comment was hidden, and why. The owner can show it again.
+
+### 27. QR codes for tables, in four designs
+
+**Where:** Back office, Settings, "Download QR codes", and the step "Tables" of a new restaurant.
+
+![Window: four designs, which tables, ZIP or PDF](screens/27-qr-codes-for-tables.png)
+
+**Example:** the owner chooses "Your colours" and "ZIP". The file holds "Table T1.png" to "Table T16.png" and "All tables.pdf". A print shop can use it as it is.
+
+- **All designs open the same menu.** A new design does not make the old codes stop working.
+- **Every code has its table number on it,** so that nobody mixes them up.
+- **A program scans every design** of every table, in the size in which it is printed and much smaller. This is one of our tests.
+- **"Your colours" and "Round sticker"** come in six dark colours. This row was not in the picture.
+- **The standing card** has the code on both sides. You fold it along the lines and glue one strip.
+
+### 28. Your own Razorpay account (proposed, not built)
+
+**Where:** Back office, Settings, Payments, and a new last step of the setup. **When:** once, and only if the restaurant has a Razorpay account.
+
+![Settings: a new line for Razorpay](screens/28a-razorpay-in-settings.png)
+![Window: how to find the keys, and two fields](screens/28b-connect-razorpay.png)
+![Setup: UPI ID, Razorpay and Google on one page](screens/28c-setup-payments-and-google.png)
+
+**Example:** Asha has only a UPI ID. Her QR codes work from the first day, and Biju marks each bill as paid. Two months later she opens a Razorpay account and pastes its two keys. From then on, Kosh sees the payments by itself.
+
+- **The money goes straight to the restaurant.** Kosh never holds it.
+- **The secret is encrypted** and never shown again. Kosh asks Razorpay whether the keys work before it saves them.
+- **Test keys work, too,** and every payment page then says that it is a test.
+
+### 29. The Google review link (proposed, not built)
+
+**Where:** Back office, Settings, Outlet, and the same step of the setup. **When:** once for each outlet.
+
+![Settings: a field for the Google review link](screens/29-google-review-link.png)
+
+**Example:** the guest of table 7 paid and gave 5 stars. "Write a review on Google" opens the page of Tadka House at Google. Without a link, guests do not see that button.
+
+### 30. Where the salary goes (proposed, not built)
+
+**Where:** Back office, Staff, a person's page. **When:** the owner adds someone, or their account changes.
+
+![A person: bank account, UPI ID or cash](screens/30-where-the-salary-goes.png)
+
+**Example:** Arjun gives his account number and the IFSC code. The bank file for November then has both, so the owner uploads it at the bank without typing.
+
+- **Only the owner sees it.** It is encrypted, never goes to the AI, and is deleted when it is no longer needed.
+
+### 31. Salary paid (proposed, not built)
+
+**Where:** Back office, Staff, Pay, "Mark paid". **When:** the owner sent the money.
+
+![Window: for which days, when and how it was paid](screens/31-salary-paid.png)
+
+**Example:** the owner paid Arjun ₹15,900 on 2 December from the bank. The payslip then says "Paid on 2 December, bank".
+
+### 32. Days that nobody marked (proposed, not built)
+
+**Where:** Back office, Staff, Pay, "Approve pay". **When:** there are days without a mark and without a sign-in.
+
+![Window: four days, each with the five choices](screens/32-days-nobody-marked.png)
+
+**Example:** Meena cleans and never signs in. She was away on 11 November, and nobody wrote it down. Before the owner approves the pay, Kosh asks, and the owner taps "Absent".
 
 ## Phase 6 needed no new screen part
 

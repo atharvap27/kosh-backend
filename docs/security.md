@@ -21,7 +21,8 @@ Who can do what, what could go wrong, and how customer data is handled. The plan
 **What stops a stranger with a table's code:**
 
 - The code opens a visit. It ends 30 minutes after the bill is paid, 4 hours after the last order, or at once when you make new codes. After that the phone sees nothing of the table. The visit belongs to the browser window, so someone who opens the page again at home has to scan the code again.
-- Nothing goes to the kitchen until the counter accepts it.
+- Nothing goes to the kitchen until the counter or a captain accepts it. "Who did what" shows who accepted or rejected.
+- A captain's phone gets orders from tables only. Pickup orders, with the customer's name and number, stay at the Counter.
 - At most 4 orders of a table and 3 of a pickup guest wait for an answer at the same time. Each table can send 20 orders and 20 waiter calls in 10 minutes, and 20 wrong codes from one address lock it out for 10 minutes.
 - The phone never says that it paid. The server checks Razorpay's signature, then asks Razorpay itself.
 
@@ -139,6 +140,7 @@ This was my own check. A second person has to do one before real customers (sect
 - 30 questions in 10 minutes and 200 a day for each restaurant. Every question to Gemini is in a cost log, and at $5 a month (at the paid price) the AI stops for that restaurant. Nothing else stops.
 - Ideas and Ask Kosh are for the owner only. A manager gets a refusal from the server, not only a hidden page.
 - A price that is not clear on a menu stays empty, and the owner has to type it.
+- **What guests write in a rating** goes to Gemini as data, without names and mobile numbers. Our own code finds the numbers and the steps. An answer with another number, a link or a missing step is thrown away, and the page shows our own words.
 - A second question comes before a price cut of more than 30% and an order above ₹25,000.
 
 ## 9. Customer data
@@ -150,6 +152,7 @@ India's privacy law (DPDP) makes the restaurant responsible and Kosh its helper.
 - **Offers go out in v1** when the owner presses Send, with a daily limit. If a guest no longer wants offers, someone removes the tick, and the next offer leaves them out.
 - **People from an imported list** count as "not agreed", unless the owner says that they agreed. The owner's word is enough, and it is saved with name and time.
 - **Deleting a customer** removes the name, number, notes, points, birthday and messages. Bills stay, without the name, because tax law needs them. Someone who still owes money cannot be deleted, and the screen says why.
+- **Ratings** have no name on them. If a customer is deleted, the words of their ratings go too, and only the stars stay.
 - **Less is safer:** tills keep names only for 8 days. The kitchen never sees mobile numbers. Reports and logs have none.
 
 **How long we keep things**
@@ -157,7 +160,7 @@ India's privacy law (DPDP) makes the restaurant responsible and Kosh its helper.
 | Kind | How long |
 |---|---|
 | Bills, payments, credit notes, day reports, who did what, proof of consent | 72 months from the date the year's GST return is due |
-| Orders without a bill, kitchen tickets, stock movements, attendance, customers who no longer come | 24 months after the last use |
+| Orders without a bill, kitchen tickets, stock movements, attendance, ratings, customers who no longer come | 24 months after the last use |
 | Messages that were sent | 12 months |
 | Imported files, Ask Kosh questions, technical records | 30 days |
 | Sign-in codes | 1 day |

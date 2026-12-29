@@ -1,4 +1,4 @@
-"""Orders from guests' phones: the counter says yes or no. A yes makes them part of a bill and sends them to the kitchen."""
+"""Orders from guests' phones: the counter says yes or no, and for tables also any captain. A yes makes them part of a bill and sends them to the kitchen."""
 
 from collections.abc import Sequence
 from dataclasses import dataclass, replace
@@ -9,16 +9,16 @@ from uuid import UUID, uuid7
 import structlog
 from sqlalchemy import Row
 
-from kosh import customers, kitchen, menu, orders, payments, restaurants
+from kosh import customers, floor, kitchen, menu, orders, payments, restaurants
 from kosh.core import checks
 from kosh.core.context import Context
 from kosh.core.database import Database
-from kosh.core.problems import refused
+from kosh.core.problems import not_allowed, refused
 from kosh.core.times import now
 from kosh.counter import Here, here
 from kosh.counter.bills import begin, changing, close_unused, send_lines, totals_of
 from kosh.floor import visits
-from kosh.identity import approvals
+from kosh.identity import approvals, people
 from kosh.kitchen import Cancelled
 from kosh.orders import Line, Order, requests
 from kosh.orders.requests import NOBODY_ANSWERED, NOBODY_ANSWERED_LATER, Request
@@ -70,10 +70,43 @@ async def money_came(context: Context, asked: Row[Any], their_payment: str) -> N
         await checks.add(context, "paid-twice", payment, asked.amount)
 
 
+# ---------- who answers
+def may_answer(context: Context, request: Request) -> bool:
+    """A captain's phone answers for every table. Pickup stays at the till, where the money goes back if it is refused."""
+    return context.till is not None or request.table_id is not None
+
+
+async def _lock_waiting(context: Context, number: str) -> Request:
+    """For an answer. Of two people who answer at once, the second reads who was first."""
+    request = await requests.lock_by_number(context, number)
+    if not may_answer(context, request):
+        raise not_allowed()
+    if request.state in ("accepted", "refused") and request.answered_by:
+        name = (await people.names(context, [request.answered_by]))[request.answered_by].split()[0]
+        said = "accepted" if request.state == "accepted" else "rejected"
+        raise refused(f"{name} has already {said} {await _what(context, request)}.")
+    if request.state != "waiting":
+        raise refused(f"Order {number} is no longer waiting.")
+    return request
+
+
+async def _what(context: Context, request: Request) -> str:
+    """ "the order of table 7" or "pickup K-1040" """
+    if request.table_id is None:
+        return f"pickup {request.number}"
+    table = (await floor.names(context, [request.table_id]))[request.table_id]
+    return f"the order of table {table.removeprefix('T')}"
+
+
+async def _note(context: Context, action: str, request: Request, subject: UUID, **after: object) -> None:
+    what = await _what(context, request)
+    await approvals.note(context, action, subject, None, amount=request.total, what=what, **after)
+
+
 # ---------- yes
 async def accept(context: Context, number: str, ready_at: datetime | None) -> tuple[UUID, int | None]:
     """The answer is the bill, and the number of the KOT, or None for an order that is cooked on another day."""
-    request = await requests.lock_waiting(context, number)
+    request = await _lock_waiting(context, number)
     outlet = await here(context)
     lines = [replace(line, id=uuid7()) for line in request.lines]
     if request.note:
@@ -87,6 +120,7 @@ async def accept(context: Context, number: str, ready_at: datetime | None) -> tu
     await requests.save(context, request)
     if request.visit_id:
         await visits.go_on(context, request.visit_id)
+    await _note(context, "order.accepted", request, order_id)
     context.changed("bills")
     return order_id, kot
 
@@ -98,6 +132,9 @@ async def _onto_table(
     at_table = await orders.at_table(context, table)
     order_id = at_table[0].id if at_table else (await _new_order(context, request, outlet, table_id=table)).id
     async with changing(context, order_id) as order:
+        # A table that is nobody's belongs to the captain who accepts. Anyone else only helps.
+        if order.captain_id is None and context.till is None:
+            order.captain_id = context.person
         return await send_lines(context, order, outlet, only=lines), order_id
 
 
@@ -140,7 +177,7 @@ async def _new_order(context: Context, request: Request, outlet: Here, **more: A
 async def undo(context: Context) -> None:
     """Takes back what this person accepted last. The guest waits again, and the kitchen sees that nobody wants the food."""
     request = await requests.lock_last_accepted(context, now() - UNDO_WITHIN)
-    if request is None or request.order_id is None or request.answered_at is None:
+    if request is None or request.order_id is None or request.answered_at is None or not may_answer(context, request):
         raise refused("There is nothing to take back. Cancel the dishes on the bill instead.")
     order = await orders.lock(context, request.order_id)
     if await kitchen.has_started(context, order.id, request.answered_at):
@@ -181,12 +218,13 @@ async def _off_table(context: Context, request: Request, order: Order) -> None:
 # ---------- no
 async def refuse(context: Context, number: str, reason: str, out: Sequence[int]) -> None:
     """The guest reads the reason. Dishes that ran out are out of stock for the rest of the day, for everyone."""
-    request, outlet = await requests.lock_waiting(context, number), await here(context)
+    request, outlet = await _lock_waiting(context, number), await here(context)
     request.dishes_out = sorted({line.code for line in request.lines} & set(out))
     for code in request.dishes_out:
         await menu.set_out(context, outlet.outlet, code, outlet.at, outlet.ends_at)
         context.changed("menu")
     await _refuse(context, request, reason, outlet)
+    await _note(context, "order.refused", request, request.id, reason=reason)
 
 
 async def _refuse(context: Context, request: Request, reason: str, outlet: Here) -> None:
@@ -238,7 +276,7 @@ AROUND = [timedelta(minutes=minutes) for minutes in (-20, -10, 0, 15)]
 
 async def pickup_times(context: Context, number: str) -> PickupTimes:
     """Never sooner than the kitchen usually takes now."""
-    request = await requests.lock_waiting(context, number)
+    request = await _lock_waiting(context, number)
     outlet = await here(context)
     tickets, minutes = await kitchen.queue(context)
     asked = request.asked_for or outlet.at

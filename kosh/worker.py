@@ -7,7 +7,7 @@ from uuid import UUID
 
 from celery import Celery
 
-from kosh.assistant import asking, writing  # noqa: F401 - bring their jobs
+from kosh.assistant import advice, asking, writing  # noqa: F401 - bring their jobs
 from kosh.assistant.ideas import looking
 from kosh.core import jobs
 from kosh.core.database import Database

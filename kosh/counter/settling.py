@@ -51,14 +51,14 @@ class Paper:
 
 async def pay(
     context: Context, order_id: UUID, method: Method, amount: int, part: UUID | None, proof: Proof, request: UUID | None = None,
-    sending: Sending = Sending(), paper: Paper | None = None,  # noqa: B008
+    sending: Sending = Sending(), paper: Paper | None = None, tip: int = 0,  # noqa: B008
 ) -> UUID:  # fmt: skip
     """Takes money. If a till made the bill already, the paper counts. The answer is the order that was paid."""
     if paper is None or not context.sent:
-        await paying.record(context, order_id, method, amount, part, proof, request, sending)
+        await paying.record(context, order_id, method, amount, part, proof, request, sending, tip=tip)
         return order_id
     order, totals, extra = await as_printed(context, order_id, paper)
-    await paying.record(context, order.id, method, amount, part, proof, request, sending, totals)
+    await paying.record(context, order.id, method, amount, part, proof, request, sending, totals, tip)
     if extra:
         paid = (await orders.find(context, [order.id]))[0]
         await keep_rest(context, paid, extra, is_paid=paid.state != "open")

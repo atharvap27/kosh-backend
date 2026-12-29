@@ -1,7 +1,7 @@
 """Customers in the Back office: the list, one customer, groups, points and contacts from a file."""
 
 import asyncio
-from datetime import date
+from datetime import date, timedelta
 from typing import Annotated, Any
 from urllib.parse import unquote
 from uuid import UUID
@@ -14,17 +14,19 @@ from kosh.api import customer_shapes as shape
 from kosh.api.access import office_right
 from kosh.api.bill_shapes import Due
 from kosh.api.routing import changes, reads
+from kosh.assistant import advice
 from kosh.core import audit, sheets
 from kosh.core.context import Context
 from kosh.core.problems import not_found, refused
 from kosh.core.times import milliseconds
 from kosh.counter import forgetting, here
 from kosh.counter.bills import long_place
-from kosh.customers import contacts, people
+from kosh.customers import contacts, feedback, people
 
 router = APIRouter()
 may_manage = office_right("customers.manage")
 MOST_SHOWN = 500
+FEEDBACK_DAYS = 30
 
 
 # ---------- people
@@ -175,6 +177,29 @@ async def delete_group(context: Context, group: UUID) -> None:
         raise refused("A post still has to go to this group. Take it back in Promote first.")
     await people.remove_group(context, group)
     context.changed("customers")
+
+
+# ---------- feedback
+@router.get("/office/feedback")
+@reads(may_manage)
+async def get_feedback(context: Context) -> shape.FeedbackPage:
+    place = await here(context)
+    since, fresh = (place.opening_day - timedelta(days=days - 1) for days in (FEEDBACK_DAYS, advice.DAYS))
+    guests, average = await feedback.average(context, since)
+    found = await advice.current(context, place)
+    return shape.FeedbackPage(
+        guests=guests, average=average,
+        low=[
+            shape.LowRating(
+                bill=row.order_id, stars=row.stars, reasons=row.reasons, words=row.words, at=milliseconds(row.at), place=row.place,
+                number=row.short, recent=row.business_day >= fresh,
+            )
+            for row in await feedback.not_happy(context, since)
+        ],
+        advice=shape.FeedbackAdvice(
+            summary=found.summary, steps=[shape.AdviceStep(**step._asdict()) for step in found.steps], by_ai=found.by_ai
+        ) if found else None,
+    )  # fmt: skip
 
 
 # ---------- points

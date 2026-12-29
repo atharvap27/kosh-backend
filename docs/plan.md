@@ -385,6 +385,8 @@ A last one needs people, not tests: a new cashier takes 10 orders alone after 30
 | Everything deleted and restored from the backup | 4 hours | 2.7 s. All 192,830 rows in 112 tables were the same as before. A second restore into the full database was refused |
 | Power cut of the whole server while a till bills | nothing is lost | Nothing was lost, and everyone was still signed in |
 | Cleaning of old data | nobody waits | 0.6 to 0.8 s an hour, in small portions |
+| A guest's order shows on every captain's phone, measured later on battery | 2 s | 0.24 s |
+| An order that a captain accepts shows in the kitchen, measured later on battery | 2 s | 0.27 s |
 
 **How many outlets one server holds.** Each outlet had a till, a captain's phone and a kitchen screen, and made 5 bills a minute. "Slow" means that 5 of 100 answers took longer.
 
@@ -423,7 +425,7 @@ The order stays. The size changes in two places: phase 2 grows a little, and pha
 | J4 | At 1:30 am the drawer is ₹180 short. The cashier gives a reason, a manager closes the day, and the report reaches the owner | A table is still eating. A printed bill is unpaid. The second till is offline, and its bills come the next morning |
 | J5 | Kosh says that paneer will run out by Saturday. The owner opens the purchase order, changes it and approves it. The supplier gets it on WhatsApp | Too little data for a forecast. The stock changed since the suggestion. WhatsApp is down |
 | J6 | Kosh notices three dishes that one cashier cancelled after cooking. The owner opens the list of who did what and sees who approved each | A false alarm. The approval was given offline |
-| J7 | A guest scans the code at table 9 and orders. The cashier accepts, and the kitchen gets it | Nobody accepts for 5 minutes. A dish ran out meanwhile. The guest left and orders from home. The guest loses the connection while sending |
+| J7 | A guest scans the code at table 9 and orders. The cashier or any captain accepts, and the kitchen gets it | Nobody accepts for 5 minutes. A dish ran out meanwhile. The guest left and orders from home. The guest loses the connection while sending |
 | J8 | Kosh suggests a Tuesday lunch offer. The owner changes the words, approves, and downloads the poster to share | The dish is out of stock on Tuesday. The offer has ended. Kosh must never say "posted" |
 
 **The list of BACKEND-PROMPT.md, section 13,** and the test for each point. "Live" is `shared/e2e-live` in `kosh-frontend`, with real browsers against a real server.

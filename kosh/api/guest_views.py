@@ -14,6 +14,7 @@ from kosh.assistant.ideas.deciding import suggested_with
 from kosh.core.context import Context
 from kosh.core.times import milliseconds
 from kosh.counter import Here
+from kosh.customers import feedback
 from kosh.guest import Restaurant, dishes
 from kosh.menu import Channel
 from kosh.orders import Order
@@ -61,7 +62,7 @@ def restaurant(now: Restaurant) -> shape.GuestRestaurant:
 
 # ---------- orders
 async def online_orders(context: Context, requests: Sequence[Request]) -> list[shape.OnlineOrder]:
-    """For the counter."""
+    """For whoever answers them."""
     tables = await floor.names(context, [each.table_id for each in requests if each.table_id])
     return [_online_order(each, tables.get(each.table_id) if each.table_id else None) for each in requests]
 
@@ -84,11 +85,13 @@ async def guest_orders(context: Context, requests: Sequence[Request]) -> list[sh
     found = await orders.find(context, list({each.order_id for each in requests if each.order_id}))
     bills = {bill.id: bill for bill in await guest_bills(context, found)}
     refunded = await refunds.numbers_of(context, [each.id for each in requests if each.state == "refused"])
+    rated = await feedback.rated(context, list(bills))
     return [
         shape.GuestOrder(
             order=order.model_copy(update={"mobile": None}),
             answer=_answer(request, refunded.get(request.id)),
             bill=bills.get(request.order_id) if request.order_id else None,
+            rated=request.order_id in rated,
         )
         for request, order in zip(requests, await online_orders(context, requests), strict=True)
     ]

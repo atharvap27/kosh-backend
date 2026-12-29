@@ -126,7 +126,7 @@ async def get_pay(context: Context, month: Month) -> shape.PayMonth:
                 ),
                 base=slip.base, days_paid=slip.half_days / 2, days_in_month=staff.last_of(first).day,
                 overtime_hours=round(slip.overtime_minutes / 60, 2), overtime=slip.overtime, advance=slip.advance,
-                advance_on=slip.advance_on, to_pay=slip.to_pay, paid=slip.is_paid,
+                advance_on=slip.advance_on, tips=slip.tips, tip_bills=slip.tip_bills, to_pay=slip.to_pay, paid=slip.is_paid,
             )
             for slip in slips
         ],

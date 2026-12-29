@@ -19,6 +19,9 @@ Reason = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, m
 TableName = Annotated[str, StringConstraints(max_length=12)]
 Gstin = Annotated[str, Field(pattern=r"^([0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z])?$")]
 
+# What a guest gives the captain on top of the bill: whole rupees, in paise.
+Tip = Annotated[int, Field(ge=0, le=1_000_000_00, multiple_of=100)]
+
 
 # ---------- customers
 class Customer(Shape):
@@ -85,7 +88,9 @@ class Discount(Shape):
 
 class Payment(Shape):
     mode: PaymentMode
+    # For the bill, without the tip.
     amount: int
+    tip: int
     at: int
     from_: Annotated[str | None, Field(alias="from")]
 
@@ -115,6 +120,8 @@ class Asked(Shape):
     at: int
     by: str | None
     pay_by: PayBy | None
+    # What the guest wants to give the captain.
+    tip: int
 
 
 class Held(Shape):
@@ -336,7 +343,9 @@ class MergeInto(Shape):
 
 class ReceivedMoney(Shape):
     mode: PaymentMode
+    # For the bill, without the tip.
     amount: Paise
+    tip: Tip = 0
     part_id: UUID | None = None
     proof: ProofShape = ProofShape()
     # The payment request that this money answers.
@@ -380,7 +389,9 @@ class Approved(Shape):
 class PaymentWish(Shape):
     bill: UUID
     mode: Literal["upi", "card"]
+    # For the bill, without the tip.
     amount: Annotated[int, Field(gt=0)]
+    tip: Tip = 0
 
 
 class PaymentRequest(Shape):
@@ -541,6 +552,8 @@ class ZReport(Shape):
     voids: BillCount
     # Money that was given back on bills. Reports from before phase 4 do not have it.
     refunds: BillCount = BillCount(bills=0, amount=0)
+    # For the captains, by how they came. They are no sales. Reports from before tips do not have them.
+    tips: dict[PaymentMode, int] = Field(default_factory=dict)
     unpaid: BillCount
     cash_difference: int
 
@@ -553,6 +566,8 @@ class PaidOut(Shape):
 class DrawerShape(Shape):
     opening: int
     received: int
+    # Cash for the captains, on top of what was received for bills.
+    tips: int
     # Cash that other tills took.
     elsewhere: int
     # Cash refunds. They are in `paid_out` too, but the sales above are already without them.
@@ -573,6 +588,7 @@ class OpenDay(Shape):
     later: int
     part_payments: PartPayments
     unpaid: BillCount
+    tips: dict[PaymentMode, int]
     cash: DrawerShape
     open_orders_approved: bool
 

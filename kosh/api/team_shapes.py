@@ -58,6 +58,8 @@ class PayLine(Shape):
     overtime: int
     advance: int
     advance_on: date | None
+    tips: int
+    tip_bills: int
     to_pay: int
     paid: bool
 

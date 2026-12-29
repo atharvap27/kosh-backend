@@ -1,5 +1,6 @@
 """Taking money for a bill, and what happens once it is fully paid."""
 
+from typing import Any
 from uuid import UUID
 
 import structlog
@@ -18,6 +19,7 @@ from kosh.floor import visits
 from kosh.identity import approvals, devices
 from kosh.orders import Order
 from kosh.payments import Method, Proof, gateway
+from kosh.staff import pay
 
 log = structlog.get_logger("kosh")
 
@@ -43,13 +45,14 @@ async def record(
     request_id: UUID | None = None,
     sending: Sending = Sending(),  # noqa: B008
     printed: sums.Totals | None = None,
+    tip: int = 0,
 ) -> None:
     """Money that a person says came in. The bill completes by itself once it is fully paid.
-    `printed` are the sums on the paper, if a till made it already."""
+    `amount` is for the bill, and the guest gave `tip` on top. `printed` are the sums on the paper, if a till made it already."""
     order = await orders.lock(context, order_id, also_closed=True)
     outlet = await here(context)
     request = await payments.request_of(context, request_id) if request_id else None
-    if request and (request.order_id, request.mode, request.amount) != (order_id, method, amount):
+    if request and (request.order_id, request.mode, request.amount) != (order_id, method, amount + tip):
         raise refused("This payment was asked for something else. Look at the bill again.")
     if request and (request.state == "received" or await payments.is_answered(context, request.id, order_id)):
         # The server heard it from Razorpay, or someone marked it. This is the same money, not more of it.
@@ -58,22 +61,24 @@ async def record(
     if order.state != "open":
         if not context.sent:
             raise refused("This bill is already paid.")
-        await _paid_again(context, order, outlet, method, amount, proof)
+        await _paid_again(context, order, outlet, method, amount + tip, proof)
         return
     left = printed.total - await already_paid(context, order.id) if printed else await left_to_pay(context, order)
     if amount > left and not context.sent:
         raise refused("This is more than what is left to pay. Look at the bill again.")
     if not order.lines:
         raise refused("This bill has no dishes yet.")
+    check_tip(context, tip, max(left, 0) if amount else 0)
+    if tip and method == "later":
+        raise refused("A tip cannot go on an account.")
     # "Hand over, already paid": the money came earlier.
     if not context.sent:
         _check_proof(method, proof, is_nothing=amount == 0)
     approval = await _on_account(context, order, amount, outlet) if method == "later" else None
     part = await _part(context, order_id, part_id, method, amount)
     if amount:
-        extra = max(0, amount - max(0, left))
-        payment = await payments.add(
-            context, method=method, amount=amount, extra=extra, day=outlet.day, order=order_id, customer=order.customer_id,
+        payment, extra = await _add(
+            context, order, outlet, method, amount, tip, left,
             from_name=part.from_name if part else None, proof=proof, approval=approval,
             drawer=await _drawer(context) if method == "cash" else None, request=request_id,
         )  # fmt: skip
@@ -83,6 +88,31 @@ async def record(
             await customers.owe(context, order.customer_id, order_id, payment, amount, outlet.day)
             context.changed("customers")
     await _finish_if_paid(context, order, outlet, left - amount, sending, printed)
+
+
+def check_tip(context: Context, tip: int, bill: int) -> None:
+    """Someone typed the bill, or a zero too many. What a guest gave already counts."""
+    if tip > bill and not context.sent:
+        raise refused("The tip is more than the bill. Look at it again.")
+
+
+async def _add(
+    context: Context, order: Order, outlet: Here, method: Method, amount: int, tip: int, left: int, *, taken_by: UUID | None = None,
+    **details: Any,
+) -> tuple[UUID, int]:  # fmt: skip
+    """Money for a bill with its tip. The answer is the payment, and what of it nobody needs and has to go back."""
+    # If the bill needed nothing any more, somebody paid it already, with their own tip.
+    tip, amount = (tip, amount) if left > 0 or not amount else (0, amount + tip)
+    extra = max(0, amount - max(0, left))
+    payment = await payments.add(
+        context, method=method, amount=amount + tip, extra=extra, tip=tip, day=outlet.day, order=order.id,
+        customer=order.customer_id, **details,
+    )  # fmt: skip
+    person = order.captain_id or context.person or taken_by
+    if tip and person:
+        await pay.add_tip(context, person, payment, tip, outlet.day)
+        context.changed("staff")
+    return payment, extra
 
 
 async def _paid_again(context: Context, order: Order, outlet: Here, method: Method, amount: int, proof: Proof) -> None:
@@ -226,11 +256,12 @@ async def pay_dues(context: Context, customer: UUID, method: Method, amount: int
 
 
 # ---------- payments through Razorpay
-async def ask(context: Context, order_id: UUID, mode: str, amount: int) -> tuple[UUID, str, int]:
+async def ask(context: Context, order_id: UUID, mode: str, amount: int, tip: int) -> tuple[UUID, str, int]:
     """The answer is the request, the link for the QR code, and when it ends. "/api/pay/…" is our own payment page."""
     order, outlet = await orders.lock(context, order_id), await here(context)
     if not 0 < amount <= await left_to_pay(context, order):
         raise refused("The bill changed. Look at the amount again.")
+    check_tip(context, tip, amount)
     if mode not in outlet.details.ways_to_pay:
         raise refused("This restaurant does not take this kind of payment.")
     if await billing.current_bill(context, order_id) is None:
@@ -238,12 +269,12 @@ async def ask(context: Context, order_id: UUID, mode: str, amount: int) -> tuple
         await check_lower_total(context, order)
     number = await billing.number_of(context, order_id)
     note = f"Bill {number.short}" if number else "Bill"
-    request, key, expires = await payments.ask(context, order_id, "card" if mode == "card" else "upi", amount, note)
+    request, key, expires = await payments.ask(
+        context, order_id, "card" if mode == "card" else "upi", amount + tip, note, tip=tip
+    )
     if gateway.name() == "none" or mode == "card":
         name = "".join(letter if letter.isalnum() else "%20" for letter in outlet.details.name)
-        link = (
-            f"upi://pay?pa={outlet.details.upi_id}&pn={name}&am={amount / 100:.2f}&cu=INR&tn={note.replace(' ', '%20')}"
-        )
+        link = f"upi://pay?pa={outlet.details.upi_id}&pn={name}&am={(amount + tip) / 100:.2f}&cu=INR&tn={note.replace(' ', '%20')}"
     else:
         link = f"/api/pay/{key}"
     return request, link, milliseconds(expires)
@@ -293,18 +324,18 @@ async def receive(context: Context, request_id: UUID, their_payment: str) -> Non
         return
     outlet = await here(context)
     left = await left_to_pay(context, order) if order.state == "open" else 0
-    extra = max(0, request.amount - left)
-    part = await _part(context, order.id, None, request.mode, request.amount)
-    payment = await payments.add(
-        context, method="upi", amount=request.amount, extra=extra, day=outlet.day, order=order.id, customer=order.customer_id,
+    amount = request.amount - request.tip
+    part = await _part(context, order.id, None, request.mode, amount)
+    payment, extra = await _add(
+        context, order, outlet, "upi", amount, request.tip, left, taken_by=request.person_id,
         from_name=part.from_name if part else None, request=request_id, provider=request.provider, provider_payment=their_payment,
     )  # fmt: skip
     if extra:
         log.warning("extra payment", payment=str(payment))
         await checks.add(context, "extra-payment", payment, extra)
         context.changed("day")
-    if order.state == "open" and request.amount > extra:
-        await _finish_if_paid(context, order, outlet, left - (request.amount - extra))
+    if left > 0:
+        await _finish_if_paid(context, order, outlet, max(0, left - amount))
 
 
 @job("payments.look")

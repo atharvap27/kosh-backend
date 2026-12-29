@@ -155,6 +155,8 @@ WORDS: dict[str, tuple[Group, Callable[[Line], str]]] = {
     "cash.paid-out": ("other", lambda line: f"Cash paid out, {money(line.amount)}. {line.after['what_for']}"),
     "day.open-orders": ("other", lambda line: "Closed the day while tables were eating"),
     "day.closed": ("other", lambda line: f"Closed the day, Z report {line.after['report']}, {money(line.amount)}"),
+    "order.accepted": ("other", lambda line: f"Accepted {line.after['what']}, {money(line.amount)}"),
+    "order.refused": ("other", lambda line: f"Rejected {line.after['what']}, {money(line.amount)}{_because(line)}"),
     "order.taken-back": (
         "other", lambda line: f"Put order {line.after['number']} back to waiting, {money(line.amount)}",
     ),

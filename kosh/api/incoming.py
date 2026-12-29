@@ -1,4 +1,4 @@
-"""Orders from guests' phones at the counter, and guests who call a waiter."""
+"""Orders from guests' phones, for the counter and the captains, and guests who call a waiter."""
 
 from uuid import UUID
 
@@ -22,7 +22,8 @@ router = APIRouter()
 @reads(biller)
 async def get_incoming_orders(context: Context) -> shape.Incoming:
     settings = await restaurants.online_settings(context, context.outlet_id)
-    waiting = await requests.waiting(context, context.outlet_id)
+    # Captains get no pickup orders, so they do not see those customers' numbers either.
+    waiting = [each for each in await requests.waiting(context, context.outlet_id) if online.may_answer(context, each)]
     return shape.Incoming(
         orders=await guest_views.online_orders(context, waiting), paused=settings.online_paused_at is not None
     )
@@ -35,7 +36,7 @@ async def pause_online_orders(context: Context, body: shape.Paused) -> None:
 
 
 @router.post("/orders/last-accepted/undo", status_code=204)
-@changes(till)
+@changes(biller)
 async def undo_accept(context: Context) -> None:
     await online.undo(context)
 
@@ -51,7 +52,7 @@ async def get_pickup_times(context: Context, number: str) -> shape.PickupTimes:
 
 
 @router.post("/orders/{number}/accept")
-@changes(till)
+@changes(biller)
 async def accept_order(context: Context, number: str, body: shape.Acceptance) -> shape.Accepted:
     ready_at = from_milliseconds(body.ready_at) if body.ready_at is not None else None
     bill, kot = await online.accept(context, number, ready_at)
@@ -63,7 +64,7 @@ async def accept_order(context: Context, number: str, body: shape.Acceptance) ->
 
 
 @router.post("/orders/{number}/reject", status_code=204)
-@changes(till)
+@changes(biller)
 async def reject_order(context: Context, number: str, body: shape.Rejection) -> None:
     await online.refuse(context, number, body.reason, body.out)
 
