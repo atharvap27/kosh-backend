@@ -238,7 +238,8 @@ You asked for this on 29 December 2026.
 - **The tip is not part of the bill.** It has no GST and does not count as a sale. The accountant should confirm this.
 - **All of it goes to the table's captain.** Without a captain, it goes to whoever took the payment.
 - **Cash:** a cash tip stays in the drawer until the salary, so the day close expects it there.
-- **Refund:** the tip stays with the captain. If the owner voids the bill, the tip goes, too.
+- **Refund:** the tip stays with the captain. If the owner voids the bill, the tip goes, too, unless the captain already got it with the salary.
+- **Too much by mistake:** a tip is whole rupees and never more than the bill.
 
 ### 26. Stars and feedback after paying
 
@@ -247,13 +248,13 @@ You asked for this on 29 December 2026.
 ![Three phones: the stars, five stars, two stars](screens/26a-guest-rates-the-visit.png)
 ![Back office: ratings below 4 stars, and what Kosh suggests](screens/26b-owner-reads-feedback.png)
 
-**Example:** a guest gives 5 stars and writes about the butter chicken. That appears on Tadka House's page on Kosh by itself. Another guest gives 2 stars, because the naan was cold after 40 minutes. The owner sees it with the bill, and Kosh suggests a second person at the tandoor on Friday and Saturday.
+**Example:** a guest gives 5 stars and writes about the butter chicken. That will appear on Tadka House's page on Kosh by itself, once you say yes to picture 26c. Another guest gives 2 stars, because the naan was cold after 40 minutes. The owner sees it with the bill, and Kosh suggests a second person at the tandoor on Friday and Saturday.
 
-- **4 and 5 stars** go to the restaurant's page by themselves. The first name shows only if the guest ticks it. The owner can hide a text with insults.
+- **4 and 5 stars** go to the restaurant's page by themselves (26c, waiting for your answer). Until then, Kosh keeps them and counts them in the average. The first name shows only if the guest ticks it. The owner can hide a text with insults.
 - **1 to 3 stars** go to the owner. The words do not appear on the page, but the average there counts every rating.
-- **Google:** no program can write a review for a guest there. Google also forbids asking only happy guests. So everyone gets the same button.
+- **Google:** no program can write a review for a guest there. Google also forbids asking only happy guests. So everyone gets the same button (29, waiting for your answer).
 - **The suggestions:** normal code counts the ratings and the minutes in the kitchen. Gemini gets the words of the guests without names and mobile numbers, and only writes the text.
-- **One rating for each bill,** within 7 days.
+- **One rating for each bill.** At a table, the phone asks for 30 minutes after paying. A pickup order can be rated for 7 days.
 
 **The restaurant's page (26c, waiting for your answer):** the average shows below the name on the menu. A tap opens what guests say.
 
@@ -269,7 +270,9 @@ You asked for this on 29 December 2026.
 
 - **All designs open the same menu.** A new design does not make the old codes stop working.
 - **Every code has its table number on it,** so that nobody mixes them up.
-- **Before it is built,** every design is scanned by a program in the size in which it is printed.
+- **A program scans every design** of every table, in the size in which it is printed and much smaller. This is one of our tests.
+- **"Your colours" and "Round sticker"** come in six dark colours. This row was not in the picture.
+- **The standing card** has the code on both sides. You fold it along the lines and glue one strip.
 
 ### 28. Your own Razorpay account (proposed, not built)
 

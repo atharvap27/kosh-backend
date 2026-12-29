@@ -139,8 +139,10 @@ Any change to a printed bill (dishes, discount, customer, service charge, split,
 | `getGuestRestaurant` | `GET /guest/restaurant` | guest | settings, orders |
 | `getTableVisit` | `GET /guest/visit` | guest | visit |
 | `placeTableOrder` | `POST /guest/visit/orders` | guest | orders, visit |
-| `askForBill` | `POST /guest/visit/bill-request` | guest | bills, visit |
+| `askForBill` | `POST /guest/visit/bill-request`, with the tip that the guest chose | guest | bills, visit |
 | `callWaiter`, `cancelWaiterCall` | `POST` and `DELETE /guest/visit/waiter-call` | guest | waiter |
+| `rateVisit` | `POST /guest/visit/rating`: once for each bill | guest | customers, visit |
+| `ratePickup` | `POST /guest/pickup/orders/{id}/rating` | guest | customers, orders |
 | no function yet | `POST /guest/pickup/phone`: gives the phone its key before the first order | anyone, limited tries | none |
 | `checkPickupOrder` | `POST /guest/pickup/drafts`: the server's own total and a reserved number | guest | none |
 | `placePickupOrder` | `POST /guest/pickup/orders`: "paid" comes from the payment, not from the phone | guest | orders |
@@ -199,7 +201,7 @@ The pickup website must know its restaurant. Online and on the laptop there is o
 | `readMenu` | `POST /office/menu/import/files`, then follows its progress. The clear dishes are saved at once, the others wait | owner | setup |
 | `saveUnsureDishes`, `addSetupDish`, `removeSetupDish` | `POST /setup/dishes/checked`, `POST` and `DELETE /setup/dishes` | owner | setup, menu |
 | `addDishes`, `unsureReasons`, `getSampleSheet` | Stays in the app: helpers and an example file | | |
-| `getTableQrCodes` | `POST /tables/qr-codes` gives the codes, the app makes the PDF from them | owner | tables |
+| `getTableQrCodes` | `POST /tables/qr-codes` gives the codes, the app draws the four designs and packs the ZIP or the PDF | owner | tables |
 | `getPairingCode`, `newPairingCode` | `GET` and `POST /pairing-code` | owner | devices |
 | `testPrint`, `searchPrinter` | `POST /printers/{id}/test`, `/search` | owner | devices |
 | `savePerson`, `removePerson` | `PUT` and `DELETE /people/{id}` | owner | setup, staff |
@@ -292,6 +294,7 @@ All need the right *customers*. All writes send the topic `customers`. Mobile nu
 | `saveCustomer`, `deleteCustomer`, `saveNote`, `setAgreed` | `POST /office/customers`, `PUT` and `DELETE /office/customers/{id}`, `PUT .../note`, `.../consent`. Deleting is refused while money is owed |
 | `sendMessage` | `POST /office/customers/{id}/messages`: a personal message to one guest, also without the tick, with a warning on the screen. Offers to a group come from Promote, and only for people with the tick |
 | `getGroups`, `countGroup`, `addGroup`, `deleteGroup` | `GET /office/customer-groups`, `GET .../count`, `POST`, `DELETE .../{id}` |
+| `getFeedback` | `GET /office/feedback` |
 | `getLoyalty`, `saveLoyalty` | `GET` and `PUT /office/loyalty` |
 | `readContacts`, `getContactImport`, `setContactColumn` | `POST /office/contacts` with the file, `GET`, `PUT .../columns` |
 | `getWrongContacts`, `addContacts`, `cancelContacts` | `GET .../wrong`, `POST .../people`, `DELETE /office/contacts` |

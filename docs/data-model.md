@@ -43,11 +43,11 @@ A request sets the restaurant for its transaction only. Lookups that happen befo
 | **billing** | `number_series`, `bill_numbers`, `bills`, `bill_lines`, `bill_taxes`, `bill_adjustments`, `bill_parts`, `bill_replacements`, `credit_notes`, `credit_note_lines`, `gstin_corrections` | `coupons`, `advances`, `e_invoices` |
 | **payments** | `payment_requests`, `payments`, `refunds` | `payouts`, `payout_lines` (compare with the bank) |
 | **cash** | `business_days`, `cash_counts`, `cash_count_notes` (how many ₹500 notes), `cash_movements`, `day_reports`, `day_additions` | `shifts` |
-| **customers** | `customers`, `consents`, `loyalty_programs`, `points_entries`, `due_entries`, `customer_groups`, `contact_imports` | `feedback`, `addresses` |
+| **customers** | `customers`, `consents`, `loyalty_programs`, `points_entries`, `due_entries`, `customer_groups`, `contact_imports`, `feedback` | `addresses` |
 | **stock** | `items`, `outlet_items`, `entries`, `count_lines`, `recipes`, `recipe_lines`, `suppliers`, `supplier_entries`, `purchase_orders`, `purchase_order_lines` | `transfers`, `transfer_lines`, `supplier_bill_scans`, `batches` (expiry, central kitchen) |
-| **staff** | `employments`, `attendance`, `overtime`, `roster_weeks`, `shifts_planned`, `advances`, `pay_months`, `payslips` | `payslip_lines` (with the first deduction that needs it), `punches`, `leave_types`, `leave_entries`, `leave_requests` |
+| **staff** | `employments`, `attendance`, `overtime`, `roster_weeks`, `shifts_planned`, `advances`, `pay_months`, `payslips`, `tips` | `payslip_lines` (with the first deduction that needs it), `punches`, `leave_types`, `leave_entries`, `leave_requests` |
 | **promote** | `posts`, `offers`, `wordings` | `social_accounts`, `post_results`, `campaigns` |
-| **ai** | `ideas`, `looks`, `conversations`, `turns`, `actions`, `calls` | `forecasts`, `briefs`, `festivals` |
+| **ai** | `ideas`, `looks`, `conversations`, `turns`, `actions`, `calls`, `advice` | `forecasts`, `briefs`, `festivals` |
 | **messaging** | `messages` | `message_templates` (once Meta approves texts), `sender_accounts` (each restaurant's own number) |
 | **printing** | `printers`, `station_printers`, `print_jobs` | nothing new: a real printer uses the same jobs |
 | **reports** | none: reads the others through their public functions | `sales_daily`, `dish_sales_daily`, `stock_use_daily` (when reports get slow), `exports`, `ledger_names` (Tally) |
@@ -165,6 +165,13 @@ A Z report is saved as closed and never worked out again. Bills that come later 
 - `calls` is the cost log: one row for each question to Gemini, with its tokens and price. The monthly limit is checked against it.
 - `actions` holds what Ask Kosh prepared, and what an undo needs. `looks` says when Kosh last looked for ideas at an outlet, so it does so once a day.
 - `wordings` holds the words that Gemini wrote for an offer until the post is saved.
+
+**Added with tips and feedback** (migration 0009):
+
+- **A tip is no part of the bill.** `payments.amount` is everything the guest paid, and `payments.tip` is the captain's part of it. Sales, GST and dues use the amount without the tip. The drawer counts both.
+- `staff.tips` says whom each tip belongs to, and with which month's pay it comes. It only grows: a void bill adds a line below zero. If that month is approved already, the tip comes with the next one. `payslips` keeps the sum and the number of bills.
+- `customers.feedback` has one rating for each bill. Only fewer than 4 stars can have reasons.
+- `ai.advice` holds what Gemini wrote about the last ratings of an outlet, together with a fingerprint of the facts. With new facts it no longer counts, and the page shows our own words until Gemini has written again.
 
 Each table comes with the phase that first uses it. An empty table that nothing writes to cannot be tested, and would only have to change later.
 
