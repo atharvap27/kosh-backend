@@ -68,6 +68,15 @@ async def test_a_tip_goes_from_the_guests_phone_to_the_payslip(team, guests, pla
     assert (cash["received"], cash["tips"], cash["elsewhere"], cash["givenBack"]) == (BILL, TIP, 0, 0)
     assert cash["expected"] == cash["opening"] + BILL + TIP
 
+    # The drawer holds the tip too, and the owner reads it in the report of the day.
+    allowed = await place.agree("close-day")
+    assert (await place.till.ask("POST", "/day/allow", **allowed)).is_success
+    await place.till.do("PUT", "/day/cash-count", {"value": 1, "pieces": cash["expected"] // 100})
+    report = await place.till.do("POST", "/day/close")
+    assert (report["total"], report["tips"], report["cashDifference"]) == (BILL, {"cash": TIP}, 0)
+    in_office = await place.restaurant.office.get(f"/office/reports/z/{TODAY}")
+    assert (in_office["total"], in_office["tips"]) == (BILL, {"cash": TIP})
+
 
 async def test_nobody_types_a_zero_too_many(place):
     bill = await table_bill(place)

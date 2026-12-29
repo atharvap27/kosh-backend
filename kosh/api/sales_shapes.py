@@ -395,6 +395,8 @@ class DayReport(Shape):
     cash_difference: int
     # Bills that came after the day was closed. They are not in the numbers above.
     late: list[LateBill]
+    # For the captains, by how they came. They are no sales.
+    tips: dict[PaymentMode, int]
 
 
 class CategorySales(Shape):

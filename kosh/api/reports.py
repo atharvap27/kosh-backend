@@ -137,7 +137,7 @@ async def get_day_report(context: Context, day: date) -> shape.DayReport | None:
     same = {key: report[key] for key in ("number", "bills", "before_tax", "cgst", "sgst", "round_off", "total", "discounts", "part_payments", "voids", "cash_difference")}  # fmt: skip
     return shape.DayReport.model_validate(
         {
-            **same, "day": day, "closed_by": row.by, "refunds": report.get("refunds", none),
+            **same, "day": day, "closed_by": row.by, "refunds": report.get("refunds", none), "tips": report.get("tips", {}),
             "rates": _percent(await figures.rates(context, _here(context, day, day))),
             "modes": [{"mode": each["mode"], "amount": each["amount"]} for each in report["modes"]],
             "late": [
