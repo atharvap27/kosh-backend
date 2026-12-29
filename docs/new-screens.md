@@ -16,6 +16,7 @@ Everything that I add to your finished screens, one picture each. The plan is in
 | 19 and 20 | Managers in the Back office, as your brief asks | Yes |
 | 21 to 23 | Found while building phase 5 | Yes, built in phase 5 |
 | 24 | Captains answer guests' orders, and help at every table | Yes, built on 29 December 2026 |
+| 25 to 27 | Tips, stars and feedback, designs for the table codes | Waiting |
 
 **Offers on WhatsApp need no new part.** The tick for "agreed to offers" and the Send button exist already.
 
@@ -221,6 +222,49 @@ You asked for this on 29 December 2026.
 - **The same rule holds for ready dishes, calls for a waiter and requests for the bill.** Every captain sees them, with the same colours. Before, only the table's own captain did.
 - **Pickup orders stay at the Counter,** because rejecting a paid one sends money back.
 - **Accepting needs the internet,** so that two people never accept the same order.
+
+### 25. A tip for the captain (proposed, not built)
+
+**Where:** the guest's bill on their phone, "Take payment" at the Counter and on the captain's phone, and the payslip. **When:** the guests pay.
+
+![Guest's bill: nothing is chosen, then 10% is tapped](screens/25a-guest-adds-a-tip.png)
+![Counter: a row for the tip above the QR code](screens/25b-counter-adds-a-tip.png)
+![Payslip: tips from guests, 38 bills](screens/25c-tips-on-the-payslip.png)
+
+**Example:** the bill of table 7 is ₹1,588. The guest taps 10%, which is ₹151 of the ₹1,512 before GST. They pay ₹1,739 in one go. The bill stays ₹1,588, and Arjun gets ₹151 with the salary.
+
+- **Nothing is chosen for the guest.** India's consumer authority does not allow a charge that is added by default.
+- **The tip is not part of the bill.** It has no GST and does not count as a sale. The accountant should confirm this.
+- **All of it goes to the table's captain.** Without a captain, it goes to whoever took the payment.
+- **Cash:** a cash tip stays in the drawer until the salary, so the day close expects it there.
+- **Refund:** the tip stays with the captain, unless the owner gives it back, too.
+
+### 26. Stars and feedback after paying (proposed, not built)
+
+**Where:** the guest's phone, and in the Back office Customers, "Feedback". **When:** the bill is paid.
+
+![Three phones: the stars, five stars, two stars](screens/26a-guest-rates-the-visit.png)
+![Back office: ratings below 4 stars, and what Kosh suggests](screens/26b-owner-reads-feedback.png)
+
+**Example:** a guest gives 5 stars and writes about the butter chicken. That appears on Tadka House's page on Kosh by itself. Another guest gives 2 stars, because the naan was cold after 40 minutes. The owner sees it with the bill, and Kosh suggests a second person at the tandoor on Friday and Saturday.
+
+- **4 and 5 stars** go to the restaurant's page by themselves. The first name shows only if the guest ticks it. The owner can hide a text with insults.
+- **1 to 3 stars** go to the owner. The words do not appear on the page, but the average there counts every rating.
+- **Google:** no program can write a review for a guest there. Google also forbids asking only happy guests. So everyone gets the same button.
+- **The suggestions:** normal code counts the ratings and the minutes in the kitchen. Gemini gets the words of the guests without names and mobile numbers, and only writes the text.
+- **One rating for each bill,** within 7 days.
+
+### 27. QR codes for tables, in four designs (proposed, not built)
+
+**Where:** Back office, Settings, "Download QR codes", and the step "Tables" of a new restaurant.
+
+![Window: four designs, which tables, ZIP or PDF](screens/27-qr-codes-for-tables.png)
+
+**Example:** the owner chooses "Your colours" and "ZIP". The file holds "Table T1.png" to "Table T16.png" and "All tables.pdf". A print shop can use it as it is.
+
+- **All designs open the same menu.** A new design does not make the old codes stop working.
+- **Every code has its table number on it,** so that nobody mixes them up.
+- **Before it is built,** every design is scanned by a program in the size in which it is printed.
 
 ## Phase 6 needed no new screen part
 
