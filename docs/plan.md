@@ -385,6 +385,8 @@ A last one needs people, not tests: a new cashier takes 10 orders alone after 30
 | Everything deleted and restored from the backup | 4 hours | 2.7 s. All 192,830 rows in 112 tables were the same as before. A second restore into the full database was refused |
 | Power cut of the whole server while a till bills | nothing is lost | Nothing was lost, and everyone was still signed in |
 | Cleaning of old data | nobody waits | 0.6 to 0.8 s an hour, in small portions |
+| A guest's order shows on every captain's phone, measured later on battery | 2 s | 0.24 s |
+| An order that a captain accepts shows in the kitchen, measured later on battery | 2 s | 0.27 s |
 
 **How many outlets one server holds.** Each outlet had a till, a captain's phone and a kitchen screen, and made 5 bills a minute. "Slow" means that 5 of 100 answers took longer.
 
