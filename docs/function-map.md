@@ -141,6 +141,7 @@ Any change to a printed bill (dishes, discount, customer, service charge, split,
 | `placeTableOrder` | `POST /guest/visit/orders` | guest | orders, visit |
 | `askForBill` | `POST /guest/visit/bill-request`, with the tip that the guest chose | guest | bills, visit |
 | `callWaiter`, `cancelWaiterCall` | `POST` and `DELETE /guest/visit/waiter-call` | guest | waiter |
+| `getReviews` | `GET /guest/reviews?most=30`: what everyone can read | guest | orders |
 | `rateVisit` | `POST /guest/visit/rating`: once for each bill | guest | customers, visit |
 | `ratePickup` | `POST /guest/pickup/orders/{id}/rating` | guest | customers, orders |
 | no function yet | `POST /guest/pickup/phone`: gives the phone its key before the first order | anyone, limited tries | none |
@@ -294,7 +295,8 @@ All need the right *customers*. All writes send the topic `customers`. Mobile nu
 | `saveCustomer`, `deleteCustomer`, `saveNote`, `setAgreed` | `POST /office/customers`, `PUT` and `DELETE /office/customers/{id}`, `PUT .../note`, `.../consent`. Deleting is refused while money is owed |
 | `sendMessage` | `POST /office/customers/{id}/messages`: a personal message to one guest, also without the tick, with a warning on the screen. Offers to a group come from Promote, and only for people with the tick |
 | `getGroups`, `countGroup`, `addGroup`, `deleteGroup` | `GET /office/customer-groups`, `GET .../count`, `POST`, `DELETE .../{id}` |
-| `getFeedback` | `GET /office/feedback` |
+| `getFeedback` | `GET /office/feedback`: below 4 stars, of 30 days. With `?most=30` the newest of all ratings |
+| `hideComment` | `PUT /office/feedback/{bill}/hidden` with `insults`, `private` or null to show it again. Also sends the topic `orders`, which phones of guests hear |
 | `getLoyalty`, `saveLoyalty` | `GET` and `PUT /office/loyalty` |
 | `readContacts`, `getContactImport`, `setContactColumn` | `POST /office/contacts` with the file, `GET`, `PUT .../columns` |
 | `getWrongContacts`, `addContacts`, `cancelContacts` | `GET .../wrong`, `POST .../people`, `DELETE /office/contacts` |
