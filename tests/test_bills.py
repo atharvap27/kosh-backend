@@ -170,6 +170,28 @@ async def test_the_kitchen_marks_dishes_and_the_captain_serves(place):
     assert (await place.phone.ask("POST", "/kitchen/lines/ready", {"lines": [dal]})).status_code == 403
 
 
+async def test_bringing_back_a_ticket_after_a_dish_was_cancelled(place):
+    """The till cancels a dish while the kitchen's "all ready" is still on its way."""
+    bill = await place.seat("T1", "Dal", "Naan")
+    await place.phone.do("POST", f"/bills/{bill['id']}/kots", {})
+    dal, naan = [{"kot": 1, "lineId": line["id"]} for line in (await place.kitchen.get("/kitchen/tickets"))[0]["lines"]]
+    line = next(each for each in (await place.till.get(f"/bills/{bill['id']}"))["lines"] if each["name"] == "Naan")
+    body = {"quantity": 1, "reason": "Taking too long", "wasted": False}
+    path = f"/bills/{bill['id']}/lines/{line['id']}/cancel"
+    needs = await problem(await place.till.ask("POST", path, body), "needs-approval")
+    agreed = await place.agree("cancel-dish", bill["id"], needs["amount"])
+    await place.till.ask("POST", path, body, **agreed)
+    await place.kitchen.do("POST", "/kitchen/lines/ready", {"lines": [dal, naan]})
+    await place.kitchen.do("POST", "/kitchen/tickets/1/reopen")
+    assert [each["kitchen"] for each in (await place.phone.get(f"/bills/{bill['id']}"))["lines"]] == ["cooking"]
+    # A ticket that finished because the kitchen saw the cancelled dish comes back too.
+    await place.kitchen.do("POST", "/kitchen/lines/ready", {"lines": [dal]})
+    await place.kitchen.do("POST", "/kitchen/tickets/1/seen", {"lines": [naan["lineId"]]})
+    assert (await place.kitchen.get("/kitchen/tickets"))[0]["finishedAt"]
+    await place.kitchen.do("POST", "/kitchen/tickets/1/reopen")
+    assert (await place.kitchen.get("/kitchen/tickets"))[0]["finishedAt"] is None
+
+
 async def test_customers_dues_and_the_limit(place):
     person = await place.till.do("POST", "/till/customers", {"mobile": "98220 00199", "name": "Rohan Mehta"})
     assert (await place.till.do("POST", "/till/customers/find", {"mobile": "9822000199"}))["id"] == person["id"]
