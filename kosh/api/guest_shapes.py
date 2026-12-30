@@ -68,6 +68,8 @@ class GuestRestaurant(Shape):
     pickup: PickupHours
     # What guests said in public. Null until the first of them.
     rating: Average | None
+    # Where guests can write a review. Null without one.
+    google_link: str | None
 
 
 # ---------- orders

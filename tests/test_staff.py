@@ -6,6 +6,7 @@ from zoneinfo import ZoneInfo
 
 import pytest
 
+from kosh.counter.forgetting import forget_old
 from kosh.staff import last_of
 from kosh.staff.pay import Worker, half_days, half_up
 from tests.conftest import problem
@@ -185,6 +186,7 @@ async def test_pay_follows_the_days_until_it_is_approved(team):
     assert (await team.lines(TODAY))[team.sunita]["person"]["monthlyPay"] == 2100000
 
     everyone = list(await team.lines())
+    # As a Back office from before sends it, without the days.
     for people, paid in ((everyone, True), (everyone, True), ([team.pooja], False)):
         await team.office.do("PUT", f"/office/pay/{month(LAST_MONTH)}/paid", {"people": people, "paid": paid})
     assert {person for person, each in (await team.lines()).items() if not each["paid"]} == {team.pooja}
@@ -200,6 +202,130 @@ async def test_pay_follows_the_days_until_it_is_approved(team):
     assert [line for line in said if line.startswith("Overtime")] == [
         f"Overtime of Sunita Pawar in {name}: {hours} hours" for hours in ("6.5", "3")
     ]
+
+
+async def test_a_salary_is_paid_for_some_days(team):
+    await team.everyone_has_pay()
+    await team.approve()
+    path, end = f"/office/pay/{month(LAST_MONTH)}/paid", last_of(LAST_MONTH)
+    salary = {
+        "paidFrom": str(LAST_MONTH),
+        "paidTo": str(end),
+        "paidOn": str(TODAY),
+        "paidBy": "bank",
+        "paidReference": "N33 4",
+    }
+    pay = {"people": [team.sunita], "paid": True}
+    for wrong in ({"paidFrom": str(LAST_MONTH - timedelta(days=1))}, {"paidTo": str(end + timedelta(days=1))},
+                  {"paidFrom": str(end), "paidTo": str(LAST_MONTH)}, {"paidOn": str(TODAY + timedelta(days=2))}):  # fmt: skip
+        await problem(await team.office.ask("PUT", path, pay | {"salary": salary | wrong}))
+    assert (await team.lines())[team.sunita]["salary"] is None
+    await team.office.do("PUT", path, pay | {"salary": salary})
+    line = (await team.lines())[team.sunita]
+    assert line["paid"] and line["salary"] == salary
+    await team.office.do("PUT", path, {"people": [team.sunita], "paid": False})
+    line = (await team.lines())[team.sunita]
+    assert (line["paid"], line["salary"]) == (False, None)
+
+
+async def test_days_nobody_marked_are_decided_before_the_pay(team, other_restaurant):
+    await team.everyone_has_pay()
+    path = f"/office/pay/{month(LAST_MONTH)}"
+    for number in range(DAYS):
+        # Pooja is missing on the first day.
+        there = ("sunita", "kavita", "pooja")[: 3 if number else 2]
+        await team.mark(LAST_MONTH + timedelta(days=number), **dict.fromkeys(there, "present"))
+    chef = next(each["id"] for each in await team.office.get("/office/people") if each["role"] == "Head chef")
+    await team.office.do("PUT", f"/people/{chef}", {"name": "Ramesh", "role": "Head chef", "mobile": "", "pin": None, "joinedOn": str(last_of(LAST_MONTH) - timedelta(days=2))})  # fmt: skip
+    unmarked = (await team.office.get(path))["unmarked"]
+    days = [str(last_of(LAST_MONTH) - timedelta(days=ago)) for ago in (2, 1, 0)]
+    assert [(each["name"], each["day"]) for each in unmarked] == [
+        ("Pooja Kale", str(LAST_MONTH)),
+        *(("Ramesh", day) for day in days),
+    ]
+    # This month is not over yet.
+    assert (await team.office.get(f"/office/pay/{month(TODAY)}"))["unmarked"] == []
+    await team.mark(LAST_MONTH, pooja="leave")
+    stranger = await other_restaurant.add_person("Cashier", "1234")
+    decided = [
+        {"person": chef, "day": days[0], "mark": "absent"}, {"person": chef, "day": days[1], "mark": "half"}, {"person": chef, "day": days[2], "mark": "present"},
+        # Someone marked these, or they are nobody's business.
+        {"person": team.pooja, "day": str(LAST_MONTH), "mark": "absent"}, {"person": stranger, "day": days[0], "mark": "absent"},
+    ]  # fmt: skip
+    await team.office.do("PUT", f"{path}/days", {"days": decided})
+    lines = await team.lines()
+    assert (lines[chef]["daysPaid"], lines[team.pooja]["daysPaid"]) == (1.5, DAYS)
+    assert (await team.office.get(path))["unmarked"] == []
+    said = [line["what"] for line in (await team.office.get("/office/activity?group=people"))["lines"]]
+    assert said[0] == f"Decided about 3 days that nobody marked in {LAST_MONTH:%B %Y}"
+    await team.approve()
+    await problem(await team.office.ask("PUT", f"{path}/days", {"days": decided}))
+
+
+async def test_only_the_owner_sees_where_a_salary_goes(team, database):
+    await team.everyone_has_pay()
+    same = ("Sunita Pawar", "Cashier", 1900000, 10000)
+    bank = {"way": "bank", "account": "50100123456789", "ifsc": "HDFC0000123", "upiId": ""}
+    await team.set_pay(team.sunita, *same, salary=bank)
+    await team.set_pay(team.pooja, "Pooja Kale", "Captain", 1850000, salary={"way": "cash"})
+    nothing = {"account": "", "ifsc": "", "upiId": ""}
+    assert await team.office.get("/office/salary-accounts") == {
+        team.sunita: bank,
+        team.pooja: {"way": "cash"} | nothing,
+    }
+    # Without the field, everything stays. The list of people never has the numbers, and neither has the log.
+    await team.set_pay(team.sunita, *same)
+    everything = str(
+        [
+            await team.office.get(path)
+            for path in ("/office/people", f"/office/pay/{month(LAST_MONTH)}", "/office/activity")
+        ]
+    )
+    assert (
+        "50100123456789" not in everything
+        and "Changed where the salary of Sunita Pawar goes: bank account" in everything
+    )
+    rows = await team.run("select way, sealed from staff.salary_accounts order by way")
+    assert [row.way for row in rows] == ["bank", "cash"] and b"50100123456789" not in bytes(rows[0].sealed)
+    for wrong in ({"account": "123"}, {"ifsc": "HDFC1000123"}, {"account": ""}):
+        body = {"name": "Sunita Pawar", "role": "Cashier", "mobile": "", "pin": None, "salary": bank | wrong}
+        await problem(
+            await team.office.ask("PUT", f"/people/{team.sunita}", body),
+            "refused" if wrong == {"account": ""} else "wrong-input",
+        )
+    # Copied to someone else, it cannot be read.
+    await team.run(
+        "update staff.salary_accounts set way = 'bank', sealed = (select sealed from staff.salary_accounts where way = 'bank') where way = 'cash'"
+    )
+    assert set(await team.office.get("/office/salary-accounts")) == {team.sunita}
+    await team.set_pay(team.sunita, *same, salary={"way": "upi", "upiId": "sunita@okaxis"})
+    assert (await team.office.get("/office/salary-accounts"))[team.sunita]["upiId"] == "sunita@okaxis"
+    await team.set_pay(team.sunita, *same, salary={"way": "bank"})
+    assert await team.office.get("/office/salary-accounts") == {}
+    assert await team.office.get("/office/banks/HDFC0000123") == "Test Bank, Test Branch"
+    await problem(await team.office.ask("GET", "/office/banks/nonsense"), "wrong-input")
+
+    roles = await team.office.get("/office/roles")
+    for line in roles["permissions"]:
+        if line["name"] == "See pay":
+            line["allowed"][0] = True
+    await team.office.do("PUT", "/office/roles", roles)
+    mobile = f"8{team.place.restaurant.mobile[1:]}"
+    await team.set_pay(team.kavita, "Kavita Joshi", "Manager", 3200000, mobile=mobile, salary=bank)
+    await let_in(team.place, team.kavita)
+    manager = await manager_signs_in(team.place, mobile)
+    assert (await manager.get(f"/office/pay/{month(LAST_MONTH)}"))["lines"]
+    for path in ("/office/salary-accounts", "/office/banks/HDFC0000123"):
+        await problem(await manager.ask("GET", path), "not-allowed")
+
+    # The last pay of someone who left still has to go out. After 90 days nobody needs the numbers.
+    await team.office.do("DELETE", f"/people/{team.kavita}")
+    for days, left in ((89, 1), (91, 0)):
+        await team.run(
+            f"update identity.people set archived_at = now() - interval '{days} days' where archived_at is not null"
+        )
+        await forget_old(database)
+        assert len(await team.office.get("/office/salary-accounts")) == left
 
 
 async def test_overtime_is_for_months_that_began_and_people_who_were_there(team):

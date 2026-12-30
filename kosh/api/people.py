@@ -3,17 +3,19 @@
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, Query
+from fastapi import APIRouter, Path, Query
 
 from kosh.api.access import office_right, owner
 from kosh.api.routing import changes, reads
-from kosh.api.shapes import Activity, ActivityPage, OfficeAccess, OwnPin, Person, PersonChange
+from kosh.api.shapes import IFSC, Activity, ActivityPage, OfficeAccess, OwnPin, Person, PersonChange, SalaryAccount
 from kosh.api.team import persons
 from kosh.core.context import Context
 from kosh.core.problems import not_allowed
+from kosh.core.redis import limit
 from kosh.core.times import milliseconds
 from kosh.counter import activity, here, team
 from kosh.identity import owners, people
+from kosh.staff import salaries
 
 router = APIRouter()
 LINES = 100
@@ -34,7 +36,25 @@ async def save_person(context: Context, person: UUID, body: PersonChange) -> Non
         await team.set_pay(context, person, body.monthly_pay, body.overtime_pay or 0)
     if body.joined_on:
         await team.set_joined(context, person, body.joined_on)
+    if body.salary:
+        await team.set_salary_account(context, person, salaries.SalaryAccount(**body.salary.model_dump()))
     context.changed("setup", "staff", "session")
+
+
+@router.get("/office/salary-accounts")
+@reads(owner)
+async def get_salary_accounts(context: Context) -> dict[UUID, SalaryAccount]:
+    """By person. Not even a manager who may see the pay gets these."""
+    found = await salaries.accounts(context)
+    return {person: SalaryAccount(**vars(each)) for person, each in found.items()}
+
+
+@router.get("/office/banks/{ifsc}")
+@reads(owner)
+async def get_branch(context: Context, ifsc: Annotated[str, Path(pattern=IFSC)]) -> str | None:
+    """The bank and branch of a code, or null if nobody knows it now."""
+    await limit(f"branch:{context.restaurant_id}", 60, 600, "Too many tries. Wait some minutes.")
+    return await salaries.branch(ifsc)
 
 
 @router.delete("/people/{person}", status_code=204)

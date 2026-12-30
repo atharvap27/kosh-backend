@@ -72,7 +72,7 @@ SETTINGS = {
     "upi_qr": "UPI QR on the bill", "customer": "customer on the bill", "service_charge": "service charge", "kitchen_prices": "kitchen copy",
     "message": "message on the bill", "ways_to_pay": "ways to pay", "upi_id": "UPI ID", "opening_cash": "opening cash",
     "online_charge": "charge for paying online", "later_limit": "limit for paying later", "discount_limit": "limit for discounts",
-    "loyalty": "loyalty points", "z_report_to": "number for the Z report", "accountant_mobile": "accountant's number",
+    "google_link": "Google review link", "loyalty": "loyalty points", "z_report_to": "number for the Z report", "accountant_mobile": "accountant's number",
 }  # fmt: skip
 
 
@@ -87,6 +87,10 @@ def _roles(line: Line) -> str:
 
 def _how_many(people: int) -> str:
     return "1 person" if people == 1 else f"{people} people"
+
+
+def _how_many_days(days: int) -> str:
+    return "1 day" if days == 1 else f"{days} days"
 
 
 def _offer(line: Line) -> str:
@@ -106,6 +110,7 @@ def _export(line: Line) -> str:
     )
 
 
+SALARY_WAYS = {"bank": "bank account", "upi": "UPI ID", "cash": "cash"}
 HIDDEN = {"insults": "insults", "private": "private details"}
 
 # Every action that is written down must have its words here. A test looks for those that are missing.
@@ -139,15 +144,19 @@ WORDS: dict[str, tuple[Group, Callable[[Line], str]]] = {
     "person.pay": (
         "people", lambda line: f"Pay of {line.person} is {money(line.after['monthly'])} a month and {money(line.after['overtime'])} for an hour of overtime",
     ),
+    "person.salary": ("people", lambda line: f"Changed where the salary of {line.person} goes: {SALARY_WAYS[line.after['way']]}"),
     "advance.given": ("people", lambda line: f"Advance of {money(line.amount)} for {line.person}"),
     "overtime.set": ("people", lambda line: f"Overtime of {line.person} in {line.after['month']}: {line.after['hours']} hours"),
     "pay.approved": ("people", lambda line: f"Approved the pay for {line.after['month']}, {money(line.amount)}"),
     "pay.paid": ("people", lambda line: f"Pay for {line.after['month']}: {_how_many(line.after['people'])} marked {line.after['as']}"),
     "pay.exported": ("people", lambda line: f"Exported the pay for {line.after['month']}, {line.after['format']}"),
     "attendance.marked": ("people", lambda line: f"Attendance for {line.after['day']} was marked or changed"),
+    "attendance.filled": ("people", lambda line: f"Decided about {_how_many_days(line.after['days'])} that nobody marked in {line.after['month']}"),
     "pin.locked": ("people", lambda line: f"5 wrong PINs for {line.person}. Locked for 5 minutes"),
     "pin.unlocked": ("people", lambda line: f"Unlocked {line.person}"),
     "roles.changed": ("people", _roles),
+    "razorpay.connected": ("other", lambda line: f"Connected a Razorpay account{' for tests' if line.after['is_test'] else ''}"),
+    "razorpay.disconnected": ("other", lambda line: "Disconnected the Razorpay account"),
     "device.paired": ("people", lambda line: f"{line.after['name']} was connected"),
     "device.removed": ("people", lambda line: f"{line.before['name']} was removed"),
     "printer.added": ("people", lambda line: f"Added the printer {line.after['name']}"),

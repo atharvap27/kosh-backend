@@ -15,10 +15,14 @@ from kosh import staff
 from kosh.core.context import Context
 from kosh.core.problems import not_found, refused
 from kosh.staff import last_of, month_text, next_month
+from kosh.staff.salaries import Way
 
 RUPEE = 100
 # In half days. Weekly offs and leave are paid.
 WORTH = {"present": 2, "leave": 2, "off": 2, "half": 1, "absent": 0}
+
+
+NO_DETAILS = {"paid_on": None, "paid_from": None, "paid_to": None, "paid_by": None, "paid_reference": ""}
 
 
 @dataclass(frozen=True)
@@ -48,10 +52,27 @@ class Slip:
     # How many bills the tips are from.
     tip_bills: int = 0
     is_paid: bool = False
+    # What someone wrote down about it. None for a month that was marked as paid without details.
+    paid_on: date | None = None
+    paid_from: date | None = None
+    paid_to: date | None = None
+    paid_by: Way | None = None
+    paid_reference: str = ""
 
     @property
     def to_pay(self) -> int:
         return self.base + self.overtime + self.tips - self.advance
+
+
+@dataclass(frozen=True)
+class Salary:
+    """How the salary of a month was paid. Kosh only writes it down."""
+
+    paid_on: date
+    paid_from: date
+    paid_to: date
+    paid_by: Way
+    paid_reference: str = ""
 
 
 def half_up(amount: int, parts: int) -> int:
@@ -60,16 +81,15 @@ def half_up(amount: int, parts: int) -> int:
 
 def half_days(worker: Worker, marks: Mapping[date, Row[Any]], first: date, last: date) -> int:
     """Days that nobody marked count as worked, from the day someone joined until they left."""
-    total = 0
-    for number in range((last - first).days + 1):
-        day = first + timedelta(days=number)
-        if worker.left_on and day > worker.left_on:
-            break
-        if day in marks:
-            total += WORTH[marks[day].mark]
-        elif day >= worker.joined_on:
-            total += WORTH["present"]
-    return total
+    marked = sum(WORTH[marks[day].mark] for day in marks if first <= day <= min(last, worker.left_on or last))
+    return marked + WORTH["present"] * len(unmarked_days(worker, marks, first, last))
+
+
+def unmarked_days(worker: Worker, marks: Mapping[date, Row[Any]], first: date, last: date) -> list[date]:
+    """While someone worked here."""
+    first, last = max(first, worker.joined_on), min(last, worker.left_on or last)
+    days = (first + timedelta(days=number) for number in range((last - first).days + 1))
+    return [day for day in days if day not in marks]
 
 
 # ---------- what someone earns
@@ -106,7 +126,7 @@ async def slips(context: Context, workers: Sequence[Worker], month: date, today:
 async def _approved(context: Context, month: date) -> list[Slip]:
     rows = await context.tx.all(
         "select person_id as person, p.title, monthly_pay, overtime_pay, half_days, overtime_minutes, base, overtime, advance, advance_on, tips, tip_bills,"
-        " paid_at is not null as is_paid from staff.payslips p join identity.people x on x.id = p.person_id"
+        " paid_at is not null as is_paid, paid_on, paid_from, paid_to, paid_by, paid_reference from staff.payslips p join identity.people x on x.id = p.person_id"
         " where p.outlet_id = :outlet and p.month = :month order by x.created_at, x.id",
         outlet=context.outlet_id, month=month,
     )  # fmt: skip
@@ -168,6 +188,19 @@ async def _earned(context: Context, workers: Sequence[Worker], month: date, unti
             )
         )  # fmt: skip
     return result
+
+
+async def unmarked(context: Context, workers: Sequence[Worker], month: date, today: date) -> list[tuple[Worker, date]]:
+    """Days of a month that is over, on which nobody marked someone and they did not sign in. By day."""
+    if last_of(month) >= today or await staff.approved_at(context, month):
+        return []
+    marks = await staff.attendance(context, [worker.id for worker in workers], month, last_of(month))
+    found = [
+        (worker, day)
+        for worker in workers
+        for day in unmarked_days(worker, marks.get(worker.id, {}), month, last_of(month))
+    ]
+    return sorted(found, key=lambda each: each[1])
 
 
 async def approve(context: Context, workers: Sequence[Worker], month: date, today: date) -> list[Slip] | None:
@@ -286,18 +319,22 @@ async def set_overtime(context: Context, person: UUID, month: date, minutes: int
     )  # fmt: skip
 
 
-async def mark_paid(context: Context, month: date, people: Sequence[UUID], *, paid: bool) -> list[UUID]:
-    """Whose payslip changed."""
+async def mark_paid(
+    context: Context, month: date, people: Sequence[UUID], salary: Salary | None, *, paid: bool
+) -> list[UUID]:
+    """Whose payslip changed. "Not paid" takes the details away too."""
+    if salary and not month <= salary.paid_from <= salary.paid_to <= last_of(month):
+        raise refused(f"The days must be in {month_text(month)}.")
     asked = {"outlet": context.outlet_id, "month": month, "people": list(people)}
     mine = "outlet_id = :outlet and month = :month and person_id = any(:people)"
     if await context.tx.value(f"select count(*) from staff.payslips where {mine}", **asked) != len(set(people)):  # noqa: S608
         raise not_found("Approved pay for this month")
     rows = await context.tx.all(
-        f"update staff.payslips set paid_at = case when :paid then now() end where {mine}"  # noqa: S608
+        f"update staff.payslips set paid_at = case when :paid then now() end, paid_on = :paid_on, paid_from = :paid_from,"  # noqa: S608
+        f" paid_to = :paid_to, paid_by = :paid_by, paid_reference = :paid_reference where {mine}"
         " and (paid_at is not null) <> :paid returning person_id",
-        paid=paid,
-        **asked,
-    )
+        paid=paid, **(vars(salary) if salary else NO_DETAILS), **asked,
+    )  # fmt: skip
     return [row.person_id for row in rows]
 
 

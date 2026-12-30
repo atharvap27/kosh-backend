@@ -70,6 +70,20 @@ async def mark(context: Context, day: date, marks: Mapping[UUID, Mark]) -> None:
     )  # fmt: skip
 
 
+async def fill_in(context: Context, marks: Sequence[tuple[UUID, date, Mark]]) -> int:
+    """Only days that nobody marked. What someone marked meanwhile stays. The answer is how many days were filled in."""
+    return sum(
+        [
+            await context.tx.run(
+                "insert into staff.attendance (restaurant_id, person_id, day, outlet_id, mark, marked_by)"
+                " values (:restaurant, :person, :day, :outlet, :mark, :by) on conflict do nothing",
+                restaurant=context.restaurant_id, person=person, day=day, outlet=context.outlet_id, mark=mark, by=context.person,
+            )
+            for person, day, mark in marks
+        ]
+    )  # fmt: skip
+
+
 async def approved_at(context: Context, month: date) -> datetime | None:
     at: datetime | None = await context.tx.value(
         "select approved_at from staff.pay_months where outlet_id = :outlet and month = :month",

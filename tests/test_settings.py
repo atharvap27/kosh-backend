@@ -29,6 +29,32 @@ async def test_the_outlet_and_its_hours(place, office):
         await problem(await office.ask("PUT", "/office/settings/outlet", settings | {"hours": wrong}))
 
 
+async def test_the_google_link_is_one_of_google(place, office):
+    settings = (await office.get("/office/settings/outlet"))["settings"]
+    assert settings["googleLink"] == ""
+    for link in (
+        "https://g.page/r/x/review",
+        "https://search.google.com/local/writereview?placeid=x",
+        "https://maps.app.goo.gl/x",
+    ):
+        await office.do("PUT", "/office/settings/outlet", settings | {"googleLink": link})
+    # A Back office that was open since before does not know the link, and keeps it.
+    await office.do(
+        "PUT", "/office/settings/outlet", {name: settings[name] for name in settings if name != "googleLink"}
+    )
+    assert (await office.get("/office/settings/outlet"))["settings"]["googleLink"] == "https://maps.app.goo.gl/x"
+    for wrong in (
+        "javascript:alert(1)",
+        "http://g.page/r/x",
+        "https://evil.example/g.page/",
+        "https://google.com.evil.example/x",
+        "https://g.page",
+    ):
+        answer = await office.ask("PUT", "/office/settings/outlet", settings | {"googleLink": wrong})
+        await problem(answer, "wrong-input")
+    assert (await office.get("/office/activity"))["lines"][0]["what"] == "Changed in Settings: Google review link"
+
+
 async def test_how_a_bill_looks(place, office):
     page = await office.get("/office/settings/bill")
     assert page["sample"] is None and page["settings"]["gst"] == "5%, no input credit"

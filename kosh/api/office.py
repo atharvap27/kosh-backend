@@ -9,6 +9,7 @@ from kosh.ai import ideas
 from kosh.api.access import CODE_COOKIE, MONTH, address_of, anyone, cookie_of, may, office, owner, set_cookie
 from kosh.api.convert import GST_ON_FOOD, gst_code, pairing_code
 from kosh.api.routing import changes, database_of, entered, reads
+from kosh.api.settings import connected_razorpay
 from kosh.api.shapes import (
     ChosenOutlet,
     CodeResult,
@@ -27,12 +28,14 @@ from kosh.api.shapes import (
     Registration,
     RestaurantDetails,
     Roles,
+    SavedSetupPayments,
     SectionCounts,
     SentCode,
     Setup,
     SetupArea,
     SetupDevice,
     SetupDish,
+    SetupPayments,
     SetupPerson,
     SetupStep,
     TableCode,
@@ -48,6 +51,7 @@ from kosh.core.times import milliseconds, now
 from kosh.counter import here, store, team
 from kosh.identity import codes, devices, owners, people
 from kosh.identity.codes import NewOwner
+from kosh.restaurants import settings
 from kosh.settings import get_settings
 
 router = APIRouter()
@@ -209,7 +213,19 @@ async def get_setup(context: Context) -> Setup:
             SetupPerson(id=each.id, name=each.name, role=each.title, mobile=each.mobile)
             for each in await people.people_at(context, outlet)
         ],
+        payments=SavedSetupPayments(
+            upi_id=(await settings.payments(context, outlet)).upi_id, google_link=(await restaurants.for_bills(context, outlet)).google_link,
+            razorpay=await connected_razorpay(context),
+        ),
     )  # fmt: skip
+
+
+@router.put("/setup/payments", status_code=204)
+@changes(owner)
+async def save_setup_payments(context: Context, body: SetupPayments) -> None:
+    outlet = await restaurants.first_outlet(context)
+    await settings.save_first_payments(context, outlet, body.upi_id, body.google_link)
+    context.changed("setup", "settings", "outlets", "day")
 
 
 @router.post("/setup/steps/{step}", status_code=204)

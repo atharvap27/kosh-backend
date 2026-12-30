@@ -13,7 +13,7 @@ from kosh.core import checks
 from kosh.core.context import Context
 from kosh.core.database import Database
 from kosh.core.jobs import job
-from kosh.payments import Method, gateway
+from kosh.payments import Method, accounts, gateway
 
 log = structlog.get_logger("kosh")
 
@@ -131,7 +131,8 @@ async def send(database: Database, restaurant: UUID | None, details: dict[str, s
     async with database.transaction(restaurant) as tx:
         context = Context(tx, restaurant=restaurant)
         row = await tx.one(
-            "select r.*, p.provider_payment_id from payments.refunds r join payments.payments p on p.id = r.payment_id"
+            "select r.*, p.provider_payment_id, q.account_id from payments.refunds r join payments.payments p on p.id = r.payment_id"
+            " left join payments.payment_requests q on q.id = p.request_id"
             " where r.id = :id and r.state in ('waiting', 'accepted') and r.provider <> 'by-hand' for update of r",
             id=refund,
         )
@@ -140,7 +141,10 @@ async def send(database: Database, restaurant: UUID | None, details: dict[str, s
         context.outlet = row.outlet_id
         state, theirs, problem = row.state, row.provider_refund_id, ""
         try:
-            state, theirs = await gateway.refund(row.provider_payment_id, row.amount, refund, row.provider_refund_id)
+            state, theirs = await accounts.ask(
+                context, row.provider, row.account_id,
+                lambda account: gateway.refund(account, row.provider_payment_id, row.amount, refund, row.provider_refund_id),
+            )  # fmt: skip
         except gateway.RefusedByCompany as error:
             problem = str(error)
         except gateway.NotReachable:

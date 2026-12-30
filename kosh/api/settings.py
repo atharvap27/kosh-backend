@@ -12,13 +12,14 @@ from kosh.api import views
 from kosh.api.access import owner
 from kosh.api.convert import GST_ON_FOOD, gst_code, pdf
 from kosh.api.routing import changes, entered, reads
-from kosh.api.shapes import OwnPin
+from kosh.api.shapes import ConnectedRazorpay, OwnPin
 from kosh.core import audit
 from kosh.core.context import Context
 from kosh.core.problems import refused
+from kosh.core.times import milliseconds
 from kosh.counter import here, prints
 from kosh.identity import devices, people
-from kosh.payments import gateway
+from kosh.payments import accounts
 from kosh.printing import printers
 from kosh.restaurants import settings
 
@@ -39,7 +40,7 @@ async def get_outlet_settings(context: Context) -> shape.OutletPage:
                 shape.HoursRow(days=each.days, opens=f"{each.opens:%H:%M}", closes=f"{each.closes:%H:%M}", pickup=f"{each.last_pickup:%H:%M}")
                 for each in await settings.hours_rows(context, outlet)
             ],
-            day_ends_at=f"{row.day_ends_at:%H:%M}" if row.day_ends_at else None,
+            day_ends_at=f"{row.day_ends_at:%H:%M}" if row.day_ends_at else None, google_link=row.google_link,
         ),
         tables=sum(area.tables for area in areas), areas=len(areas),
         is_first=outlet == await restaurants.first_outlet(context), has_codes=await floor.has_codes(context, outlet),
@@ -48,10 +49,10 @@ async def get_outlet_settings(context: Context) -> shape.OutletPage:
 
 @router.put("/office/settings/outlet", status_code=204)
 @changes(owner)
-async def save_outlet_settings(context: Context, body: shape.OutletSettings) -> None:
+async def save_outlet_settings(context: Context, body: shape.OutletChange) -> None:
     outlet = context.outlet_id
     await settings.save_outlet(
-        context, outlet, time.fromisoformat(body.day_ends_at) if body.day_ends_at else None,
+        context, outlet, time.fromisoformat(body.day_ends_at) if body.day_ends_at else None, body.google_link,
         name=body.name, phone=body.phone, address=body.address, gstin=body.gstin, fssai=body.fssai,
     )  # fmt: skip
     at = time.fromisoformat
@@ -150,14 +151,15 @@ async def get_test_print(request: Request, printer: UUID) -> Response:
 @router.get("/office/settings/payments")
 @reads(owner)
 async def get_payment_settings(context: Context) -> shape.PaymentPage:
-    row = await settings.payments(context, context.outlet_id)
+    row, account = await settings.payments(context, context.outlet_id), await accounts.current(context)
     return shape.PaymentPage(
         settings=shape.PaymentSettings(
             on={way: way in row.ways_to_pay for way in ("upi", "cash", "card", "online", "later")}, upi_id=row.upi_id,
             opening_cash=row.opening_cash, online_charge=row.online_charge / 100, later_limit=row.later_limit,
             discount_limit=row.discount_limit, z_report_to=row.z_report_to, accountant=row.accountant_mobile,
         ),
-        has_pin=await people.has_pin(context, context.person_id), online=gateway.name(),
+        has_pin=await people.has_pin(context, context.person_id), online=account.provider if account else "none",
+        is_test=account is None or account.is_test, razorpay=await connected_razorpay(context),
     )  # fmt: skip
 
 
@@ -166,8 +168,8 @@ async def get_payment_settings(context: Context) -> shape.PaymentPage:
 async def save_payment_settings(context: Context, body: shape.PaymentSettings) -> None:
     ways = [way for way, is_on in body.on.items() if is_on]
     before = await settings.payments(context, context.outlet_id)
-    if "online" in ways and "online" not in before.ways_to_pay and gateway.name() == "none":
-        raise refused("Paying online needs a Razorpay account on this server first.")
+    if "online" in ways and "online" not in before.ways_to_pay and await accounts.current(context) is None:
+        raise refused("Connect your Razorpay account first, so that guests can pay online.")
     await settings.save_payments(
         context, context.outlet_id, ways_to_pay=ways, upi_id=body.upi_id, opening_cash=body.opening_cash,
         online_charge=round(body.online_charge * 100), later_limit=body.later_limit, discount_limit=body.discount_limit,
@@ -177,6 +179,26 @@ async def save_payment_settings(context: Context, body: shape.PaymentSettings) -
         # Also right for today, unless someone is counting the drawer already.
         await cash.change_opening(context, context.outlet_id, body.opening_cash)
     context.changed("settings", "day")
+
+
+async def connected_razorpay(context: Context) -> ConnectedRazorpay | None:
+    found = await accounts.connected(context)
+    return ConnectedRazorpay(key_id=found.key_id, connected_at=milliseconds(found.at)) if found else None
+
+
+@router.put("/office/razorpay", status_code=204)
+@changes(owner)
+async def connect_razorpay(context: Context, body: shape.RazorpayKeys) -> None:
+    """Razorpay says first whether the keys work. For all outlets, because the money of a restaurant goes to one account."""
+    await accounts.connect(context, body.key_id, body.secret.get_secret_value())
+    context.changed("settings", "setup")
+
+
+@router.delete("/office/razorpay", status_code=204)
+@changes(owner)
+async def disconnect_razorpay(context: Context) -> None:
+    await accounts.disconnect(context)
+    context.changed("settings", "setup")
 
 
 @router.put("/office/pin", status_code=204)

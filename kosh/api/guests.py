@@ -30,7 +30,6 @@ from kosh.floor import visits
 from kosh.guest import pickup, rating, table
 from kosh.guest import restaurant as restaurant_now
 from kosh.orders import requests
-from kosh.settings import get_settings
 
 router = APIRouter(prefix="/guest")
 
@@ -197,11 +196,11 @@ async def place_pickup_order(context: Context, body: shape.PickupWish) -> str:
 async def request_pickup_payment(context: Context, number: str) -> shape.PickupPayment:
     asked = await pickup.ask_for_money(context, number)
     checkout = shape.Checkout(
-        key=get_settings().razorpay_key_id, order_id=asked.their_order, amount=asked.amount,
+        key=asked.key_id, order_id=asked.their_order, amount=asked.amount,
         name=(await here(context)).details.name,
     )  # fmt: skip
     return shape.PickupPayment(
-        id=asked.request, upi_link=asked.link, expires_at=milliseconds(asked.expires), checkout=checkout if asked.is_razorpay else None
+        id=asked.request, upi_link=asked.link, expires_at=milliseconds(asked.expires), checkout=checkout if asked.key_id else None
     )  # fmt: skip
 
 

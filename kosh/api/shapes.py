@@ -28,10 +28,19 @@ Pin = Annotated[str, Field(pattern=r"^\d{4,6}$")]
 Paise = Annotated[int, Field(ge=0, le=100_000_000_00)]
 
 OptionalGstin = Annotated[str, Field(pattern=r"^([0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z])?$")]
+OptionalUpiId = Annotated[str, Field(pattern=r"^([\w.-]{2,}@[A-Za-z][A-Za-z0-9]+)?$", max_length=80)]
+# Guests are sent there, so it must be a page of Google.
+GoogleLink = Annotated[
+    str,
+    StringConstraints(strip_whitespace=True, max_length=500),
+    Field(pattern=r"^(https://(g\.page|(maps\.app\.)?goo\.gl|([a-z-]+\.)?google\.(com|co\.in))/\S+)?$"),
+]
 type GstOnFood = Literal["5%, no input credit", "18%, with input credit", "Composition scheme"]
 
+IFSC = r"^[A-Z]{4}0[A-Z0-9]{6}$"
+IFSC_OR_NOTHING = r"^([A-Z]{4}0[A-Z0-9]{6})?$"
 type Food = Literal["veg", "non-veg", "egg"]
-type SetupStep = Literal["restaurant", "menu", "tables", "devices", "staff"]
+type SetupStep = Literal["restaurant", "menu", "tables", "devices", "staff", "payments"]
 type PairingApp = Literal["Counter", "Kitchen", "Captain"]
 type Workplace = Literal["display", "captain"]
 
@@ -299,6 +308,15 @@ class SetupPerson(Shape):
     mobile: str
 
 
+class SalaryAccount(Shape):
+    """Where the pay goes. Kosh does not move the money."""
+
+    way: Literal["bank", "upi", "cash"]
+    account: Annotated[str, Field(pattern=r"^(\d{9,18})?$")] = ""
+    ifsc: Annotated[str, Field(pattern=IFSC_OR_NOTHING)] = ""
+    upi_id: OptionalUpiId = ""
+
+
 class PersonChange(Shape):
     name: Name
     # One of the usual ones, or a role that the owner added.
@@ -312,6 +330,24 @@ class PersonChange(Shape):
     overtime_pay: Paise | None = None
     # Null keeps it. A new person joins today.
     joined_on: date | None = None
+    # Null keeps it.
+    salary: SalaryAccount | None = None
+
+
+class ConnectedRazorpay(Shape):
+    """The restaurant's own account. Its secret never leaves the server."""
+
+    key_id: str
+    connected_at: int
+
+
+class SetupPayments(Shape):
+    upi_id: OptionalUpiId
+    google_link: GoogleLink
+
+
+class SavedSetupPayments(SetupPayments):
+    razorpay: ConnectedRazorpay | None
 
 
 class Setup(Shape):
@@ -322,6 +358,7 @@ class Setup(Shape):
     areas: list[SetupArea]
     devices: list[SetupDevice]
     staff: list[SetupPerson]
+    payments: SavedSetupPayments
 
 
 type Mark = Literal["present", "half", "leave", "absent", "off"]

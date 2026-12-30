@@ -279,7 +279,7 @@ You asked for this on 29 December 2026.
 - **"Your colours" and "Round sticker"** come in six dark colours. This row was not in the picture.
 - **The standing card** has the code on both sides. You fold it along the lines and glue one strip.
 
-### 28. Your own Razorpay account (proposed, not built)
+### 28. Your own Razorpay account
 
 **Where:** Back office, Settings, Payments, and a new last step of the setup. **When:** once, and only if the restaurant has a Razorpay account.
 
@@ -292,8 +292,10 @@ You asked for this on 29 December 2026.
 - **The money goes straight to the restaurant.** Kosh never holds it.
 - **The secret is encrypted** and never shown again. Kosh asks Razorpay whether the keys work before it saves them.
 - **Test keys work, too,** and every payment page then says that it is a test.
+- **Live keys are refused for now,** as long as this Kosh holds only sample data. So no real money can move by accident.
+- **Not in the picture:** once an account is connected, the button says "Change", and the window has a red "Disconnect". Money for an old payment still goes back through the account it came to.
 
-### 29. The Google review link (proposed, not built)
+### 29. The Google review link
 
 **Where:** Back office, Settings, Outlet, and the same step of the setup. **When:** once for each outlet.
 
@@ -301,7 +303,10 @@ You asked for this on 29 December 2026.
 
 **Example:** the guest of table 7 paid and gave 5 stars. "Write a review on Google" opens the page of Tadka House at Google. Without a link, guests do not see that button.
 
-### 30. Where the salary goes (proposed, not built)
+- **It is the same button for everyone,** whatever the stars, because Google does not allow asking only happy guests.
+- **Only a page of Google** can be entered, so that nobody sends your guests somewhere else.
+
+### 30. Where the salary goes
 
 **Where:** Back office, Staff, a person's page. **When:** the owner adds someone, or their account changes.
 
@@ -309,9 +314,11 @@ You asked for this on 29 December 2026.
 
 **Example:** Arjun gives his account number and the IFSC code. The bank file for November then has both, so the owner uploads it at the bank without typing.
 
-- **Only the owner sees it.** It is encrypted, never goes to the AI, and is deleted when it is no longer needed.
+- **Only the owner sees it.** It is encrypted, never goes to the AI, and is deleted 90 days after the person has left.
+- **A manager with "See pay"** gets the bank file without account numbers. People who get cash are not in the file.
+- **The name of the bank** comes from Razorpay's free list of branches. It gets only the IFSC code, never the account number.
 
-### 31. Salary paid (proposed, not built)
+### 31. Salary paid
 
 **Where:** Back office, Staff, Pay, "Mark paid". **When:** the owner sent the money.
 
@@ -319,13 +326,17 @@ You asked for this on 29 December 2026.
 
 **Example:** the owner paid Arjun ₹15,900 on 2 December from the bank. The payslip then says "Paid on 2 December, bank".
 
-### 32. Days that nobody marked (proposed, not built)
+"Mark all 8 paid" opens the same window for everyone who is not paid yet.
+
+### 32. Days that nobody marked
 
 **Where:** Back office, Staff, Pay, "Approve pay". **When:** there are days without a mark and without a sign-in.
 
 ![Window: four days, each with the five choices](screens/32-days-nobody-marked.png)
 
 **Example:** Meena cleans and never signs in. She was away on 11 November, and nobody wrote it down. Before the owner approves the pay, Kosh asks, and the owner taps "Absent".
+
+A restaurant that never marks attendance sees every day of that month here. Marking each day in the evening keeps the list short.
 
 ## Phase 6 needed no new screen part
 
