@@ -157,6 +157,11 @@ class RecipeBook(Shape):
     # What food cost this month, as a part of what these dishes sold for before GST. Null without sales.
     share: float | None
     without: list[DishName]
+    # Recipes that Kosh wrote and nobody looked at yet.
+    suggested: int
+    is_writing: bool
+    # Ingredients without a price. Until they have one, nobody knows what the food costs.
+    without_price: int
 
 
 class RecipeItem(Shape):
@@ -189,6 +194,63 @@ class RecipePart(Shape):
 
 class RecipeParts(Shape):
     ingredients: Annotated[list[RecipePart], Field(min_length=1, max_length=60)]
+
+
+# ---------- recipes that Kosh suggests
+class SuggestedIngredient(Shape):
+    name: str
+    unit: Unit
+    quantity: int
+    # Not in the stock yet.
+    is_new: bool
+
+
+class SuggestedRecipe(Shape):
+    dish_id: UUID
+    name: str
+    price: int
+    ingredients: list[SuggestedIngredient]
+    note: str
+
+
+class SuggestedRecipes(Shape):
+    recipes: list[SuggestedRecipe]
+    is_writing: bool
+    # Why the last time did not work.
+    problem: str | None
+    # Dishes that Kosh has not thought about.
+    left: int
+
+
+class AcceptedIngredient(Shape):
+    name: Name
+    quantity: SomeQuantity
+
+
+class AcceptedRecipe(Shape):
+    dish_id: UUID
+    ingredients: Annotated[list[AcceptedIngredient], Field(min_length=1, max_length=60)]
+
+
+class AcceptedRecipes(Shape):
+    recipes: Annotated[list[AcceptedRecipe], Field(min_length=1, max_length=1000)]
+
+
+class ItemWithoutPrice(Shape):
+    id: UUID
+    name: str
+    unit: Unit
+    quantity: int
+
+
+class FirstPrice(Shape):
+    item_id: UUID
+    price: Annotated[Paise, Field(gt=0)]
+    quantity: Quantity
+
+
+class FirstPrices(Shape):
+    items: Annotated[list[FirstPrice], Field(min_length=1, max_length=1000)]
 
 
 # ---------- suppliers

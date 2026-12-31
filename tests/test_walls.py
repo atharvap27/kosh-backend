@@ -161,7 +161,7 @@ OFFICE_PATHS = {
     "/api/office/customers/{customer}/messages": {"text": "Hello"}, "/api/office/customers/{customer}/dues/payments": {"way": "upi", "amount": 100}, "/api/office/customer-groups/{group}": {},
     "/api/office/feedback/{bill}/hidden": {"why": "insults"}, "/api/office/invitations/{invitation}": {"message": "x"}, "/api/office/invitations/{invitation}/sent": {},
     "/api/office/stock/{item}": {}, "/api/office/stock/{item}/adjust": {"thereIs": 1, "reason": "x"}, "/api/office/stock-count/lines/{item}": {"counted": 1, "reason": ""},
-    "/api/office/recipes/{dish}": {"ingredients": [A_PART]}, "/api/office/suppliers/{supplier}": A_SUPPLIER,
+    "/api/office/recipes/{dish}": {"ingredients": [A_PART]}, "/api/office/suggested-recipes/{dish}": {}, "/api/office/suppliers/{supplier}": A_SUPPLIER,
     "/api/office/suppliers/{supplier}/payments": {"amount": 1, "how": "upi", "reference": ""}, "/api/office/purchase-orders/{order}": AN_ORDER,
     "/api/office/purchase-orders/{order}/cancel": {}, "/api/office/purchase-orders/{order}/photo": {},
     "/api/office/purchase-orders/{order}/receive": {"lines": [], "billNumber": "", "payment": "later", "note": "", "photo": None},
@@ -287,6 +287,10 @@ async def test_the_back_office_does_not_find_things_of_others(place, other_resta
 
     ids["invitation"] = str(uuid.uuid4())
     async with database.transaction(await _restaurant_id(database, other_restaurant)) as tx:
+        await tx.run(
+            "insert into stock.suggested_recipes (dish_id, restaurant_id, parts) select id, restaurant_id, '[]' from menu.dishes where id = :dish",
+            dish=ids["dish"],
+        )
         await tx.run(
             "insert into customers.invitations (id, restaurant_id, customer_id, reason, message, valid_until)"
             " select :id, restaurant_id, id, 'x', 'Hello {name}', current_date from customers.customers limit 1",
@@ -456,6 +460,8 @@ async def test_only_the_right_app_gets_in(restaurant, app, browser):
         "/api/office/loyalty": (await office.get("/office/loyalty"))["settings"], "/api/office/contacts/columns": {"index": 0, "goesTo": "Name"},
         "/api/office/contacts/people": {"agreed": False}, "/api/office/menu/import/save": {"dishes": [], "goesOn": False},
         "/api/office/posts/words": {"id": ids["post"], "offer": "x"}, "/api/office/offers/restore": {"id": None},
+        "/api/office/suggested-recipes/accept": {"recipes": [{"dishId": ids["dish"], "ingredients": [{"name": "Rice", "quantity": 1}]}]},
+        "/api/office/stock-prices": {"items": [{"itemId": ids["item"], "price": 1, "quantity": 1}]},
         "/api/office/stock": {"items": [item]}, "/api/office/wastage": {"itemId": ids["item"], "quantity": 1, "reason": "x"}, "/api/office/purchase-orders/cover": [],
         "/api/office/attendance": {"day": str(TODAY), "marks": {ids["person"]: "present"}}, "/api/office/shifts": {"person": ids["person"], "day": str(TODAY), "shift": "day"},
         "/api/office/pay/{month}/paid": {"people": [ids["person"]], "paid": True}, "/api/office/pay/{month}/exports": {"format": "excel"},

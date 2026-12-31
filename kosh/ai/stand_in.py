@@ -126,10 +126,21 @@ def _win_back(data: Data, _: Sequence[File]) -> dict[str, object]:
     }  # fmt: skip
 
 
+def _recipes(data: Data, _: Sequence[File]) -> dict[str, object]:
+    """Every dish is made of one thing with its own name, and onions."""
+    onions = {"name": "Onions", "unit": "kg", "amount": 80, "kind": "Vegetables"}
+    return {
+        "recipes": [
+            {"dish": key, "note": "", "parts": [{"name": f"{dish['name']} mix", "unit": "kg", "amount": 150, "kind": "Dry goods"}, onions]}
+            for key, dish in data["dishes"].items()
+        ]
+    }  # fmt: skip
+
+
 ANSWERS: dict[str, Callable[[Data, Sequence[File]], Mapping[str, object]]] = {
     "menu.page": _menu_page, "ask.choose": _choose, "ask.write": _write, "post.words": _post,
     "feedback.words": lambda data, _: {"summary": data["summary"], "steps": data["steps"]},
-    "customers.win-back": _win_back,
+    "customers.win-back": _win_back, "stock.recipes": _recipes,
     "agent.look": lambda *_: {"noticed": [], "lookups": []}, "agent.suggest": _suggest,
 }  # fmt: skip
 

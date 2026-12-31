@@ -7,7 +7,7 @@ import structlog
 
 from kosh import ai
 from kosh.ai import briefings, ideas
-from kosh.assistant import advice, winning
+from kosh.assistant import advice, cooking, winning
 from kosh.assistant.agent import gathering, learning, thinking
 from kosh.assistant.ideas import finding, offers
 from kosh.core.context import Context
@@ -17,6 +17,7 @@ from kosh.core.problems import Problem
 from kosh.core.redis import limit
 from kosh.counter import here
 from kosh.promote import suggested
+from kosh.stock import recipes
 
 TRIES_A_DAY = 8
 log = structlog.get_logger("kosh")
@@ -56,6 +57,9 @@ async def look(database: Database, restaurant: UUID, outlet: UUID) -> int:
             await ideas.look_failed(context, problem)
         elif ai.is_connected():
             await winning.ask_each_week(context, day)
+            if await recipes.any_recipe(context):
+                # Whoever works with recipes gets one for each new dish.
+                await cooking.ask(context)
         context.changed("ideas")
     await context.after_saving()
     return len(thoughts.ideas)

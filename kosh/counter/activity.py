@@ -179,6 +179,7 @@ WORDS: dict[str, tuple[Group, Callable[[Line], str]]] = {
     "stock.adjusted": (
         "other", lambda line: f"Stock of {line.after['item']}: {line.before['quantity']}, now {line.after['quantity']}{_because(line)}",
     ),
+    "recipes.accepted": ("other", lambda line: f"Accepted {line.after['recipes']} recipes that Kosh wrote"),
     "stock.counted": ("other", lambda line: f"Counted the stock. {line.after['changed']} items were different"),
     "stock.thrown-away": (
         "other", lambda line: f"Threw away {line.after['quantity']} {line.after['item']}, {money(line.amount)}{_because(line)}",

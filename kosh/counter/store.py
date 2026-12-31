@@ -55,7 +55,8 @@ async def food_cost(
 ) -> dict[tuple[UUID, date], tuple[int, int]]:
     """By outlet and day: what the food cost, and what the dishes with a recipe sold for before GST."""
     since = await recipes.written_at(context)
-    if not since:
+    outlets = [outlet for outlet in outlets if not await recipes.without_price(context, outlet)]
+    if not since or not outlets:
         return {}
     sold_for = await figures.sold_since(context, Period(outlets, first, last), since)
     costs = await food.cost_by_day(context, outlets, first, last)

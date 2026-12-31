@@ -8,22 +8,25 @@ from uuid import UUID
 from fastapi import APIRouter, Body, Request, Response
 from sqlalchemy import Row
 
-from kosh import stock
+from kosh import ai, stock
 from kosh.api import stock_shapes as shape
 from kosh.api.access import office_right
 from kosh.api.menu_shapes import SavedFile
 from kosh.api.routing import changes, entered, reads
-from kosh.core import files, sheets
+from kosh.assistant import cooking
+from kosh.core import audit, files, sheets
 from kosh.core.context import Context
-from kosh.core.problems import not_found
+from kosh.core.problems import not_found, refused
+from kosh.core.redis import limit
 from kosh.core.times import milliseconds
 from kosh.counter import here, store
-from kosh.stock import NewItem, buying, recipes, suppliers
+from kosh.stock import NewItem, buying, recipes, suggested, suppliers
 
 router = APIRouter()
 may_manage = office_right("stock.manage")
 CHART_DAYS = 7
 MOVES = 60
+RECIPES_A_DAY = 5
 
 
 # ---------- what is in the store
@@ -158,10 +161,13 @@ async def get_recipes(context: Context) -> shape.RecipeBook:
     today = (await here(context)).day
     costs = await store.food_cost(context, [context.outlet_id], today.replace(day=1), today)
     written = {recipe.dish for recipe in book}
+    run = await suggested.last_run(context)
     return shape.RecipeBook(
         recipes=[_recipe(recipe) for recipe in sorted(book, key=lambda each: -each.cost / max(1, each.price))],
         share=store.share(costs, context.outlet_id),
         without=[shape.DishName(id=dish, name=name) for dish, (name, _) in (await store.dishes(context)).items() if dish not in written],
+        suggested=len(await _suggested(context)), is_writing=bool(run and run.is_running),
+        without_price=len(await recipes.without_price(context, context.outlet_id)),
     )  # fmt: skip
 
 
@@ -195,6 +201,77 @@ async def save_recipe(context: Context, dish: UUID, body: shape.RecipeParts) -> 
 @changes(may_manage)
 async def remove_recipe(context: Context, dish: UUID) -> None:
     await recipes.remove(context, dish)
+    context.changed("stock")
+
+
+# ---------- recipes that Kosh suggests
+async def _suggested(context: Context) -> list[shape.SuggestedRecipe]:
+    """Those with ingredients, in menu order."""
+    waiting = await suggested.waiting(context)
+    there = {item.name.lower() for item in await recipes.items(context)}
+    return [
+        shape.SuggestedRecipe(
+            dish_id=dish, name=name, price=price, note=waiting[dish].note,
+            ingredients=[
+                shape.SuggestedIngredient(name=part.name, unit=part.unit, quantity=part.quantity, is_new=part.name.lower() not in there)
+                for part in waiting[dish].parts
+            ],
+        )
+        for dish, (name, price) in (await store.dishes(context)).items()
+        if dish in waiting and waiting[dish].parts
+    ]  # fmt: skip
+
+
+@router.get("/office/suggested-recipes")
+@reads(may_manage)
+async def get_suggested_recipes(context: Context) -> shape.SuggestedRecipes:
+    run = await suggested.last_run(context)
+    return shape.SuggestedRecipes(
+        recipes=await _suggested(context),
+        is_writing=bool(run and run.is_running),
+        problem=run.problem if run else None,
+        left=len(await cooking.without_recipe(context)),
+    )
+
+
+@router.post("/office/suggested-recipes", status_code=204)
+@changes(may_manage)
+async def suggest_recipes(context: Context) -> None:
+    """Kosh does it by itself after a menu was read. This is for later."""
+    ai.check_connected()
+    await limit(f"recipes:{context.restaurant_id}", RECIPES_A_DAY, 86_400, "Kosh wrote recipes many times today. Try again tomorrow.")  # fmt: skip
+    if not await cooking.ask(context):
+        raise refused("Kosh is writing already, or has thought about every dish.")
+
+
+@router.post("/office/suggested-recipes/accept", status_code=204)
+@changes(may_manage)
+async def accept_recipes(context: Context, body: shape.AcceptedRecipes) -> None:
+    await suggested.accept(
+        context, {recipe.dish_id: {part.name: part.quantity for part in recipe.ingredients} for recipe in body.recipes}
+    )
+    await audit.note(context, "recipes.accepted", after={"recipes": len(body.recipes)})
+    context.changed("stock")
+
+
+@router.delete("/office/suggested-recipes/{dish}", status_code=204)
+@changes(may_manage)
+async def refuse_recipe(context: Context, dish: UUID) -> None:
+    await suggested.refuse(context, dish)
+    context.changed("stock")
+
+
+@router.get("/office/stock-prices")
+@reads(may_manage)
+async def get_items_without_price(context: Context) -> list[shape.ItemWithoutPrice]:
+    return [shape.ItemWithoutPrice(**row._asdict()) for row in await recipes.without_price(context, context.outlet_id)]
+
+
+@router.put("/office/stock-prices", status_code=204)
+@changes(may_manage)
+async def save_first_prices(context: Context, body: shape.FirstPrices) -> None:
+    items = {each.item_id: (each.price, each.quantity) for each in body.items}
+    await stock.set_first_prices(context, items, (await here(context)).day)
     context.changed("stock")
 
 
