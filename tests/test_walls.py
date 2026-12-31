@@ -170,7 +170,6 @@ OFFICE_PATHS = {
     "/api/office/actions/{turn}/approve": {}, "/api/office/actions/{turn}/cancel": {}, "/api/office/actions/{turn}/undo": {},
     "/api/office/ideas/{idea}": {}, "/api/office/ideas/{idea}/approve": A_PLAN, "/api/office/ideas/{idea}/dismiss": {"because": "x"},
     "/api/office/ideas/{idea}/bring-back": {}, "/api/office/ideas/lessons/{lesson}": {}, "/api/office/offers/{offer}/refuse": {}, "/api/office/posts/words/{wording}": {},
-    "/api/office/post-talks/{chat}": {"id": "00000000-0000-4000-8000-000000000003", "said": "Hello"},
     "/api/office/approvals/{request_id}/answer": {"agreed": True}, "/api/office/posts/{post}/publish": {"channels": ["whatsapp"], "at": None}, "/api/office/posts/{post}/unschedule": {},
 }  # fmt: skip
 WITHOUT_OWN_ID = {
@@ -187,6 +186,8 @@ WITHOUT_OWN_ID = {
     "/api/office/banks/{ifsc}": "a branch of a bank, the same for everyone",
     "/api/office/pay/{month}/exports": "the same",
     "/api/office/pay/{month}/overtime": "the same",
+    # test_posting.py tries this one with an owner of another restaurant.
+    "/api/office/post-talks/{chat}": "a talk of this person, made by the app",
     "/api/tables/{table}/seat": "a name such as T1, looked up in the own outlet",
     "/api/tables/{table}/move": "the same",
     "/api/kots/{number}": "a number, looked up in the own outlet",
@@ -312,8 +313,6 @@ async def test_the_back_office_does_not_find_things_of_others(place, other_resta
     question = {"id": ids["turn"], "question": "Change Dal to 220"}
     await office.do("POST", f"/office/conversations/{ids['conversation']}/questions", question)
     await office.do("POST", "/office/posts/words", {"id": ids["wording"], "offer": "Dal at ₹179"})
-    ids["chat"] = str(uuid.uuid4())
-    await office.do("POST", f"/office/post-talks/{ids['chat']}", {"id": str(uuid.uuid4()), "said": "Help"})
     async with database.transaction(await _restaurant_id(database, other_restaurant)) as tx:
         facts = json.dumps({"people": 10, "agreed": 10, "average": 1, "back": 1, "favourites": [], "restaurant": "x"})
         await tx.run(
@@ -463,7 +462,7 @@ async def test_only_the_right_app_gets_in(restaurant, app, browser):
         "/api/office/customer-groups": {"id": ids["bill"], "name": "x", "rule": {"kind": "visits", "value": 1}},
         "/api/office/loyalty": (await office.get("/office/loyalty"))["settings"], "/api/office/contacts/columns": {"index": 0, "goesTo": "Name"},
         "/api/office/contacts/people": {"agreed": False}, "/api/office/menu/import/save": {"dishes": [], "goesOn": False},
-        "/api/office/posts/words": {"id": ids["post"], "offer": "x"}, "/api/office/offers/restore": {"id": None},
+        "/api/office/posts/words": {"id": ids["post"], "offer": "x"}, "/api/office/post-talks/{chat}": {"id": ids["post"], "said": "x"}, "/api/office/offers/restore": {"id": None},
         "/api/office/suggested-recipes/accept": {"recipes": [{"dishId": ids["dish"], "ingredients": [{"name": "Rice", "quantity": 1}]}]},
         "/api/office/stock-prices": {"items": [{"itemId": ids["item"], "price": 1, "quantity": 1}]},
         "/api/office/stock": {"items": [item]}, "/api/office/wastage": {"itemId": ids["item"], "quantity": 1, "reason": "x"}, "/api/office/purchase-orders/cover": [],

@@ -11,7 +11,7 @@ from tests.test_walls import A_POST
 
 TALKS = "/office/post-talks"
 ART = {
-    "layout": "photo-round", "background": "#1f3b2c", "ink": "#fff4dc", "accent": "#ffb338", "motif": "steam", "kicker": "Tuesday", "badge": "₹199",
+    "layout": "photo-round", "background": "#1f3b2c", "ink": "#fff4dc", "accent": "#ffb338", "motif": "steam", "typeface": "royal", "kicker": "Tuesday", "badge": "₹199",
     "dishes": ["Dal"], "picture": "A bowl of dal",
 }  # fmt: skip
 OFFER = "Dal with Naan for ₹199, Tuesday 7 to 9 pm"
@@ -112,7 +112,9 @@ async def test_a_talk_belongs_to_one_person(place, other_restaurant, office, kos
     await say(office, chat, "Help me")
     theirs = other_restaurant.office
     assert await theirs.get(f"{TALKS}/{chat}") == []
+    await say(theirs, chat, "What did they say?")
     assert len(await office.get(f"{TALKS}/{chat}")) == 1
+    assert [turn["said"] for turn in await theirs.get(f"{TALKS}/{chat}")] == ["What did they say?"]
 
 
 async def test_without_ai_there_is_no_talk(office, monkeypatch):

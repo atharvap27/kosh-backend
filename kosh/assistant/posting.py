@@ -58,6 +58,7 @@ class Art(BaseModel):
     ink: str = Field(description="The colour of the words. It has to stand out from the background")
     accent: str = Field(description="A strong colour for the price and small parts")
     motif: Literal["none", "marigold", "lamps", "rain", "leaves", "stars", "kites", "steam", "rays", "paisley", "confetti", "hearts"]  # fmt: skip
+    typeface: Literal["modern", "royal", "painted"]
     kicker: str = Field(description="A few words above the headline, at most 28 letters, or empty")
     badge: str = Field(description="What stands out most, such as ₹499 or 3 to 6 pm, at most 14 letters, or empty")
     dishes: list[str] = Field(description="One or two dishes to show, exactly as in the menu, the main one first")
@@ -106,6 +107,7 @@ The design (art):
 - layout: photo-full: the photo fills everything, for one beautiful dish. photo-top: photo above, words below. photo-round: a plate that comes in from the side. \
 big-price: the price is the hero. menu-card: a calm card with a frame, for festivals and set meals. bold-words: only huge words, for something surprising.
 - Colours that belong to the food and the moment, with a strong contrast between background and ink. Not always dark brown with orange: a chai break can be cream and brick red, a biryani deep green and saffron, a kulfi pink and pistachio, a kebab night charcoal and flame. Do not take the same ones as in the older posts.
+- typeface: modern: wide and clear. royal: a heavy Indian serif, for weddings, thalis, biryani and festivals. painted: like hand-painted signs and trucks, for street food, chai and fun.
 - motif: only if it belongs to the moment, such as lamps for Diwali or rain for the monsoon.
 Rules:
 - Copy numbers exactly from the facts, never calculate, and do not write numbers as words.
@@ -216,7 +218,7 @@ def _art(art: Art, work: Work) -> dict[str, Any]:
     if not _COLOUR.fullmatch(accent) or contrast(accent, background) < READABLE / 2:
         accent = ink
     return {
-        "layout": art.layout, "background": background, "ink": ink, "accent": accent, "motif": art.motif, "kicker": art.kicker.strip()[:28],
+        "layout": art.layout, "background": background, "ink": ink, "accent": accent, "motif": art.motif, "typeface": art.typeface, "kicker": art.kicker.strip()[:28],
         "badge": badge if len(badge := art.badge.strip()) <= 14 else "", "picture": art.picture.strip()[:600],
         "dishes": [work.known.menu[dish][1].code for dish in dict.fromkeys(art.dishes) if dish in work.known.menu][:2],
     }  # fmt: skip

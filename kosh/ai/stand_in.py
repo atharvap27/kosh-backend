@@ -156,7 +156,7 @@ def _talk(data: Data, _: Sequence[File]) -> dict[str, object]:
         "post": {
             "offer": offer, "headline": "Come hungry", "lines": data["restaurant"]["outlet"] or "Today", "headline_hindi": "भूखे आइए", "lines_hindi": "आज",
             "caption": f"{offer}. Come hungry, leave happy.", "caption_hindi": f"{offer}। भूखे आइए, ख़ुश होकर जाइए।", "tags": ["Kosh", "GoodFood"],
-            "art": {"layout": "photo-round", "background": "#3b0d0c", "ink": "#fff4dc", "accent": "#ffb338", "motif": "steam", "kicker": "This week", "badge": "",
+            "art": {"layout": "photo-round", "background": "#3b0d0c", "ink": "#fff4dc", "accent": "#ffb338", "motif": "steam", "typeface": "modern", "kicker": "This week", "badge": "",
                     "dishes": [name], "picture": f"A plate of {name} on a wooden table"},
         },
     }  # fmt: skip

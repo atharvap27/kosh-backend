@@ -29,6 +29,7 @@ class PosterArt(Shape):
     ink: Colour
     accent: Colour
     motif: Literal["none", "marigold", "lamps", "rain", "leaves", "stars", "kites", "steam", "rays", "paisley", "confetti", "hearts"]  # fmt: skip
+    typeface: Literal["modern", "royal", "painted"]
     kicker: ShortText
     badge: ShortText
     # What a photo for it would show.
