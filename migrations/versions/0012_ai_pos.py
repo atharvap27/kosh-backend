@@ -1,0 +1,12 @@
+"""A manager agrees on their own screen."""
+
+from migrations.run_sql import run_file
+
+revision = "0012"
+down_revision = "0011"
+branch_labels = None
+depends_on = None
+
+
+def upgrade() -> None:
+    run_file("0012_ask_a_manager.sql")

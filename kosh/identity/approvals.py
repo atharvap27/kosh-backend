@@ -1,5 +1,7 @@
-"""A manager agrees to one action: this discount on this bill, or this dish cancelled. It counts once, for two minutes."""
+"""A manager agrees to one action: this discount on this bill, or this dish cancelled. It counts once, for two minutes.
+They type their PIN at the till, or answer on their own phone or in the Back office."""
 
+from datetime import timedelta
 from typing import Any, Literal
 from uuid import UUID, uuid7
 
@@ -7,7 +9,8 @@ from sqlalchemy import Row
 
 from kosh.core import audit, checks
 from kosh.core.context import CheckedPin, Context
-from kosh.core.problems import Problem, not_allowed
+from kosh.core.problems import Problem, not_allowed, not_found, refused
+from kosh.core.times import now
 from kosh.identity import people, pins
 from kosh.identity.pins import PinCheck
 
@@ -81,6 +84,80 @@ async def approve(
     return check, approval
 
 
+# ---------- on the manager's own screen
+# Nobody waits longer at a till. After that, the question is gone.
+WAITS = timedelta(minutes=10)
+
+
+async def ask(context: Context, request: UUID, action: Action, subject: UUID | None, amount: int, reason: str) -> None:
+    await context.tx.run(
+        "insert into identity.approval_requests (id, restaurant_id, outlet_id, device_id, asked_by, action, subject_id, amount, reason)"
+        " values (:id, :restaurant, :outlet, :device, :person, :action, :subject, :amount, :reason) on conflict (id) do nothing",
+        id=request, restaurant=context.restaurant_id, outlet=context.outlet_id, device=context.device, person=context.person_id,
+        action=action, subject=subject, amount=amount, reason=reason,
+    )  # fmt: skip
+    context.changed("approvals")
+
+
+async def answer_to(context: Context, request: UUID) -> Row[Any]:
+    """For the device that asked."""
+    row = await context.tx.one(
+        "select r.state, r.approval_id, r.decided_by, p.name from identity.approval_requests r left join identity.people p on p.id = r.decided_by"
+        " where r.id = :id and r.device_id = :device",
+        id=request, device=context.device,
+    )  # fmt: skip
+    if row is None:
+        raise not_found("This question")
+    return row
+
+
+async def withdraw(context: Context, request: UUID) -> None:
+    await context.tx.run(
+        "update identity.approval_requests set state = 'withdrawn' where id = :id and device_id = :device and state = 'waiting'",
+        id=request, device=context.device,
+    )  # fmt: skip
+    context.changed("approvals")
+
+
+async def waiting_for(context: Context) -> list[Row[Any]]:
+    """What this person can answer now, the oldest first. Owners see all their outlets."""
+    rows = await context.tx.all(
+        "select r.id, r.outlet_id, r.action, r.subject_id, r.amount, r.reason, r.asked_at, p.name as asked_by, d.name as device, o.name as outlet"
+        " from identity.approval_requests r join identity.people p on p.id = r.asked_by join identity.devices d on d.id = r.device_id"
+        " join restaurants.outlets o on o.id = r.outlet_id"
+        " where r.state = 'waiting' and r.asked_at > :since and r.asked_by <> :person"
+        " and (:everywhere or r.outlet_id = :outlet) order by r.asked_at",
+        since=now() - WAITS, person=context.person_id, everywhere=context.is_owner, outlet=context.outlet,
+    )  # fmt: skip
+    if not rows:
+        return []
+    rights = await people.rights_of(context, context.person_id)
+    return [row for row in rows if _may_agree(row.action, rights)]
+
+
+async def decide(context: Context, request: UUID, *, agreed: bool) -> None:
+    if not await context.tx.value("select true from identity.approval_requests where id = :id", id=request):
+        raise not_found("This question")
+    if not any(row.id == request for row in await waiting_for(context)):
+        raise refused("Nobody waits for this answer any more.")
+    approval = uuid7() if agreed else None
+    if approval:
+        # It counts at the device that asked, for the person who asked.
+        await context.tx.run(
+            "insert into identity.approvals (id, restaurant_id, outlet_id, action, subject_id, amount, asked_by, approver_id, device_id)"
+            " select :id, restaurant_id, outlet_id, action, subject_id, amount, asked_by, :approver, device_id"
+            " from identity.approval_requests where id = :request",
+            id=approval, approver=context.person_id, request=request,
+        )  # fmt: skip
+    done = await context.tx.run(
+        "update identity.approval_requests set state = :state, decided_by = :person, approval_id = :approval where id = :id and state = 'waiting'",
+        id=request, state="agreed" if agreed else "refused", person=context.person_id, approval=approval,
+    )  # fmt: skip
+    if not done:
+        raise refused("Someone else has answered already.")
+    context.changed("approvals")
+
+
 async def need(context: Context, action: Action, subject: UUID | None, amount: int = 0) -> UUID | None:
     """Uses up the approval that came with this request. Whoever may agree themselves needs none."""
     if context.sent:
@@ -109,8 +186,17 @@ async def _agreed_at_till(context: Context, action: Action, subject: UUID | None
         )  # fmt: skip
         if used:
             return used
-    # The till asked the server if it could, so the approval may be here already.
     for given in context.sent.approvals if context.sent else ():
+        # A manager agreed on their own screen, so the server knows this one.
+        known: UUID | None = await context.tx.value(
+            "update identity.approvals a set used_at = core.at() from identity.approval_requests r where r.approval_id = a.id and a.id = :id"
+            " and a.device_id = :device and a.action = :action and a.subject_id is not distinct from :subject and a.amount >= :amount"
+            " and a.used_at is null returning a.id",
+            id=given.id, device=context.device, action=action, subject=subject, amount=amount,
+        )  # fmt: skip
+        if known:
+            return known
+        # The till asked the server if it could, so the approval may be here already.
         if given.action == action and given.amount >= amount and await _is_right(context, given, action):
             await context.tx.run(
                 "insert into identity.approvals (id, restaurant_id, outlet_id, action, subject_id, amount, asked_by, approver_id,"

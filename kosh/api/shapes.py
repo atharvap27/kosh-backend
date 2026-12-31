@@ -390,6 +390,11 @@ class OwnPin(Shape):
     pin: Pin
 
 
+class NewPin(Shape):
+    old: Pin
+    new: Pin
+
+
 class Activity(Shape):
     id: UUID
     at: int

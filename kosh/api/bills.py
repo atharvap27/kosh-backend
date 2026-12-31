@@ -44,6 +44,37 @@ async def approve(request: Request, body: shape.ApprovalRequest) -> shape.Approv
         return shape.Approved(approval=approval) if approval else result  # type: ignore[return-value]
 
 
+@router.post("/approvals/requests", status_code=204)
+@changes(staff)
+async def ask_managers(context: Context, body: shape.ApprovalQuestion) -> None:
+    await approvals.ask(context, body.id, body.action, body.subject, body.amount, body.reason)
+
+
+@router.get("/approvals/requests/{request_id}")
+@reads(staff)
+async def get_answer(context: Context, request_id: UUID) -> shape.ApprovalAnswer:
+    row = await approvals.answer_to(context, request_id)
+    return shape.ApprovalAnswer(state=row.state, by=row.name, person=row.decided_by, approval=row.approval_id)
+
+
+@router.delete("/approvals/requests/{request_id}", status_code=204)
+@changes(staff)
+async def withdraw_question(context: Context, request_id: UUID) -> None:
+    await approvals.withdraw(context, request_id)
+
+
+@router.get("/approvals/waiting")
+@reads(staff)
+async def get_waiting_approvals(context: Context) -> list[shape.WaitingApproval]:
+    return await views.waiting_approvals(context)
+
+
+@router.post("/approvals/requests/{request_id}/answer", status_code=204)
+@changes(staff)
+async def answer_question(context: Context, request_id: UUID, body: shape.Decision) -> None:
+    await approvals.decide(context, request_id, agreed=body.agreed)
+
+
 # ---------- customers
 @router.post("/till/customers/find")
 async def find_customer(request: Request, body: shape.CustomerNumber) -> shape.Customer | None:

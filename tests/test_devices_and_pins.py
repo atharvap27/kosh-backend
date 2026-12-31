@@ -1,4 +1,5 @@
 import asyncio
+import uuid
 
 
 async def test_pairing_a_till(restaurant, browser):
@@ -168,3 +169,84 @@ async def test_a_pin_is_never_stored_or_sent_back(restaurant, database):
             await tx.value("select restaurant_id from identity.owner_of(:mobile)", mobile=restaurant.mobile)
         )
         assert (await tx.value("select pin_hash from identity.people where title = 'Cashier'")).startswith("$argon2id$")
+
+
+async def test_changing_your_own_pin(place):
+    till = place.till
+    assert await till.do("POST", "/people/own-pin", {"old": "1111", "new": "2222"}) == {
+        "status": "wrong",
+        "triesLeft": 4,
+    }
+    assert (await till.ask("POST", "/people/own-pin", {"old": "1234", "new": "1234"})).status_code == 409
+    assert await till.do("POST", "/people/own-pin", {"old": "1234", "new": "2222"}) == {"status": "ok"}
+    assert (await till.get("/till/session"))["status"] == "signed-in", "they go on working"
+    assert (await till.sign_in(place.cashier, "1234"))["status"] == "wrong"
+    assert (await till.sign_in(place.cashier, "2222"))["status"] == "ok"
+    lines = (await place.restaurant.office.get("/office/activity"))["lines"]
+    assert "own PIN" in lines[0]["what"], lines[0]
+
+
+def _question(bill, amount=5000, action="discount"):
+    return {
+        "id": str(uuid.uuid4()),
+        "action": action,
+        "subject": bill["id"],
+        "amount": amount,
+        "reason": "25% off, ₹50",
+    }
+
+
+async def test_a_manager_agrees_on_their_own_phone(place, other_restaurant):
+    till, office = place.till, place.restaurant.office
+    bill = await place.start("Dal")
+    discount = {"discount": {"kind": "percent", "value": 25, "reason": "Guest waited too long"}}
+    path = f"/bills/{bill['id']}/discount"
+    assert (await till.ask("PUT", path, discount)).status_code == 409
+
+    asked = _question(bill)
+    await till.do("POST", "/approvals/requests", asked)
+    question = f"/approvals/requests/{asked['id']}"
+    assert (await till.get(question))["state"] == "waiting"
+    assert await place.phone.get("/approvals/waiting") == [], "a captain may not agree"
+    assert (await place.phone.ask("POST", f"{question}/answer", {"agreed": True})).status_code == 409
+    assert (await place.phone.ask("GET", question)).status_code == 404, "another device asked"
+    assert await other_restaurant.office.get("/office/approvals") == []
+
+    assert (await place.phone.sign_in(place.manager, "9876", "kitchen"))["status"] == "ok"
+    for waiting in (await place.phone.get("/approvals/waiting"), await office.get("/office/approvals")):
+        assert [(each["id"], each["askedBy"], each["reason"]) for each in waiting] == [
+            (asked["id"], "Sunita Pawar", asked["reason"])
+        ]
+    await place.phone.do("POST", f"{question}/answer", {"agreed": True})
+    answer = await till.get(question)
+    assert (answer["state"], answer["by"]) == ("agreed", "Kavita Joshi")
+    assert await office.get("/office/approvals") == []
+    late = await office.ask("POST", f"/office/approvals/{asked['id']}/answer", {"agreed": False})
+    assert late.status_code == 409
+
+    given = {"X-Kosh-Approval": answer["approval"]}
+    assert (await place.phone.ask("PUT", path, discount, **given)).status_code == 200, "a manager needs nobody"
+    assert (await till.ask("PUT", path, {"discount": None})).status_code == 200
+    assert (await till.ask("PUT", path, discount, **given)).status_code == 200
+    line = (await office.get("/office/activity"))["lines"][0]
+    assert "Kavita" in str(line)
+
+
+async def test_an_owner_refuses_and_a_till_takes_it_back(place, admin):
+    till, office = place.till, place.restaurant.office
+    bill = await place.start("Dal")
+    first, second, third = _question(bill), _question(bill), _question(bill)
+    await till.do("POST", "/approvals/requests", first)
+    await office.do("POST", f"/office/approvals/{first['id']}/answer", {"agreed": False})
+    answer = await till.get(f"/approvals/requests/{first['id']}")
+    assert (answer["state"], answer["by"], answer["approval"]) == ("refused", "Asha Rao", None)
+
+    await till.do("POST", "/approvals/requests", second)
+    await till.do("DELETE", f"/approvals/requests/{second['id']}")
+    assert await office.get("/office/approvals") == []
+
+    await till.do("POST", "/approvals/requests", third)
+    await admin(
+        f"update identity.approval_requests set asked_at = now() - interval '11 minutes' where id = '{third['id']}'"
+    )
+    assert await office.get("/office/approvals") == [], "nobody waits that long at a till"

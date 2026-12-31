@@ -170,7 +170,7 @@ OFFICE_PATHS = {
     "/api/office/actions/{turn}/approve": {}, "/api/office/actions/{turn}/cancel": {}, "/api/office/actions/{turn}/undo": {},
     "/api/office/ideas/{idea}": {}, "/api/office/ideas/{idea}/approve": A_PLAN, "/api/office/ideas/{idea}/dismiss": {"because": "x"},
     "/api/office/ideas/{idea}/bring-back": {}, "/api/office/offers/{offer}/refuse": {}, "/api/office/posts/words/{wording}": {},
-    "/api/office/posts/{post}/publish": {"channels": ["whatsapp"], "at": None}, "/api/office/posts/{post}/unschedule": {},
+    "/api/office/approvals/{request_id}/answer": {"agreed": True}, "/api/office/posts/{post}/publish": {"channels": ["whatsapp"], "at": None}, "/api/office/posts/{post}/unschedule": {},
 }  # fmt: skip
 WITHOUT_OWN_ID = {
     "/api/files/{file}": "a photo on the menu, for every guest",
@@ -190,6 +190,9 @@ WITHOUT_OWN_ID = {
     "/api/tables/{table}/move": "the same",
     "/api/kots/{number}": "a number, looked up in the own outlet",
     "/api/kitchen/tickets/{number}/reopen": "the same",
+    # test_devices_and_pins.py tries these with a manager of another restaurant.
+    "/api/approvals/requests/{request_id}": "for the device that asked",
+    "/api/approvals/requests/{request_id}/answer": "for the managers of this outlet",
     "/api/kitchen/tickets/{number}/seen": "the same",
     "/api/dishes/{code}/stock": "a code, looked up in the own menu",
     "/api/pay/{key}": "a long secret, for the guest",
@@ -306,8 +309,13 @@ async def test_the_back_office_does_not_find_things_of_others(place, other_resta
             id=ids["offer"],
         )
 
+    asked = {"id": str(uuid.uuid4()), "action": "discount", "subject": bill["id"], "amount": 100, "reason": "x"}
+    await theirs.till.do("POST", "/approvals/requests", asked)
+    ids["request_id"] = asked["id"]
+
     async def everything():
         paths = (
+            "approvals",
             "menu",
             "customers",
             "customer-groups",
@@ -400,7 +408,9 @@ async def test_only_the_right_app_gets_in(restaurant, app, browser):
         "/api/tables/{table}/seat": {"id": ids["bill"], "guests": 1}, "/api/tables/{table}/move": {"table": "T2"},
         "/api/dishes/{code}/stock": {"inStock": True}, "/api/bills": {"id": ids["bill"], "kind": "takeaway", "first": None},
         "/api/till/customers/find": {"mobile": "9822000199"}, "/api/till/customers": {"mobile": "9822000199", "name": "x"},
-        "/api/approvals": {"person": ids["person"], "pin": "1234", "action": "discount"}, "/api/captain/buzz": {"buzz": True},
+        "/api/approvals": {"person": ids["person"], "pin": "1234", "action": "discount"},
+        "/api/people/own-pin": {"old": "1234", "new": "4321"}, "/api/approvals/requests/{request_id}/answer": {"agreed": True},
+        "/api/approvals/requests": {"id": ids["bill"], "action": "discount", "reason": "x"}, "/api/office/approvals/{request_id}/answer": {"agreed": True}, "/api/captain/buzz": {"buzz": True},
         "/api/day/cash-count": {"value": 100, "pieces": 1}, "/api/day/cash-reason": WHY, "/api/day/cash-out": {"amount": 1, "whatFor": "x"},
         "/api/payment-requests": {"bill": ids["bill"], "mode": "upi", "amount": 1}, "/api/kitchen/tickets/{number}/reopen": {},
         "/api/kitchen/tickets/{number}/seen": {"lines": []},
