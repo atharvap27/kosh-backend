@@ -120,7 +120,7 @@ def _win_back(data: Data, _: Sequence[File]) -> dict[str, object]:
     return {
         "messages": [
             {"guest": key, "reason": f"{guest['visits so far']} visits so far, and a usual bill of ₹{guest['average bill in rupees']}.", "percent": None if number else 10,
-             "message": f"Hello {{name}}, it has been a while! {'We miss you.' if number else 'Here is 10% off your next bill until {until}.'} {data['restaurant']}"}
+             "message": f"Hello {{name}}, it has been a while! {'We miss you.' if number else 'Here is 10% off your next bill until ' + data['a present is valid until'] + '.'} {data['restaurant']}"}
             for number, (key, guest) in enumerate(data["guests"].items())
         ]
     }  # fmt: skip

@@ -14,6 +14,7 @@ from kosh import restaurants
 from kosh.core.context import Context
 from kosh.counter import here
 from kosh.demo.history import insert_many, plan_as_usual, plan_for_many
+from kosh.demo.regulars import SAID
 
 WEEKS = 8
 BREAD = {"Tandoori Roti", "Butter Naan", "Garlic Naan", "Lachha Paratha", "Aloo Kulcha", "Missi Roti"}
@@ -51,10 +52,10 @@ async def _load(context: Context) -> None:
     place = await here(context)
     await plan_for_many(context.tx)
     orders = await context.tx.all(
-        "select o.id, o.business_day, o.kind, o.opened_at, o.closed_at, o.guests, coalesce(t.name, o.token, '') as place, b.served_by,"
+        "select o.id, o.business_day, o.kind, o.opened_at, o.closed_at, o.guests, coalesce(t.name, o.token, '') as place, b.served_by, c.mobile,"
         " (extract(hour from b.finished_at at time zone :zone) * 60 + extract(minute from b.finished_at at time zone :zone))::integer as minute,"
         " (select jsonb_agg(jsonb_build_array(l.dish_id, l.code, l.name, l.station, l.quantity) order by l.position) from orders.order_lines l where l.order_id = o.id) as dishes"
-        " from orders.orders o join billing.bills b on b.order_id = o.id left join floor.tables t on t.id = o.table_id"
+        " from orders.orders o join billing.bills b on b.order_id = o.id left join floor.tables t on t.id = o.table_id left join customers.customers c on c.id = o.customer_id"
         " where o.outlet_id = :outlet and o.device_id in (select id from identity.devices where name = 'Old till') and o.business_day >= :first and b.state = 'paid'"
         " order by o.opened_at, o.id",
         outlet=context.outlet, first=place.opening_day - timedelta(weeks=WEEKS), zone=place.zone,
@@ -65,6 +66,7 @@ async def _load(context: Context) -> None:
     links: list[dict[str, Any]] = []
     ratings: list[dict[str, Any]] = []
     asked: list[dict[str, Any]] = []
+    last_visits = {order.mobile: order.id for order in orders if order.mobile in SAID}
     for number, order in enumerate(orders, 1):
         busy = order.business_day.weekday() in BUSY_DAYS and order.minute >= EVENING_FROM
         kot, sent = uuid7(), order.opened_at + timedelta(minutes=5)
@@ -84,13 +86,14 @@ async def _load(context: Context) -> None:
             "asked_by": order.served_by, "is_second": False, "sent_at": sent, "finished_at": latest, "is_late": False,
         })  # fmt: skip
         links.append({"restaurant_id": context.restaurant_id, "kot_id": kot, "order_id": order.id})
-        if order.kind != "dine-in":
+        said = SAID.get(order.mobile) if last_visits.get(order.mobile) == order.id else None
+        if order.kind != "dine-in" and not said:
             continue
         slow = max(1, round(chance.gauss(11 if busy else 4, 2)))
         asked.append({"id": order.id, "at": order.closed_at - timedelta(minutes=slow)})
-        if chance.random() > RATED * (1.6 if busy else 1):
+        if chance.random() > RATED * (1.6 if busy else 1) and not said:
             continue
-        stars, reasons, words = _rating(chance, names, busy=busy, guests=order.guests or 2)
+        stars, reasons, words = said or _rating(chance, names, busy=busy, guests=order.guests or 2)
         ratings.append({
             **same, "order_id": order.id, "stars": stars, "reasons": reasons, "words": words if chance.random() < WROTE or stars < 4 else "",
             "business_day": order.business_day, "at": order.closed_at + timedelta(minutes=6), "is_public": True, "shows_name": False,

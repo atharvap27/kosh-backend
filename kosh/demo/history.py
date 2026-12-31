@@ -23,6 +23,7 @@ from kosh.billing.sums import Priced, Rules, Totals, totals
 from kosh.core.context import Context
 from kosh.core.database import Transaction
 from kosh.counter import SERVICE_GST, day, here
+from kosh.demo import regulars
 from kosh.demo.ids import demo_id
 from kosh.payments import refunds
 
@@ -73,12 +74,13 @@ class Made(NamedTuple):
 async def load_history(context: Context) -> None:
     """Once. Where somebody tried Kosh before, only the days before their first bill are filled."""
     file = json.loads(gzip.decompress(Path(__file__).with_name("history.json.gz").read_bytes()))
-    for name, rows in file["outlets"].items():
+    for number, (name, rows) in enumerate(file["outlets"].items()):
         outlet = demo_id("outlet", name)
         if await context.tx.value("select 1 from identity.devices where id = :id", id=demo_id("old till", name)):
             continue
         own = replace(context, outlet=outlet, device=demo_id("old till", name))
-        await _Outlet(own, date.fromisoformat(file["today"])).load([Past(*row) for row in rows])
+        bills = [Past(*row) for row in rows]
+        await _Outlet(own, date.fromisoformat(file["today"])).load(regulars.with_names(bills) if number == 0 else bills)
     await _visits(context)
 
 

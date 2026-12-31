@@ -1,4 +1,4 @@
-"""python -m evaluations menus [photo, real or hard] | questions [first] [last] | look-ups | ideas
+"""python -m evaluations menus [photo, real or hard] | questions [first] [last] | look-ups | ideas | messages
 
 Without a word behind it, `menus` reads only our own sample menus. `real` sends menus of real restaurants to Google, so it needs
 the owner's yes.
@@ -17,6 +17,7 @@ from uuid import UUID, uuid7
 from evaluations import menus, questions
 from kosh import ai, restaurants
 from kosh.ai import talks
+from kosh.assistant import winning
 from kosh.assistant.agent import gathering, thinking
 from kosh.assistant.asking import answer
 from kosh.assistant.lookups import look_up
@@ -150,6 +151,19 @@ async def suggest(database: Database) -> None:
         print(f"\n[{idea.kind}, {idea.area}] {idea.title}\n  {idea.reason}\n  {idea.why}", json.dumps(idea.facts | {"blocks": "", "goal": idea.goal}, ensure_ascii=False, indent=1), sep="\n")  # fmt: skip
 
 
+async def write_messages(database: Database) -> None:
+    """Prints what Kosh would write to guests who stopped coming."""
+    _, context = await _place(database)
+    async with database.transaction(TADKA) as tx:
+        context.tx = tx
+        work = await winning.prepare(context, await here(context))
+    print("Kosh reads:", json.dumps(work.data, ensure_ascii=False, indent=1))
+    written = await winning.compose(database, TADKA, work)
+    print(f"\n{len(written)} of {len(work.guests)} messages are good:")
+    for each in written:
+        print(f"\n[{each.percent or 'only words'}] {each.reason}\n  {each.message}")
+
+
 async def main(what: str, *more: str) -> None:
     database = Database(get_settings().database_url.get_secret_value(), connections=0)
     try:
@@ -167,6 +181,8 @@ async def main(what: str, *more: str) -> None:
             await ask_questions(database, first, last)
         elif what == "ideas":
             await suggest(database)
+        elif what == "messages":
+            await write_messages(database)
         elif what == "menus":
             await read_menus(database, more or SAMPLES)
         else:

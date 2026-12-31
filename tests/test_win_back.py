@@ -1,11 +1,16 @@
 """Guests who stopped coming: who they are, what Kosh writes to each of them, and what comes of it."""
 
+from datetime import timedelta
+
 import pytest
 
 from kosh.ai import stand_in
 from tests.conftest import problem
 from tests.test_customers import add, visit
 from tests.test_ideas import look, move
+from tests.test_sales import TODAY
+
+UNTIL, OTHER = (f"{day.day} {day:%B}" for day in (TODAY + timedelta(days=21), TODAY + timedelta(days=5)))
 
 
 @pytest.fixture
@@ -74,6 +79,23 @@ async def test_kosh_writes_to_guests_who_are_missing(place, office, admin):
     assert (message["message"], message["cameBack"] is not None, message["spent"]) == ("Neha, come by! 10% off.", True, 31500)  # fmt: skip
 
 
+async def test_gemini_gets_one_chance_to_correct_itself(place, office, admin, monkeypatch):
+    asked = []
+
+    def answer(data, _):
+        asked.append(data)
+        name = "{name}" if len(asked) > 1 else "you"
+        return {"messages": [{"guest": "G1", "reason": "Often here.", "percent": None, "message": f"Hello {name}!"}]}
+
+    monkeypatch.setitem(stand_in.ANSWERS, "customers.win-back", answer)
+    await came_each_week(place, admin, await add(office, agreed=True))
+    await _earlier(admin, 14)
+    await office.do("POST", "/office/invitations")
+    assert asked[1]["mistakes in your last answer"] == {"G1": ["the name is not there once"]}
+    [message] = (await office.get("/office/invitations"))["invitations"]
+    assert message["message"] == "Hello Neha!"
+
+
 async def test_only_guests_who_agreed_get_a_message(place, office, admin, words):
     asked = words()
     await came_each_week(place, admin, await add(office))
@@ -107,9 +129,10 @@ async def test_gemini_never_sees_a_name_and_learns_from_older_messages(place, of
     "message",
     [
         {"message": "Hello, no name in here."},
-        {"message": "Hello {name}, 40% off until {until}.", "percent": 40},
+        {"message": f"Hello {{name}}, 40% off until {UNTIL}.", "percent": 40},
         {"message": "Hello {name}, 15% off.", "percent": 15},
-        {"message": "Hello {name}, here is 15% off until {until}."},
+        {"message": f"Hello {{name}}, here is a present until {UNTIL}."},
+        {"message": f"Hello {{name}}, 5% off until {OTHER}.", "percent": 5},
         {"message": "Hello {name}, you came 12 times."},
         {"message": "Hello {name}, look at www.example.com"},
         {"message": "Hello {name}.", "reason": "They spent 9,999 in all."},
