@@ -6,28 +6,30 @@ from datetime import date, timedelta
 from typing import Annotated, Any
 from urllib.parse import unquote
 from uuid import UUID
+from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, Body, Header, Query
 from sqlalchemy import Row
 
-from kosh import billing, cash, customers, messaging, orders, promote
+from kosh import ai, billing, cash, customers, messaging, orders, promote
 from kosh.api import customer_shapes as shape
 from kosh.api.access import office_right
 from kosh.api.bill_shapes import Due
 from kosh.api.routing import changes, reads
-from kosh.assistant import advice
-from kosh.core import audit, sheets
+from kosh.assistant import advice, winning
+from kosh.core import audit, redis, sheets
 from kosh.core.context import Context
 from kosh.core.problems import not_found, refused
 from kosh.core.times import milliseconds
 from kosh.counter import forgetting, here, paying
 from kosh.counter.bills import long_place
-from kosh.customers import contacts, feedback, people
+from kosh.customers import contacts, feedback, invitations, people
 from kosh.payments import Proof
 
 router = APIRouter()
 may_manage = office_right("customers.manage")
 MOST_SHOWN = 500
+BEST = 5
 FEEDBACK_DAYS = 30
 
 
@@ -73,6 +75,30 @@ async def get_customers(
             all=len(groups), regular=groups.count("Regular"), away=groups.count("Not seen lately"), new=groups.count("New")
         ),
         owing=[shape.Owing(**row._asdict()) for row in await people.owing(context)],
+    )  # fmt: skip
+
+
+@router.get("/office/customers/overview")
+@reads(may_manage)
+async def get_customer_overview(context: Context) -> shape.CustomerOverview:
+    place = await here(context)
+    everyone = await people.everyone(context, place.zone, place.day)
+    first = place.day.replace(day=1)
+    came = [row for row in everyone if row.last_visit and row.last_visit >= first]
+    new = [row for row in came if row.since >= first]
+    points, rules = sum(row.points for row in everyone), await customers.loyalty(context)
+    missing = await winning.missing(context, place)
+
+    def best(worth: Callable[[Row[Any]], int]) -> list[shape.Guest]:
+        rows = sorted((row for row in everyone if worth(row) > 0), key=worth, reverse=True)[:BEST]
+        return [shape.Guest(id=row.id, name=row.name, visits=row.visits, amount=row.spent) for row in rows]
+
+    return shape.CustomerOverview(
+        known=len(everyone), came_this_month=len(came), came_back=len(came) - len(new), new_this_month=len(new),
+        points=points, points_worth=points * 100 // rules.points_for_rupee,
+        top_spenders=best(lambda row: row.spent), most_visits=best(lambda row: row.visits),
+        missing=len(missing), missing_agreed=sum(each.row.agreed for each in missing), missing_a_month=sum(each.a_month for each in missing),
+        messages_waiting=sum(row.state == "waiting" for row in await invitations.every(context)),
     )  # fmt: skip
 
 
@@ -161,6 +187,60 @@ async def write_to_customer(context: Context, customer: UUID, body: shape.Custom
     await messaging.write_down(context, "personal", customer, known.mobile, body.text)
     await audit.note(context, "customer.message", subject=customer)
     return False
+
+
+# ---------- messages to guests who stopped coming
+@router.get("/office/invitations")
+@reads(may_manage)
+async def get_invitations(context: Context) -> shape.Invitations:
+    place = await here(context)
+    missing, run = await winning.missing(context, place), await invitations.last_run(context)
+    return shape.Invitations(
+        invitations=[
+            shape.Invitation(
+                id=row.id, customer=row.customer_id, name=row.name, mobile=row.mobile, visits=row.visits, reason=row.reason, percent=row.percent,
+                message=winning.shown(row), state=row.state, sent_on=row.decided_at.astimezone(ZoneInfo(place.zone)).date() if row.decided_at else None,
+                came_back=row.came_back, spent=row.spent or 0,
+            )
+            for row in await invitations.every(context)
+        ],
+        is_writing=run is not None and run.is_running, problem=run.problem if run else None,
+        missing=len(missing), missing_agreed=sum(each.row.agreed for each in missing),
+    )  # fmt: skip
+
+
+@router.post("/office/invitations", status_code=204)
+@changes(may_manage)
+async def write_invitations(context: Context) -> None:
+    """Kosh writes in the background, which takes up to a minute."""
+    ai.check_connected()
+    await redis.limit(f"win-back:{context.restaurant_id}", 5, 86_400, "Kosh wrote often enough today. It can write again tomorrow.")  # fmt: skip
+    if not await winning.ask(context):
+        raise refused("Kosh is writing already.")
+
+
+@router.put("/office/invitations/{invitation}", status_code=204)
+@changes(may_manage)
+async def change_invitation(context: Context, invitation: UUID, body: shape.InvitationText) -> None:
+    await invitations.reword(context, invitation, body.message)
+    context.changed("customers")
+
+
+@router.post("/office/invitations/{invitation}/sent", status_code=204)
+@changes(may_manage)
+async def invitation_sent(context: Context, invitation: UUID) -> None:
+    """The owner opened it in their own WhatsApp. The till shows the present from now on."""
+    row = await invitations.decide(context, invitation, "sent")
+    known = await customers.get(context, row.customer_id)
+    await audit.note(context, "customer.invited", subject=row.customer_id, after={"name": known.name})
+    context.changed("customers", "bills")
+
+
+@router.delete("/office/invitations/{invitation}", status_code=204)
+@changes(may_manage)
+async def refuse_invitation(context: Context, invitation: UUID) -> None:
+    await invitations.decide(context, invitation, "refused")
+    context.changed("customers")
 
 
 # ---------- groups

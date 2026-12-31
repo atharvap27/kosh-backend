@@ -159,7 +159,7 @@ OFFICE_PATHS = {
     "/api/office/add-ons/{add_on}": {"name": "Mine now", "hindi": "", "price": 1, "dishes": []}, "/api/office/customers/{customer}": A_CUSTOMER,
     "/api/office/customers/{customer}/note": {"note": "x"}, "/api/office/customers/{customer}/consent": {"agreed": True},
     "/api/office/customers/{customer}/messages": {"text": "Hello"}, "/api/office/customers/{customer}/dues/payments": {"way": "upi", "amount": 100}, "/api/office/customer-groups/{group}": {},
-    "/api/office/feedback/{bill}/hidden": {"why": "insults"},
+    "/api/office/feedback/{bill}/hidden": {"why": "insults"}, "/api/office/invitations/{invitation}": {"message": "x"}, "/api/office/invitations/{invitation}/sent": {},
     "/api/office/stock/{item}": {}, "/api/office/stock/{item}/adjust": {"thereIs": 1, "reason": "x"}, "/api/office/stock-count/lines/{item}": {"counted": 1, "reason": ""},
     "/api/office/recipes/{dish}": {"ingredients": [A_PART]}, "/api/office/suppliers/{supplier}": A_SUPPLIER,
     "/api/office/suppliers/{supplier}/payments": {"amount": 1, "how": "upi", "reference": ""}, "/api/office/purchase-orders/{order}": AN_ORDER,
@@ -285,6 +285,14 @@ async def test_the_back_office_does_not_find_things_of_others(place, other_resta
             bill=bill["id"],
         )  # fmt: skip
 
+    ids["invitation"] = str(uuid.uuid4())
+    async with database.transaction(await _restaurant_id(database, other_restaurant)) as tx:
+        await tx.run(
+            "insert into customers.invitations (id, restaurant_id, customer_id, reason, message, valid_until)"
+            " select :id, restaurant_id, id, 'x', 'Hello {name}', current_date from customers.customers limit 1",
+            id=ids["invitation"],
+        )
+
     ids["supplier"], ids["item"], ids["order"] = (str(uuid.uuid4()) for _ in range(3))
     await office.do("PUT", f"/office/suppliers/{ids['supplier']}", A_SUPPLIER | {"name": "Mandi"})
     item = {"id": ids["item"], "name": "Rice", "unit": "kg", "kind": "Other", "place": "Bar", "quantity": 1000, "price": 100, "supplierId": ids["supplier"]}  # fmt: skip
@@ -397,6 +405,7 @@ async def test_only_the_right_app_gets_in(restaurant, app, browser):
         "conversation",
         "turn",
         "idea",
+        "invitation",
         "lesson",
         "offer",
         "wording",

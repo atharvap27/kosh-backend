@@ -117,7 +117,7 @@ def _for_guest(bill: Bill) -> Bill:
     """Dishes that the kitchen has, without what staff write to each other and without anyone's number or points."""
     first = bill.customer.name.split(" ")[0] if bill.customer else ""
     customer = bill.customer and bill.customer.model_copy(
-        update={"mobile": "", "name": first, "visits": 0, "last_visit": None, "likes": None, "points": 0}
+        update={"mobile": "", "name": first, "visits": 0, "last_visit": None, "likes": None, "points": 0, "offer": None}
     )
     return bill.model_copy(
         update={

@@ -11,3 +11,4 @@ depends_on = None
 def upgrade() -> None:
     run_file("0012_ask_a_manager.sql")
     run_file("0012_thinking.sql")
+    run_file("0012_invitations.sql")

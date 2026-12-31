@@ -24,6 +24,10 @@ SHOWN = (
     " (select l.name from billing.bills b join billing.bill_lines l on l.bill_id = b.id where b.customer_id = c.id"
     " and b.state in ('paid', 'on-account') group by l.name having count(distinct b.id) > 1"
     " order by count(distinct b.id) desc, l.name limit 1) as favourite,"
+    # What the owner promised them, so that the cashier takes it off the bill.
+    " (select i.percent || '% off until ' || to_char(i.valid_until, 'FMDD FMMonth') from customers.invitations i"
+    " where i.customer_id = c.id and i.state = 'sent' and i.percent is not null and i.valid_until >= current_date"
+    " order by i.decided_at desc limit 1) as offer,"
     " (select coalesce(sum(p.points), 0) from customers.points_entries p where p.customer_id = c.id) as points"
     " from customers.customers c cross join lateral (select count(*) as ever, min(b.business_day) as first_day,"
     "  count(*) filter (where b.business_day > current_date - 90) as recent"

@@ -21,7 +21,7 @@ from kosh.orders import Order
 def customer(row: Row[Any]) -> shape.Customer:
     return shape.Customer(
         id=row.id, mobile=row.mobile, name=row.name, visits=row.visits, last_visit=milliseconds(row.last_visit_at),
-        likes=", ".join(filter(None, (row.favourite, row.note))) or None, group=row.group_name, points=row.points,
+        likes=", ".join(filter(None, (row.favourite, row.note))) or None, group=row.group_name, points=row.points, offer=row.offer,
     )  # fmt: skip
 
 

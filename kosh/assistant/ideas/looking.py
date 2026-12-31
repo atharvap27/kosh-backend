@@ -7,7 +7,7 @@ import structlog
 
 from kosh import ai
 from kosh.ai import briefings, ideas
-from kosh.assistant import advice
+from kosh.assistant import advice, winning
 from kosh.assistant.agent import gathering, learning, thinking
 from kosh.assistant.ideas import finding, offers
 from kosh.core.context import Context
@@ -54,6 +54,8 @@ async def look(database: Database, restaurant: UUID, outlet: UUID) -> int:
         await ideas.looked(context, day - timedelta(days=1) if again else day)
         if problem:
             await ideas.look_failed(context, problem)
+        elif ai.is_connected():
+            await winning.ask_each_week(context, day)
         context.changed("ideas")
     await context.after_saving()
     return len(thoughts.ideas)

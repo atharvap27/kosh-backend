@@ -115,9 +115,21 @@ def _suggest(data: Data, _: Sequence[File]) -> dict[str, object]:
     }  # fmt: skip
 
 
+def _win_back(data: Data, _: Sequence[File]) -> dict[str, object]:
+    """The first guest gets a present, the others only words."""
+    return {
+        "messages": [
+            {"guest": key, "reason": f"{guest['visits so far']} visits so far, and a usual bill of ₹{guest['average bill in rupees']}.", "percent": None if number else 10,
+             "message": f"Hello {{name}}, it has been a while! {'We miss you.' if number else 'Here is 10% off your next bill until {until}.'} {data['restaurant']}"}
+            for number, (key, guest) in enumerate(data["guests"].items())
+        ]
+    }  # fmt: skip
+
+
 ANSWERS: dict[str, Callable[[Data, Sequence[File]], Mapping[str, object]]] = {
     "menu.page": _menu_page, "ask.choose": _choose, "ask.write": _write, "post.words": _post,
     "feedback.words": lambda data, _: {"summary": data["summary"], "steps": data["steps"]},
+    "customers.win-back": _win_back,
     "agent.look": lambda *_: {"noticed": [], "lookups": []}, "agent.suggest": _suggest,
 }  # fmt: skip
 

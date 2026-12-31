@@ -33,6 +33,8 @@ class Customer(Shape):
     likes: str | None
     group: str | None
     points: int
+    # What the owner promised in a message, such as "10% off until 14 January".
+    offer: str | None
 
 
 class CustomerNumber(Shape):

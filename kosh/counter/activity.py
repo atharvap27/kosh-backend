@@ -132,6 +132,7 @@ WORDS: dict[str, tuple[Group, Callable[[Line], str]]] = {
     "dish.added": ("prices", lambda line: f"New dish: {line.after['dish']}"),
     "dish.removed": ("prices", lambda line: f"Removed the dish {line.before['dish']}"),
     "menu.imported": ("prices", _imported),
+    "customer.invited": ("other", lambda line: f"Invited back {line.after['name']}"),
     "idea.approved": ("other", lambda line: f"Approved the idea: {line.after['title']}"),
     "idea.stopped": ("other", lambda line: f"Stopped the idea: {line.after['title']}"),
     "access.given": ("people", lambda line: f"{line.person} can open the Back office"),
