@@ -182,6 +182,8 @@ WITHOUT_OWN_ID = {
     "/api/office/pay/{month}/approve": "the same",
     # test_staff.py tries this one, and the other addresses for staff, with people of another restaurant.
     "/api/office/pay/{month}/paid": "the same",
+    "/api/office/pay/{month}/days": "the same",
+    "/api/office/banks/{ifsc}": "a branch of a bank, the same for everyone",
     "/api/office/pay/{month}/exports": "the same",
     "/api/office/pay/{month}/overtime": "the same",
     "/api/tables/{table}/seat": "a name such as T1, looked up in the own outlet",
@@ -352,6 +354,7 @@ async def test_only_the_right_app_gets_in(restaurant, app, browser):
         "device": str(uuid.uuid4()),
         "dish": str(uuid.uuid4()),
         "step": "menu",
+        "ifsc": "HDFC0000123",
         "table": "T1",
         "number": 1,
         "code": 1,
@@ -427,6 +430,8 @@ async def test_only_the_right_app_gets_in(restaurant, app, browser):
         "/api/office/attendance": {"day": str(TODAY), "marks": {ids["person"]: "present"}}, "/api/office/shifts": {"person": ids["person"], "day": str(TODAY), "shift": "day"},
         "/api/office/pay/{month}/paid": {"people": [ids["person"]], "paid": True}, "/api/office/pay/{month}/exports": {"format": "excel"},
         "/api/office/pay/{month}/overtime": {"person": ids["person"], "minutes": 60},
+        "/api/office/pay/{month}/days": {"days": [{"person": ids["person"], "day": str(TODAY), "mark": "present"}]},
+        "/api/office/razorpay": {"keyId": "rzp_test_Abcdefgh", "secret": "0123456789"}, "/api/setup/payments": {"upiId": "", "googleLink": ""},
         "/api/office/advances": {"person": ids["person"], "amount": 100},
         "/api/office/sales-export/send": {"from": str(TODAY), "to": str(TODAY)}, "/api/office/exports": {"what": "bills", "from": "2026-01-01", "to": "2026-01-01", "format": "excel", "sheets": []},
     }  # fmt: skip

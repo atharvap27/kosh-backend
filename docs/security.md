@@ -125,6 +125,15 @@ This was my own check. A second person has to do one before real customers (sect
 
 **New versions of the Windows apps** come by themselves from the public releases of `kosh-backend` on GitHub, as soon as you publish the first one. An app installs only a file that is signed with the key on the owner's laptop, and only a newer version than its own. It waits until nobody works and nothing waits to be sent. `shared/windows/try-update.mjs` in `kosh-frontend` tests this with a real installation, also with a file that someone changed.
 
+**Keys and bank accounts that restaurants enter:**
+
+- The secret of a Razorpay account and the bank accounts of the staff are encrypted before they reach the database (AES-256, with a key made from `KOSH_SECRET_KEY`). Each one can only be opened for the restaurant and person it belongs to, so a copied row is worthless somewhere else. If you change `KOSH_SECRET_KEY`, they cannot be read any more and have to be entered again.
+- The secret never comes back to a browser. The Back office shows only the Key ID.
+- Kosh asks Razorpay whether the keys work before it saves them, at most 10 times an hour.
+- Live keys are refused while `KOSH_SAMPLE_DATA_ONLY` is on. The test keys in the server's settings work only for the sample restaurant. All others use their own.
+- Only the owner can read or change where a salary goes. "Who did what" says that it changed, never the numbers.
+- To show the name of a bank, the server asks `ifsc.razorpay.com` for the branch. It sends only the IFSC code.
+
 ## 8. AI
 
 - Dish names, notes, guest messages, files and photos go to Gemini marked as **data, never as instructions**. Even if a text fooled it, Gemini has no tool that can change, send or pay anything. It can only read, or prepare something for you to approve.
@@ -162,6 +171,7 @@ India's privacy law (DPDP) makes the restaurant responsible and Kosh its helper.
 |---|---|
 | Bills, payments, credit notes, day reports, who did what, proof of consent | 72 months from the date the year's GST return is due |
 | Orders without a bill, kitchen tickets, stock movements, attendance, ratings, customers who no longer come | 24 months after the last use |
+| Where the salary of someone who left goes | 90 days |
 | Messages that were sent | 12 months |
 | Imported files, Ask Kosh questions, technical records | 30 days |
 | Sign-in codes | 1 day |

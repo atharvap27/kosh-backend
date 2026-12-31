@@ -3,10 +3,22 @@
 from typing import Annotated, Literal
 from uuid import UUID
 
-from pydantic import Field, StringConstraints
+from pydantic import Field, SecretStr, StringConstraints
 
 from kosh.api.bill_shapes import Bill
-from kosh.api.shapes import GstOnFood, Line, Name, OptionalGstin, OptionalMobile, Paise, Shape, Text
+from kosh.api.shapes import (
+    ConnectedRazorpay,
+    GoogleLink,
+    GstOnFood,
+    Line,
+    Name,
+    OptionalGstin,
+    OptionalMobile,
+    OptionalUpiId,
+    Paise,
+    Shape,
+    Text,
+)  # fmt: skip
 
 type Days = Literal["Every day", "Monday to Thursday", "Friday to Sunday", "Monday to Friday", "Saturday and Sunday"]
 type PaymentWay = Literal["upi", "cash", "card", "online", "later"]
@@ -22,7 +34,7 @@ class HoursRow(Shape):
     pickup: Time
 
 
-class OutletSettings(Shape):
+class OutletChange(Shape):
     name: Name
     phone: Line
     address: Text
@@ -31,6 +43,12 @@ class OutletSettings(Shape):
     hours: Annotated[list[HoursRow], Field(min_length=1, max_length=2)]
     # Null follows the opening hours.
     day_ends_at: Time | None
+    # Null keeps it.
+    google_link: GoogleLink | None = None
+
+
+class OutletSettings(OutletChange):
+    google_link: str
 
 
 class OutletPage(Shape):
@@ -95,7 +113,7 @@ class Printers(Shape):
 # ---------- payments
 class PaymentSettings(Shape):
     on: dict[PaymentWay, bool]
-    upi_id: Annotated[str, Field(pattern=r"^([\w.-]{2,}@[A-Za-z][A-Za-z0-9]+)?$", max_length=80)]
+    upi_id: OptionalUpiId
     opening_cash: Paise
     # In percent.
     online_charge: Annotated[float, Field(ge=0, le=5)]
@@ -111,6 +129,14 @@ class PaymentPage(Shape):
     has_pin: bool
     # Whether guests can pay online at all: with Razorpay, or only as a trial.
     online: Literal["razorpay", "simulated", "none"]
+    # No real money moves.
+    is_test: bool
+    razorpay: ConnectedRazorpay | None
+
+
+class RazorpayKeys(Shape):
+    key_id: Annotated[str, StringConstraints(strip_whitespace=True, pattern=r"^rzp_(test|live)_\w{6,40}$")]
+    secret: Annotated[SecretStr, Field(min_length=10, max_length=100)]
 
 
 # ---------- the plan

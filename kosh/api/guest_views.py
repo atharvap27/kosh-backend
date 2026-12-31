@@ -58,6 +58,7 @@ def restaurant(now: Restaurant) -> shape.GuestRestaurant:
             times=[milliseconds(each) for each in now.pickup.times],
         ),
         rating=shape.Average(guests=now.rated[0], stars=now.rated[1]) if now.rated[0] else None,
+        google_link=now.google_link or None,
     )  # fmt: skip
 
 

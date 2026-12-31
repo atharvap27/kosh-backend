@@ -127,11 +127,13 @@ async def get_pay(context: Context, month: Month) -> shape.PayMonth:
                 base=slip.base, days_paid=slip.half_days / 2, days_in_month=staff.last_of(first).day,
                 overtime_hours=round(slip.overtime_minutes / 60, 2), overtime=slip.overtime, advance=slip.advance,
                 advance_on=slip.advance_on, tips=slip.tips, tip_bills=slip.tip_bills, to_pay=slip.to_pay, paid=slip.is_paid,
+                salary=shape.Salary.model_validate(slip, from_attributes=True) if slip.paid_on else None,
             )
             for slip in slips
         ],
         approved_at=approved and milliseconds(approved), restaurant=place.details.name,
         place=f"{place.details.outlet}, {place.details.city}",
+        unmarked=[shape.UnmarkedDay(person=worker.id, name=worker.name, day=day) for worker, day in await team.unmarked(context, first)],
     )  # fmt: skip
 
 
@@ -150,7 +152,15 @@ async def approve_pay(context: Context, month: Month) -> None:
 @router.put("/office/pay/{month}/paid", status_code=204)
 @changes(sees_pay)
 async def mark_paid(context: Context, month: Month, body: shape.PaidPeople) -> None:
-    await team.mark_paid(context, _first(month), body.people, paid=body.paid)
+    salary = pay.Salary(**body.salary.model_dump()) if body.salary else None
+    await team.mark_paid(context, _first(month), body.people, salary, paid=body.paid)
+
+
+@router.put("/office/pay/{month}/days", status_code=204)
+@changes(sees_pay)
+async def decide_days(context: Context, month: Month, body: shape.DecidedDays) -> None:
+    """Days that nobody marked, before the pay is approved. A day that someone marked meanwhile stays."""
+    await team.fill_in(context, _first(month), [(each.person, each.day, each.mark) for each in body.days])
 
 
 @router.post("/office/pay/{month}/exports", status_code=204)

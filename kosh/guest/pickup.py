@@ -14,7 +14,7 @@ from kosh.counter.bills import Choice
 from kosh.guest import Restaurant, check_takes_orders, is_same_order, new_request, no
 from kosh.orders import requests
 from kosh.orders.requests import Request
-from kosh.payments import gateway
+from kosh.payments import accounts, gateway
 
 MOST_WAITING = 3
 # Someone who took their time at the checkout may still have the first time on the screen.
@@ -92,7 +92,8 @@ class Asked:
     expires: datetime
     their_order: str
     amount: int
-    is_razorpay: bool
+    # Of the account that gets the money. Empty with the stand-in.
+    key_id: str
 
 
 async def ask_for_money(context: Context, number: str) -> Asked:
@@ -102,11 +103,10 @@ async def ask_for_money(context: Context, number: str) -> Asked:
         raise not_found("This order")
     if request.state != "draft":
         raise refused("This order is already placed.")
-    asked, key, expires = await payments.ask(context, None, "upi", request.total, f"Order {number}", request.id)
-    row = await payments.request_of(context, asked)
-    if row is None:
-        raise RuntimeError("The payment request was just made")
-    return Asked(asked, f"/api/pay/{key}", expires, row.provider_order_id, row.amount, row.provider == "razorpay")
+    asked = await payments.ask(context, None, "upi", request.total, f"Order {number}", request.id)
+    if asked.key is None or asked.their_order is None:
+        raise refused("This restaurant does not take online payments.")
+    return Asked(asked.request, f"/api/pay/{asked.key}", asked.expires, asked.their_order, request.total, asked.key_id)
 
 
 async def state_of(context: Context, payment_request: UUID, *, at_once: bool = False) -> str:
@@ -124,7 +124,8 @@ async def state_of(context: Context, payment_request: UUID, *, at_once: bool = F
 async def checked_out(context: Context, payment_request: UUID, their_payment: str, signature: str) -> str:
     """Razorpay Checkout told the browser that it is done. First its signature, then Razorpay itself has to agree."""
     row = await payments.request_of(context, payment_request)
-    if row is None or not gateway.is_signed(row.provider_order_id, their_payment, signature):
+    account = await accounts.of_request(context, row) if row else None
+    if not row or not account or not gateway.is_signed(account, row.provider_order_id, their_payment, signature):
         raise Problem(400, "wrong-signature", "This did not come from Razorpay.")
     return await state_of(context, payment_request, at_once=True)
 

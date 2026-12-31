@@ -202,6 +202,7 @@ The pickup website must know its restaurant. Online and on the laptop there is o
 | `readMenu` | `POST /office/menu/import/files`, then follows its progress. The clear dishes are saved at once, the others wait | owner | setup |
 | `saveUnsureDishes`, `addSetupDish`, `removeSetupDish` | `POST /setup/dishes/checked`, `POST` and `DELETE /setup/dishes` | owner | setup, menu |
 | `addDishes`, `unsureReasons`, `getSampleSheet` | Stays in the app: helpers and an example file | | |
+| `saveSetupPayments` (new) | `PUT /setup/payments`: UPI ID and Google link, both can be empty | owner | setup, settings, outlets, day |
 | `getTableQrCodes` | `POST /tables/qr-codes` gives the codes, the app draws the four designs and packs the ZIP or the PDF | owner | tables |
 | `getPairingCode`, `newPairingCode` | `GET` and `POST /pairing-code` | owner | devices |
 | `testPrint`, `searchPrinter` | `POST /printers/{id}/test`, `/search` | owner | devices |
@@ -271,6 +272,7 @@ A supplier's order becomes "confirmed" only when someone says so. Nobody confirm
 |---|---|---|---|
 | `getPeople` | `GET /office/people`. Pay is only in it for people with the right *pay* | office: roster | staff |
 | `saveStaff`, `removeStaff`, `setPin` | `PUT` (also the day someone joined) and `DELETE /people/{id}`, `PUT /people/{id}/pin` | owner | staff |
+| `getSalaryAccounts`, `getBranch` (new) | `GET /office/salary-accounts`, `GET /office/banks/{ifsc}`: where the pay of each person goes, and the name of a bank. `saveStaff` changes it | owner | staff |
 | `setOfficeAccess` (new) | `PUT /people/{id}/office-access`: the manager switch. Off signs the manager out at once | owner | staff, session |
 | `getActivity` (new) | `GET /office/activity`: who did what | owner | office |
 | `getAttendance`, `markAttendance` | `GET` and `PUT /office/attendance` | office: roster | staff |
@@ -278,6 +280,7 @@ A supplier's order becomes "confirmed" only when someone says so. Nobody confirm
 | `copyLastWeek`, `publishRoster` | `POST /office/rosters/{monday}/copy`, `/publish` | office: roster | staff, messages |
 | `getPay` | `GET /office/pay/{month}` | office: pay | staff |
 | `approvePay`, `markPaid`, `giveAdvance` | `POST /office/pay/{month}/approve`, `PUT .../paid`, `POST /office/advances` | office: pay | staff |
+| `decideDays` (new) | `PUT /office/pay/{month}/days`: the days of `getPay` that nobody marked, before the pay is approved | office: pay | staff |
 | `setOvertime` (new) | `PUT /office/pay/{month}/overtime`: the hours of one person in the whole month, until the pay is approved | office: pay | staff |
 | `exportPay`, `getBankFile` | The app makes the files. `POST /office/pay/{month}/exports` writes down who did it | office: pay | none |
 | `getPayslip`, `sendPayslip` | From `GET /office/pay/{month}`, `POST .../payslips/{person}/send` | office: pay | messages |
@@ -340,12 +343,13 @@ All are for the owner. All writes send the topic `settings` or `devices`.
 
 | Function | Endpoint |
 |---|---|
-| `getOutletSettings`, `saveOutletSettings` | `GET` and `PUT /office/settings/outlet`, now with "Business day ends at" |
+| `getOutletSettings`, `saveOutletSettings` | `GET` and `PUT /office/settings/outlet`, now with "Business day ends at" and the Google review link |
 | `getBillSettings`, `saveBillSettings`, `printSampleBill` | `GET` and `PUT /office/settings/bill`, `GET .../sample`: a PDF |
 | `getDevices`, `removeDevice` | `GET /office/devices` and `/office/printers`, `DELETE /office/devices/{id}`: signs it out at once. What is still waiting on it comes in phase 7 ([security.md](security.md), section 4) |
 | `setPairingApp` | `PUT /pairing-code/app` |
 | `addPrinter`, `testOfficePrinter` | `POST /office/printers`, `GET .../{id}/test`: a PDF, until a real printer is connected. `DELETE .../{id}` removes one |
 | `getPaymentSettings`, `savePaymentSettings` | `GET` and `PUT /office/settings/payments`, now with the accountant's number, and whether online payments are a test |
+| `connectRazorpay`, `disconnectRazorpay` (new) | `PUT` and `DELETE /office/razorpay`. Asks Razorpay first whether the keys work. The secret is never sent back |
 | `setOwnerPin` (new) | `PUT /office/pin`. Only "has a PIN" is ever sent back |
 | `getApps`, `setAppConnected` | Stays in the app: nothing real to connect in v1, so the page says "Not available yet" |
 | `getPlan`, `changePlan` | `GET` and `PUT /office/plan`. No money is taken in v1, so there are no bills and no `getPlanBill` |

@@ -467,6 +467,15 @@ async def test_what_the_phone_says_about_money_and_time_does_not_count(guests, p
     await problem(await guest.ask("POST", "/guest/pickup/drafts", wish | {"mobile": "9800000001"}))
 
 
+async def test_guests_are_shown_the_way_to_google(guests, place):
+    office, phone = place.restaurant.office, await guests.sit()
+    assert (await phone.get("/guest/restaurant"))["googleLink"] is None
+    settings = (await office.get("/office/settings/outlet"))["settings"]
+    link = "https://g.page/r/tadka-house/review"
+    await office.do("PUT", "/office/settings/outlet", settings | {"googleLink": link})
+    assert (await phone.get("/guest/restaurant"))["googleLink"] == link
+
+
 async def test_the_browser_cannot_say_that_it_paid(guests):
     guest = guests.browser("guest")
     number = await guest.do("POST", "/guest/pickup/drafts", await guests.wish(guest, "Dal"))

@@ -4,7 +4,7 @@ from datetime import date
 from typing import Annotated, Literal
 from uuid import UUID
 
-from pydantic import Field
+from pydantic import Field, StringConstraints
 
 from kosh.api.shapes import Mark, Paise, Person, Shape
 
@@ -48,6 +48,17 @@ class ShiftChange(Shape):
     shift: Shift
 
 
+class Salary(Shape):
+    """How a salary was paid. Kosh writes it down, and moves no money."""
+
+    # The days that it is for.
+    paid_from: date
+    paid_to: date
+    paid_on: date
+    paid_by: Literal["bank", "upi", "cash"]
+    paid_reference: Annotated[str, StringConstraints(strip_whitespace=True, max_length=60)] = ""
+
+
 class PayLine(Shape):
     # With the pay that this month was calculated with.
     person: Person
@@ -62,6 +73,14 @@ class PayLine(Shape):
     tip_bills: int
     to_pay: int
     paid: bool
+    # Null if it was marked as paid without details.
+    salary: Salary | None
+
+
+class UnmarkedDay(Shape):
+    person: UUID
+    name: str
+    day: date
 
 
 class PayMonth(Shape):
@@ -70,11 +89,24 @@ class PayMonth(Shape):
     # For the payslips.
     restaurant: str
     place: str
+    # Days of a month that is over, on which nobody marked someone and they did not sign in.
+    unmarked: list[UnmarkedDay]
 
 
 class PaidPeople(Shape):
     people: Annotated[list[UUID], Field(min_length=1, max_length=500)]
     paid: bool
+    salary: Salary | None = None
+
+
+class DecidedDay(Shape):
+    person: UUID
+    day: date
+    mark: Mark
+
+
+class DecidedDays(Shape):
+    days: Annotated[list[DecidedDay], Field(min_length=1, max_length=20_000)]
 
 
 class NewAdvance(Shape):

@@ -148,7 +148,7 @@ A Z report is saved as closed and never worked out again. Bills that come later 
 - The view `billing.sales_entries` is the "sales of a period" of section 7. A bill adds to its day, a credit note takes away from the day it was made. The database refuses credit notes that add up to more than the bill.
 - An owner is also a row in `identity.people`, so "Who did what", refunds and a PIN at the till work the same for everyone.
 - Deleted categories are kept (`archived_at`), because old sales still belong to them.
-- `payment_accounts` and `station_printers` were not needed: Razorpay has one account per server in v1, and a printer names its station itself.
+- `station_printers` was not needed: a printer names its station itself. `payment_accounts` came later, with migration 0011.
 
 **Changed while building phase 5:**
 
@@ -172,6 +172,14 @@ A Z report is saved as closed and never worked out again. Bills that come later 
 - `staff.tips` says whom each tip belongs to, and with which month's pay it comes. It only grows: a void bill adds a line below zero. If that month is approved already, the tip comes with the next one. `payslips` keeps the sum and the number of bills.
 - `customers.feedback` has one rating for each bill. Only fewer than 4 stars can have reasons.
 - `ai.advice` holds what Gemini wrote about the last ratings of an outlet, together with a fingerprint of the facts. With new facts it no longer counts, and the page shows our own words until Gemini has written again.
+
+**Added with own accounts** (migration 0011):
+
+- `payments.payment_accounts` holds the restaurant's own Razorpay keys. The secret is encrypted. An account that is no longer used gets an end and loses its secret, and only one can be open. `payment_requests.account_id` says through which account the money came, so a refund goes back through the same one.
+- `restaurants.outlets.google_link` is the page where guests can write a review.
+- `staff.salary_accounts` says how each person gets the pay: bank, UPI or cash. The numbers are one encrypted field, so nobody can search them.
+- `staff.payslips` also keeps for which days, when, how and with which reference a salary was paid.
+- The setup has a sixth step, `payments`. Restaurants that had finished the step for staff do not have to go back.
 
 **Added with the page of ratings** (migration 0010), all in `customers.feedback`:
 

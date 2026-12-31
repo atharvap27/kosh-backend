@@ -15,7 +15,7 @@ from kosh.core.problems import not_found, refused
 from kosh.core.words import money
 from kosh.counter import Here, here
 from kosh.identity import people
-from kosh.staff import pay
+from kosh.staff import pay, salaries
 
 SHIFTS = {"day": "11 am to 7 pm", "evening": "4 pm to 12 midnight", "off": "off"}
 type Member = Row[Any]
@@ -42,6 +42,11 @@ async def set_pay(context: Context, person: UUID, monthly_pay: int, overtime_pay
         await audit.note(
             context, "person.pay", subject=person, after={"monthly": monthly_pay, "overtime": overtime_pay}
         )
+
+
+async def set_salary_account(context: Context, person: UUID, wanted: salaries.SalaryAccount) -> None:
+    if await salaries.save(context, person, wanted):
+        await audit.note(context, "person.salary", subject=person, after={"way": wanted.way})
 
 
 async def set_joined(context: Context, person: UUID, day: date) -> None:
@@ -147,6 +152,23 @@ async def pay_of(context: Context, month: date) -> tuple[Sequence[Member], list[
     return team, slips
 
 
+async def unmarked(context: Context, month: date) -> list[tuple[pay.Worker, date]]:
+    """Days that count as worked although nobody says so."""
+    place = await here(context)
+    return await pay.unmarked(context, workers(await members(context, place, month)), month, place.opening_day)
+
+
+async def fill_in(context: Context, month: date, marks: Sequence[tuple[UUID, date, staff.Mark]]) -> None:
+    """What someone decided about these days before they approve the pay."""
+    if await staff.approved_at(context, month):
+        raise refused(f"Pay for {staff.month_text(month)} is approved, so its days are locked.")
+    still = {(worker.id, day) for worker, day in await unmarked(context, month)}
+    if filled := await staff.fill_in(context, [each for each in marks if each[:2] in still]):
+        after = {"month": staff.month_text(month), "days": filled}
+        await audit.note(context, "attendance.filled", after=dict(after))
+        context.changed("staff")
+
+
 async def approve_pay(context: Context, month: date) -> None:
     place = await here(context)
     team = await members(context, place, month)
@@ -181,8 +203,12 @@ async def _send_slip(context: Context, row: Member, slip: pay.Slip, month: date)
     await _write_to(context, "payslip", row, f"{text}.")
 
 
-async def mark_paid(context: Context, month: date, persons: Sequence[UUID], *, paid: bool) -> None:
-    if changed := await pay.mark_paid(context, month, persons, paid=paid):
+async def mark_paid(
+    context: Context, month: date, persons: Sequence[UUID], salary: pay.Salary | None, *, paid: bool
+) -> None:
+    if salary and salary.paid_on > (await here(context)).calendar_day:
+        raise refused("This day is still to come.")
+    if changed := await pay.mark_paid(context, month, persons, salary if paid else None, paid=paid):
         after = {"month": staff.month_text(month), "people": len(changed), "as": "paid" if paid else "not paid"}
         await audit.note(context, "pay.paid", after=after)
         context.changed("staff")

@@ -17,9 +17,30 @@ async def test_a_new_restaurant_starts_empty_and_is_set_up(restaurant):
     assert (owner["restaurant"], owner["outlet"], owner["stepsLeft"]) == (
         "Tadka Two",
         "Baner",
-        ["menu", "tables", "devices", "staff"],
+        ["menu", "tables", "devices", "staff", "payments"],
     )
     assert (await office.get("/setup"))["details"] == details
+
+
+async def test_how_guests_pay_is_the_last_step_and_may_stay_empty(restaurant):
+    office = restaurant.office
+    assert (await office.get("/setup"))["payments"] == {"upiId": "", "googleLink": "", "razorpay": None}
+    link = "https://g.page/r/coconut-leaf/review"
+    await office.do("PUT", "/setup/payments", {"upiId": "asha@okhdfc", "googleLink": link})
+    assert (await office.get("/setup"))["payments"] == {"upiId": "asha@okhdfc", "googleLink": link, "razorpay": None}
+    page = await office.get("/office/settings/payments")
+    assert page["settings"]["on"] == {"upi": True, "cash": True, "card": False, "online": False, "later": False}
+    assert (await office.get("/office/settings/outlet"))["settings"]["googleLink"] == link
+    # Without a UPI ID nobody can pay by UPI. Cash works from the start.
+    await office.do("PUT", "/setup/payments", {"upiId": "", "googleLink": ""})
+    page = await office.get("/office/settings/payments")
+    assert (page["settings"]["on"]["upi"], page["settings"]["on"]["cash"], page["settings"]["upiId"]) == (
+        False,
+        True,
+        "",
+    )
+    await office.do("POST", "/setup/steps/payments")
+    assert "payments" in (await office.get("/setup"))["done"]
 
 
 async def test_dishes_get_their_numbers_letters_and_gst(restaurant):

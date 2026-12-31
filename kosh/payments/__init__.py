@@ -12,7 +12,7 @@ from kosh.core.context import Context
 from kosh.core.database import Transaction
 from kosh.core.secrets import digest, new_key
 from kosh.core.times import now
-from kosh.payments import gateway
+from kosh.payments import accounts, gateway
 
 METHODS = ("cash", "upi", "card", "online", "later")
 type Method = Literal["cash", "upi", "card", "online", "later"]
@@ -96,6 +96,17 @@ async def of_orders(context: Context, orders: Sequence[UUID]) -> dict[UUID, list
 
 
 # ---------- asking for money
+@dataclass(frozen=True)
+class Asked:
+    request: UUID
+    # In the link of our payment page. None if no payment company takes this money.
+    key: str | None
+    expires: datetime
+    # What Razorpay Checkout needs in the browser.
+    their_order: str | None
+    key_id: str
+
+
 async def ask(
     context: Context,
     order: UUID | None,
@@ -104,21 +115,22 @@ async def ask(
     note: str,
     order_request: UUID | None = None,
     tip: int = 0,
-) -> tuple[UUID, str, datetime]:
-    """`amount` is all that the guest pays, with the tip. The answer is the request, the key in the link of our payment page, and when it ends."""
+) -> Asked:
+    """`amount` is all that the guest pays, with the tip."""
     request, key, expires = uuid7(), new_key(), now() + REQUEST_WORKS_FOR
     # A card is paid at the bank's own machine, which Kosh does not talk to.
-    provider = gateway.name() if mode == "upi" else "none"
-    their_order = await gateway.new_order(request, amount, note) if provider != "none" else None
+    account = await accounts.current(context) if mode == "upi" else None
+    their_order = await gateway.new_order(account, request, amount, note) if account else None
     await context.tx.run(
-        "insert into payments.payment_requests (id, restaurant_id, outlet_id, order_id, order_request_id, mode, amount, tip, provider,"
+        "insert into payments.payment_requests (id, restaurant_id, outlet_id, order_id, order_request_id, mode, amount, tip, provider, account_id,"
         " provider_order_id, key_hash, person_id, device_id, expires_at) values (:id, :restaurant, :outlet, :order, :order_request, :mode,"
-        " :amount, :tip, :provider, :their_order, :key, :person, :device, :expires)",
+        " :amount, :tip, :provider, :account, :their_order, :key, :person, :device, :expires)",
         id=request, restaurant=context.restaurant_id, outlet=context.outlet, order=order, order_request=order_request,
-        mode=mode, amount=amount, tip=tip, provider=provider, their_order=their_order, key=digest(key), person=context.person, device=context.device,
+        mode=mode, amount=amount, tip=tip, provider=account.provider if account else "none", account=account and account.id,
+        their_order=their_order, key=digest(key), person=context.person, device=context.device,
         expires=expires,
     )  # fmt: skip
-    return request, key, expires
+    return Asked(request, key if account else None, expires, their_order, account.key_id if account else "")
 
 
 async def request_of(context: Context, request: UUID, *, lock: bool = False) -> Row[Any] | None:

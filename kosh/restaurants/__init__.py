@@ -11,7 +11,7 @@ from sqlalchemy import Row
 from kosh.core.context import Context
 from kosh.core.problems import not_found, refused
 
-SETUP_STEPS = ["restaurant", "menu", "tables", "devices", "staff"]
+SETUP_STEPS = ["restaurant", "menu", "tables", "devices", "staff", "payments"]
 
 
 async def create(context: Context, name: str, city: str) -> tuple[UUID, UUID]:
@@ -70,7 +70,7 @@ async def details(context: Context, outlet: UUID) -> Row[Any]:
 async def for_bills(context: Context, outlet: UUID) -> Row[Any]:
     """What a bill needs to know: who sells, how it is numbered and rounded, and when the day ends."""
     find = (
-        "select r.name, r.city, r.gst_on_food, o.name as outlet, o.phone, o.address, o.fssai, o.without_gstin, o.time_zone, o.day_ends_at,"
+        "select r.name, r.city, r.gst_on_food, o.name as outlet, o.phone, o.address, o.fssai, o.without_gstin, o.time_zone, o.day_ends_at, o.google_link,"
         " coalesce(g.gstin, '') as gstin, coalesce(g.legal_name, '') as legal_name, b.prefix, b.rounding, b.paper, b.hindi,"
         " b.upi_qr, b.customer, b.service_charge, b.kitchen_prices, b.message, s.upi_id, s.ways_to_pay, s.opening_cash,"
         " s.later_limit, s.discount_limit, s.z_report_to, s.accountant_mobile"
@@ -206,7 +206,8 @@ async def counter_settings(context: Context, outlet: UUID) -> Row[Any]:
 async def online_settings(context: Context, outlet: UUID) -> Row[Any]:
     """What guests need to know about ordering and paying on their own phones."""
     row = await context.tx.one(
-        "select ways_to_pay, online_charge, online_paused_at from restaurants.outlet_settings where outlet_id = :outlet",
+        "select s.ways_to_pay, s.online_charge, s.online_paused_at, o.google_link from restaurants.outlet_settings s"
+        " join restaurants.outlets o on o.id = s.outlet_id where s.outlet_id = :outlet",
         outlet=outlet,
     )
     if row is None:

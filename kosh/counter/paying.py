@@ -18,7 +18,7 @@ from kosh.counter.bills import PAID_ELSEWHERE, Sending, check_lower_total, issue
 from kosh.floor import visits
 from kosh.identity import approvals, devices
 from kosh.orders import Order
-from kosh.payments import Method, Proof, gateway
+from kosh.payments import Method, Proof, accounts, gateway
 from kosh.staff import pay
 
 log = structlog.get_logger("kosh")
@@ -269,15 +269,12 @@ async def ask(context: Context, order_id: UUID, mode: str, amount: int, tip: int
         await check_lower_total(context, order)
     number = await billing.number_of(context, order_id)
     note = f"Bill {number.short}" if number else "Bill"
-    request, key, expires = await payments.ask(
-        context, order_id, "card" if mode == "card" else "upi", amount + tip, note, tip=tip
-    )
-    if gateway.name() == "none" or mode == "card":
+    asked = await payments.ask(context, order_id, "card" if mode == "card" else "upi", amount + tip, note, tip=tip)
+    link = f"/api/pay/{asked.key}"
+    if asked.key is None:
         name = "".join(letter if letter.isalnum() else "%20" for letter in outlet.details.name)
         link = f"upi://pay?pa={outlet.details.upi_id}&pn={name}&am={(amount + tip) / 100:.2f}&cu=INR&tn={note.replace(' ', '%20')}"
-    else:
-        link = f"/api/pay/{key}"
-    return request, link, milliseconds(expires)
+    return asked.request, link, milliseconds(asked.expires)
 
 
 async def state_of(context: Context, request_id: UUID, *, at_once: bool = False) -> str:
@@ -291,7 +288,10 @@ async def state_of(context: Context, request_id: UUID, *, at_once: bool = False)
     recently = request.asked_provider_at and (now() - request.asked_provider_at).total_seconds() < 2
     if request.provider != "none" and (at_once or is_over or not recently):
         try:
-            answer = await gateway.look(request.provider_order_id, request.amount)
+            answer = await accounts.ask(
+                context, request.provider, request.account_id,
+                lambda account: gateway.look(account, request.provider_order_id, request.amount),
+            )  # fmt: skip
         except gateway.NotReachable:
             return "waiting" if not is_over else "expired"
         if answer.state == "received":

@@ -93,4 +93,4 @@ async def _pay(context: Context, place: Here, workers: list[pay.Worker]) -> None
     known = await pay.rates(context, [worker.id for worker in workers])
     for month in reversed(older):
         slips = await pay.approve(context, [each for each in workers if each.id in known], month, place.opening_day)
-        await pay.mark_paid(context, month, [slip.person for slip in slips or []], paid=True)
+        await pay.mark_paid(context, month, [slip.person for slip in slips or []], None, paid=True)

@@ -16,6 +16,7 @@ dependencies = [
     "httpx==0.28.*",
     "structlog==26.1.*",
     "argon2-cffi==25.1.*",
+    "cryptography==51.0.*",
     "tzdata",
     "fpdf2==2.9.*",
     "uharfbuzz>=0.57",

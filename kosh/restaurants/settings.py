@@ -58,13 +58,16 @@ def _after(at: time, opens: time) -> int:
     return minutes if at > opens else minutes + 24 * 60
 
 
-async def save_outlet(context: Context, outlet: UUID, day_ends_at: time | None, **place: Any) -> None:
-    """`day_ends_at` is None if it follows the opening hours."""
+async def save_outlet(
+    context: Context, outlet: UUID, day_ends_at: time | None, google_link: str | None, **place: Any
+) -> None:
+    """`day_ends_at` is None if it follows the opening hours. Without a `google_link`, the old one stays."""
     before = await _lock(context, "outlets", "id", outlet)
     await save_place(context, outlet, without_gstin=not place["gstin"], **place)
     await context.tx.run(
-        "update restaurants.outlets set day_ends_at = :ends where id = :outlet", ends=day_ends_at, outlet=outlet
-    )
+        "update restaurants.outlets set day_ends_at = :ends, google_link = coalesce(:link, google_link) where id = :outlet",
+        ends=day_ends_at, link=google_link, outlet=outlet,
+    )  # fmt: skip
     await _note(context, outlet, before, await _lock(context, "outlets", "id", outlet))
 
 
@@ -96,6 +99,18 @@ async def save_payments(context: Context, outlet: UUID, **changed: Any) -> None:
     before = await _lock(context, "outlet_settings", "outlet_id", outlet)
     await _save(context, "outlet_settings", outlet, changed)
     await _note(context, outlet, before, await _lock(context, "outlet_settings", "outlet_id", outlet))
+
+
+async def save_first_payments(context: Context, outlet: UUID, upi_id: str, google_link: str) -> None:
+    """While setting up. With a UPI ID guests can pay by UPI, and without one they cannot."""
+    before = await payments(context, outlet)
+    ways = [way for way in before.ways_to_pay if way != "upi"] + (["upi"] if upi_id else [])
+    await save_payments(context, outlet, ways_to_pay=ways or ["cash"], upi_id=upi_id, later_limit=before.later_limit)
+    old = await _lock(context, "outlets", "id", outlet)
+    await context.tx.run(
+        "update restaurants.outlets set google_link = :link where id = :outlet", link=google_link, outlet=outlet
+    )
+    await _note(context, outlet, old, await _lock(context, "outlets", "id", outlet))
 
 
 async def payments(context: Context, outlet: UUID) -> Row[Any]:

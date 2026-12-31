@@ -41,7 +41,8 @@ class Settings(BaseSettings):
     meta_code_template: str = ""
     meta_language: str = "en"
 
-    # Razorpay, only in test mode. Without a key, the QR code goes to the outlet's own UPI ID and staff mark payments by hand.
+    # Razorpay's test keys for the sample restaurant. Others connect their own account in the Back office. Without one,
+    # the QR code goes to the outlet's own UPI ID and staff mark payments by hand.
     razorpay_key_id: str = ""
     razorpay_key_secret: SecretStr | None = None
     razorpay_webhook_secret: SecretStr | None = None

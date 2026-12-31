@@ -272,10 +272,14 @@ async def orders_of(context: Context, numbers: Sequence[int]) -> list[UUID]:
 
 
 async def reopen(context: Context, number: int, at: datetime) -> list[Marked]:
-    """Puts a finished ticket back. The dishes that finished it wait again."""
+    """
+    Puts a ticket back: the dishes that became ready last wait again. It may not be finished here, because someone
+    cancelled a dish while "all ready" was still on its way.
+    """
     kot = (await _lock(context, [number]))[number]
     rows = await context.tx.all(
-        "select l.id from kitchen.kot_lines l join kitchen.kots k on k.id = l.kot_id where k.id = :kot and l.ready_at = k.finished_at",
+        "select id from (select id, ready_at, max(ready_at) over () as last from kitchen.kot_lines"
+        " where kot_id = :kot and cancelled_at is null) line where ready_at = last",
         kot=kot,
     )
     return await mark(context, [(number, row.id) for row in rows], at, ready=False) if rows else []

@@ -35,7 +35,7 @@ async def forget_old(database: Database) -> None:
         async with database.transaction() as tx:
             goes_on = await _portion(tx, step)
         if goes_on is None:
-            return await _forget_guests(database)
+            return await _forget_people(database)
         step = goes_on
 
 
@@ -52,8 +52,9 @@ async def _portion(tx: Transaction, step: int) -> int | None:
         step += 1
 
 
-async def _forget_guests(database: Database) -> None:
+async def _forget_people(database: Database) -> None:
     async with database.transaction() as tx:
+        await tx.run("select staff.forget_salary_accounts()")
         rows = await tx.all("select * from customers.no_longer_come()")
     for row in rows:
         try:

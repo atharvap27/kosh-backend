@@ -142,12 +142,12 @@ async def test_only_the_right_order_and_amount_count(monkeypatch):
         return {"items": [payment]}
 
     monkeypatch.setattr(gateway, "_call", answer)
-    monkeypatch.setattr(gateway, "name", lambda: "razorpay")
-    assert (await gateway.look("order_1", 21000)).state == "received"
-    assert (await gateway.look("order_1", 20999)).state == "waiting"
-    assert (await gateway.look("order_2", 21000)).state == "waiting"
+    account = gateway.Account("razorpay")
+    assert (await gateway.look(account, "order_1", 21000)).state == "received"
+    assert (await gateway.look(account, "order_1", 20999)).state == "waiting"
+    assert (await gateway.look(account, "order_2", 21000)).state == "waiting"
     payment["status"] = "failed"
-    assert (await gateway.look("order_1", 21000)).state == "declined"
+    assert (await gateway.look(account, "order_1", 21000)).state == "declined"
 
 
 async def test_dues(place):

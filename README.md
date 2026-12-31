@@ -80,7 +80,7 @@ Kosh works on the laptop without any. For your own, copy `.env.example`, name th
 
 Not tried yet: Meta does not say whether a test number may send its own template.
 
-**Test payments with Razorpay:** no real money moves, and Kosh refuses live keys. Without keys, staff mark UPI and card payments by hand, with the reference number.
+**Test payments with Razorpay:** no real money moves, and Kosh refuses live keys. The keys below are for the sample restaurant. Every other restaurant connects its own account in the Back office, under Settings, Payments. Without keys, staff mark UPI and card payments by hand, with the reference number.
 
 1. On dashboard.razorpay.com, switch to "Test Mode". Under Account & Settings, API keys, generate a test key.
 2. On the laptop, put `KOSH_RAZORPAY_KEY_ID` and `KOSH_RAZORPAY_KEY_SECRET` into `.env`, and start Kosh again.
