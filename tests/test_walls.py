@@ -169,7 +169,7 @@ OFFICE_PATHS = {
     "/api/office/conversations/{conversation}/questions": A_QUESTION, "/api/office/questions/{turn}": {}, "/api/office/actions/{turn}": {"numbers": [1]},
     "/api/office/actions/{turn}/approve": {}, "/api/office/actions/{turn}/cancel": {}, "/api/office/actions/{turn}/undo": {},
     "/api/office/ideas/{idea}": {}, "/api/office/ideas/{idea}/approve": A_PLAN, "/api/office/ideas/{idea}/dismiss": {"because": "x"},
-    "/api/office/ideas/{idea}/bring-back": {}, "/api/office/offers/{offer}/refuse": {}, "/api/office/posts/words/{wording}": {},
+    "/api/office/ideas/{idea}/bring-back": {}, "/api/office/ideas/lessons/{lesson}": {}, "/api/office/offers/{offer}/refuse": {}, "/api/office/posts/words/{wording}": {},
     "/api/office/approvals/{request_id}/answer": {"agreed": True}, "/api/office/posts/{post}/publish": {"channels": ["whatsapp"], "at": None}, "/api/office/posts/{post}/unschedule": {},
 }  # fmt: skip
 WITHOUT_OWN_ID = {
@@ -306,6 +306,11 @@ async def test_the_back_office_does_not_find_things_of_others(place, other_resta
             " select :id, restaurant_id, id, 'invite-back', 'away', cast(:facts as jsonb), 'x', 'x', 'x', 1 from restaurants.outlets",
             id=ids["idea"], facts=facts,
         )  # fmt: skip
+        ids["lesson"] = str(uuid.uuid4())
+        await tx.run(
+            "insert into ai.lessons (id, restaurant_id, outlet_id, kind, lesson) select :id, restaurant_id, id, 'owner', 'x' from restaurants.outlets",
+            id=ids["lesson"],
+        )
         await tx.run(
             "insert into promote.offers (id, restaurant_id, outlet_id, kind, subject, offer, title, reason, expected)"
             " select :id, restaurant_id, id, 'dish', 'x', 'x', 'x', 'x', '' from restaurants.outlets",
@@ -332,6 +337,7 @@ async def test_the_back_office_does_not_find_things_of_others(place, other_resta
             "promote",
             "conversations",
             "ideas?status=waiting",
+            "ideas/lessons",
             f"sales/{bill['id']}",
             "dashboard?" + BOTH,
         )
@@ -391,6 +397,7 @@ async def test_only_the_right_app_gets_in(restaurant, app, browser):
         "conversation",
         "turn",
         "idea",
+        "lesson",
         "offer",
         "wording",
     )
@@ -435,7 +442,7 @@ async def test_only_the_right_app_gets_in(restaurant, app, browser):
         "/api/office/prices": {"prices": [], "notAt": {}}, "/api/office/categories": {"before": None, "category": {"name": "x", "hindi": "", "gst": "5%", "shown": True}},
         "/api/office/categories/place": {"name": "x", "to": 0}, "/api/office/categories/removal": {"name": "x"},
         "/api/office/customers": A_CUSTOMER | {"id": ids["bill"], "mobile": "9822000199", "agreed": False},
-        "/api/office/feedback/{bill}/hidden": {"why": None},
+        "/api/office/feedback/{bill}/hidden": {"why": None}, "/api/office/ideas/lessons": {"text": "x"},
         "/api/office/customer-groups": {"id": ids["bill"], "name": "x", "rule": {"kind": "visits", "value": 1}},
         "/api/office/loyalty": (await office.get("/office/loyalty"))["settings"], "/api/office/contacts/columns": {"index": 0, "goesTo": "Name"},
         "/api/office/contacts/people": {"agreed": False}, "/api/office/menu/import/save": {"dishes": [], "goesOn": False},

@@ -67,6 +67,11 @@ async def not_happy(context: Context, since: date) -> Sequence[Row[Any]]:
     return await _with_bills(context, "f.business_day >= :since and f.stars < :happy", 100, since=since, happy=HAPPY)
 
 
+async def between(context: Context, first: date, last: date) -> Sequence[Row[Any]]:
+    """All ratings of these days, the same way."""
+    return await _with_bills(context, "f.business_day between :first and :last", 1000, first=first, last=last)
+
+
 async def newest(context: Context, most: int) -> Sequence[Row[Any]]:
     """All ratings, the same way."""
     return await _with_bills(context, "true", most)

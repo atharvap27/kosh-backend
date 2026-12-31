@@ -2,6 +2,7 @@
 
 import json
 import threading
+from dataclasses import replace
 from datetime import datetime
 from http.server import BaseHTTPRequestHandler, HTTPServer
 
@@ -42,7 +43,7 @@ def says(monkeypatch, *answers):
     """Instead of the fixed answers: these, one after the other."""
     waiting, asked = list(answers), []
 
-    async def say(task, data, files):
+    async def say(task, model, data, files):
         asked.append(data)
         answer = waiting.pop(0)
         if isinstance(answer, Exception):
@@ -166,7 +167,7 @@ def google(monkeypatch):
 
 
 def ask_google(seconds=5):
-    return gemini.say("Be brief.", "<data>{}</data>", [File(b"\xff\xd8\xff", "image/jpeg")], Colour.model_json_schema(), "low", seconds)  # fmt: skip
+    return gemini.say("gemini-3.5-flash-lite", "Be brief.", "<data>{}</data>", [File(b"\xff\xd8\xff", "image/jpeg")], Colour.model_json_schema(), "low", seconds)  # fmt: skip
 
 
 async def test_what_google_gets_and_says(google):
@@ -218,3 +219,11 @@ def test_every_fixed_answer_has_the_right_shape():
     from kosh.menu.importing import READ_PAGE
 
     READ_PAGE.answer.model_validate({"readable": True, "dishes": stand_in.MENU})
+
+
+async def test_a_hard_task_goes_to_the_better_model_first(database, restaurant_id, admin_rows, monkeypatch, quick):
+    says(monkeypatch, UsedUp("per day"), '{"name": "red"}')
+    monkeypatch.setattr(type(get_settings()), "ai", "gemini")
+    assert (await ai.ask(database, restaurant_id, replace(TASK, is_hard=True), {})).name == "red"
+    rows = await admin_rows(f"select * from ai.calls where restaurant_id = '{restaurant_id}' order by at")
+    assert [(row.model, row.state) for row in rows] == [("gemini-3.8-flash", "busy"), ("gemini-3.5-flash-lite", "done")]

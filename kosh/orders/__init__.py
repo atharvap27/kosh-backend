@@ -10,6 +10,8 @@ from datetime import date, datetime
 from typing import Any, Literal
 from uuid import UUID, uuid7
 
+from sqlalchemy import Row
+
 from kosh.core.context import Context
 from kosh.core.problems import not_found, refused
 
@@ -446,3 +448,15 @@ async def captain_figures(context: Context, person: UUID, day: date) -> tuple[in
         person=person, day=day,
     )  # fmt: skip
     return row.tables, row.dishes // WHOLE
+
+
+async def times_at_tables(context: Context, outlets: Sequence[UUID], first: date, last: date) -> Sequence[Row[Any]]:
+    """For each weekday, Monday is 0: `tables`, the `minutes` that guests sat, and how many asked for the bill and how long they waited to pay."""
+    return await context.tx.all(
+        "select extract(isodow from business_day)::integer - 1 as weekday, count(*) as tables,"
+        " round(avg(extract(epoch from closed_at - opened_at)) / 60)::integer as minutes, count(asked_at) as asked,"
+        " round(avg(extract(epoch from closed_at - asked_at)) / 60)::integer as minutes_to_pay"
+        " from orders.orders where outlet_id = any(:outlets) and business_day between :first and :last and kind = 'dine-in' and state = 'closed'"
+        " group by 1 order by 1",
+        outlets=list(outlets), first=first, last=last,
+    )  # fmt: skip

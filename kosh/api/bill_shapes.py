@@ -527,6 +527,12 @@ class BillLines(Shape):
     lines: Annotated[list[BillLineRef], Field(max_length=500)]
 
 
+class KitchenNote(Shape):
+    id: UUID
+    note: str
+    dishes: list[str]
+
+
 class KitchenSummary(Shape):
     done: int
     average_minutes: int

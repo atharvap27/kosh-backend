@@ -14,6 +14,7 @@ from kosh import floor, menu, restaurants
 from kosh.core.context import Context
 from kosh.core.database import Database
 from kosh.customers.people import birthday
+from kosh.demo.guests import load_guests
 from kosh.demo.history import load_history
 from kosh.demo.ids import demo_id
 from kosh.demo.store import load_store
@@ -35,6 +36,7 @@ async def load(settings: Settings, *, with_history: bool = True) -> str:
             await _load_customers(context, data)
             if with_history:
                 await load_history(context)
+                await load_guests(context)
             await load_store(context, data)
             await load_team(context, data)
             if not is_new:

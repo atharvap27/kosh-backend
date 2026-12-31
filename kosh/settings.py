@@ -57,6 +57,8 @@ class Settings(BaseSettings):
     # Google's Gemini reads menus, answers questions and writes posts. Without a key, only these parts are missing.
     gemini_key: SecretStr | None = None
     gemini_model: str = "gemini-3.5-flash-lite"
+    # Thinks about a restaurant once a day. Google gives only a few free answers a day of it; after those, the model above does it.
+    gemini_thinker: str = "gemini-3.8-flash"
     # What one restaurant may use in a month, at Google's price for paying customers. The free key costs nothing.
     ai_dollars_a_month: int = 5
     # A stand-in with fixed answers. Only for tests and for trying things on the laptop.

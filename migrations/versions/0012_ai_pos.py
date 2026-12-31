@@ -1,4 +1,4 @@
-"""A manager agrees on their own screen."""
+"""A manager agrees on their own screen, and Kosh thinks for itself."""
 
 from migrations.run_sql import run_file
 
@@ -10,3 +10,4 @@ depends_on = None
 
 def upgrade() -> None:
     run_file("0012_ask_a_manager.sql")
+    run_file("0012_thinking.sql")

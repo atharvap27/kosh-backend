@@ -96,6 +96,27 @@ async def by_hour_of_day(context: Context, period: Period, zone: str, hours: tup
     return {row.day: row.total for row in rows}
 
 
+async def by_weekday_and_hour(context: Context, period: Period, zone: str) -> Sequence[Row[Any]]:
+    """`weekday`, with Monday as 0, `hour` of the clock, `bills` and `total`."""
+    return await context.tx.all(
+        "select extract(isodow from b.business_day)::integer - 1 as weekday, extract(hour from b.finished_at at time zone :zone)::integer as hour,"  # noqa: S608
+        f" count(*) as bills, sum(b.total)::bigint as total from billing.bills b where {COUNTED} group by 1, 2 order by 1, 2",
+        **period.values, zone=zone,
+    )  # fmt: skip
+
+
+async def known_guests(context: Context, period: Period) -> tuple[int, int]:
+    """How many known customers came, and how many of them had been here before that."""
+    row: Any = await context.tx.one(
+        "with came as (select b.customer_id as id, min(b.finished_at) as first from billing.bills b"  # noqa: S608
+        f"  where {COUNTED} and b.customer_id is not null group by 1)"
+        " select count(*) as known, count(*) filter (where exists (select from billing.bills e where e.customer_id = came.id"
+        f"  and e.state in {SOLD} and e.finished_at < came.first)) as again from came",
+        **period.values,
+    )
+    return row.known, row.again
+
+
 async def bills_by_hour(context: Context, period: Period, zone: str) -> dict[int, int]:
     """How many bills were finished in each hour of the clock."""
     rows = await context.tx.all(

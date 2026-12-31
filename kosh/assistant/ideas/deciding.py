@@ -8,8 +8,8 @@ from uuid import UUID, uuid7
 from sqlalchemy import Row
 
 from kosh import promote, restaurants, staff
-from kosh.ai import ideas
-from kosh.assistant.ideas import showing
+from kosh.ai import ideas, lessons
+from kosh.assistant.ideas import showing, starting
 from kosh.core import audit
 from kosh.core.context import Context
 from kosh.core.problems import refused
@@ -25,6 +25,7 @@ class Wish(NamedTuple):
     outlet: UUID | None
     until: date
     extra: bool
+    price: int | None = None
 
 
 async def approve(context: Context, idea: UUID, wish: Wish) -> None:
@@ -43,7 +44,9 @@ async def approve(context: Context, idea: UUID, wish: Wish) -> None:
     if not place.opening_day < wish.until <= place.opening_day + LONGEST:
         raise refused("Choose a last day after today, and within a year.")
     if plan.message and not (wish.message or "").strip():
-        raise refused("Write what the message should say.")
+        raise refused("Write the words first.")
+    if plan.price and not wish.price:
+        raise refused("Type the price.")
     made: dict[str, object] = {}
     when = wish.when
     if row.kind == "extra-captain" and wish.extra:
@@ -53,9 +56,12 @@ async def approve(context: Context, idea: UUID, wish: Wish) -> None:
         when, made = showing.when_text(day), {"post": str(await _invite(own, place, wish.message or "", day))}
     if row.kind == "buy-less":
         made = {"every order": wish.when != plan.when[0]}
+    if row.goal:
+        made = await starting.start(own, row, (wish.message or "").strip(), wish.price, wish.until, extra=wish.extra)
     saved = {
         "message": wish.message if plan.message else None, "when": when, "outlet": str(wish.outlet) if wish.outlet else None,
         "until": wish.until.isoformat(), "extra": wish.extra and plan.extra is not None,
+        "price": wish.price if plan.price else None,
     }  # fmt: skip
     await ideas.approve(context, idea, saved, made, place.opening_day)
     await audit.note(context, "idea.approved", subject=idea, after={"title": row.title})
@@ -68,6 +74,9 @@ async def dismiss(context: Context, idea: UUID, because: str) -> None:
     if row.state == "approved":
         await _stop(replace(context, outlet=row.outlet_id), row, place)
     await ideas.dismiss(context, idea, because, place.opening_day)
+    # So that Kosh does not think of the same thing again.
+    lesson = f"The owner did not want “{row.title}”: {because}"
+    await lessons.learn(replace(context, outlet=row.outlet_id), "dismissed", lesson, idea)
     context.changed("ideas", "stock", "bills", "menu")
 
 
@@ -79,6 +88,7 @@ async def bring_back(context: Context, idea: UUID) -> None:
         await _stop(own, row, await here(own))
         await audit.note(context, "idea.stopped", subject=idea, after={"title": row.title})
     await ideas.bring_back(context, row)
+    await lessons.forget_idea(context, idea)
     context.changed("ideas", "stock", "bills", "menu")
 
 
@@ -107,6 +117,8 @@ async def _invite(context: Context, place: Here, message: str, day: date) -> UUI
 
 async def _stop(context: Context, row: Row[Any], place: Here) -> None:
     made = row.made or {}
+    if row.goal:
+        await starting.stop(context, made)
     if "post" in made:
         post = await promote.lock(context, UUID(made["post"]))
         if post is not None and post.state not in ("draft", "scheduled"):

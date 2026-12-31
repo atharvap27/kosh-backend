@@ -14,10 +14,11 @@ from pydantic import BaseModel, Field
 from kosh import ai, restaurants, stock
 from kosh.ai import talks
 from kosh.assistant import acting
+from kosh.assistant.lookups import look_up
 from kosh.assistant.numbers import HINDI_LETTERS, is_true_to
 from kosh.assistant.periods import day_text
 from kosh.assistant.privacy import HIDDEN, Hidden, hide_customers
-from kosh.assistant.queries import Found, Lookup, look_up
+from kosh.assistant.queries import Found, Lookup
 from kosh.core.context import Context
 from kosh.core.database import Database
 from kosh.core.jobs import job
@@ -45,7 +46,7 @@ CANNOT = {
     "staff-pay": "I do not talk about what single people earn. You find that under Staff, Pay.",
     "change-not-possible": "I can only prepare new prices and purchase orders. Please do this on its own page.",
     "not-about-the-restaurant": "I can only answer questions about your restaurant.",
-    "unclear": "I did not understand that. Ask about sales, dishes, stock, staff, customers or money.",
+    "unclear": "I did not understand that. Ask about sales, dishes, stock, staff, customers, ratings or money.",
 }
 
 
@@ -83,6 +84,9 @@ one-guest: one customer, whose name is hidden and looks like [customer-1].
 - spending: what the money went on; also for questions about profit. food-cost: the food cost percentage. \
 wastage: food that was thrown away. supplier-dues: what is owed to suppliers.
 - stock: what runs out soon or has to be ordered. one-item: how much of one item is left and how long it lasts.
+- feedback: what guests said: stars, complaints about waiting, cold food, taste, service or price, and their own words. \
+waiting: how long food takes, the slowest dishes, how long guests sit, and how long paying takes.
+- menu: the whole menu with prices, food cost and what never sells. together: dishes that are ordered on the same bill.
 - cash: only whether cash was missing or too much when a day was closed. How much cash came in is payments.
 How to pick:
 - "Sales", "sale", "bikri", "kitna bika" mean the look-up sales, by money. "Kal" is yesterday unless the sentence is about the future. "Parso" is the day before yesterday.

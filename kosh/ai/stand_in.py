@@ -92,10 +92,33 @@ def _post(data: Data, _: Sequence[File]) -> dict[str, object]:
     }  # fmt: skip
 
 
+def _suggest(data: Data, _: Sequence[File]) -> dict[str, object]:
+    """Takes every finding of our own code, and says how the sales are."""
+    sales = data["facts"]["F1"]
+    nothing = {
+        "steps": [],
+        "dishes": [],
+        "text": "",
+        "price": 0,
+        "new_dish": None,
+        "measure": "sales",
+        "measure_dish": "",
+        "measure_reason": "",
+    }
+    found = data["findings of Kosh's own code"]
+    return {
+        "insights": [{"text": f"{sales['bills']} bills came to {sales['sales with GST (what people mean by sales)']} in the last weeks.", "tone": "neutral", "facts": ["F1"]}],
+        "ideas": [
+            nothing | {"area": "sales", "title": name, "reason": "", "why": "", "saw": [{"fact": name, "says": ""}], "action": "use-finding", "finding": name}
+            for name in (found if isinstance(found, dict) else [])
+        ],
+    }  # fmt: skip
+
+
 ANSWERS: dict[str, Callable[[Data, Sequence[File]], Mapping[str, object]]] = {
     "menu.page": _menu_page, "ask.choose": _choose, "ask.write": _write, "post.words": _post,
     "feedback.words": lambda data, _: {"summary": data["summary"], "steps": data["steps"]},
-    "ideas.words": lambda data, _: {"reason": data["reason"], "why": data["why"]},
+    "agent.look": lambda *_: {"noticed": [], "lookups": []}, "agent.suggest": _suggest,
 }  # fmt: skip
 
 

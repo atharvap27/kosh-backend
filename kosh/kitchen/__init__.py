@@ -188,6 +188,40 @@ async def waits(
     return {row.day: (row.tickets, row.minutes) for row in rows}
 
 
+async def minutes_by_dish(context: Context, first: date, last: date) -> Sequence[Row[Any]]:
+    """How long the kitchen took for each dish, the slowest first: `name`, `times` and `minutes`."""
+    return await context.tx.all(
+        "select l.name, count(*) as times, round(avg(extract(epoch from l.ready_at - k.sent_at)) / 60)::integer as minutes"
+        " from kitchen.kot_lines l join kitchen.kots k on k.id = l.kot_id where k.outlet_id = :outlet and k.business_day between :first and :last"
+        " and l.ready_at is not null and l.cancelled_at is null group by 1 order by 3 desc, 2 desc, 1",
+        outlet=context.outlet_id, first=first, last=last,
+    )  # fmt: skip
+
+
+# ---------- what cooks should keep in mind
+async def notes(context: Context, today: date) -> Sequence[Row[Any]]:
+    return await context.tx.all(
+        "select id, note, dishes from kitchen.notes where outlet_id = :outlet and ended_at is null and ends_on >= :today order by created_at desc",
+        outlet=context.outlet_id, today=today,
+    )  # fmt: skip
+
+
+async def add_note(context: Context, note: str, dishes: Sequence[str], ends_on: date) -> UUID:
+    own = uuid7()
+    await context.tx.run(
+        "insert into kitchen.notes (id, restaurant_id, outlet_id, note, dishes, created_by, ends_on)"
+        " values (:id, :restaurant, :outlet, :note, :dishes, :person, :ends)",
+        id=own, restaurant=context.restaurant_id, outlet=context.outlet_id, note=note, dishes=list(dishes), person=context.person, ends=ends_on,
+    )  # fmt: skip
+    context.changed("kitchen")
+    return own
+
+
+async def end_note(context: Context, note: UUID) -> None:
+    await context.tx.run("update kitchen.notes set ended_at = now() where id = :id and ended_at is null", id=note)
+    context.changed("kitchen")
+
+
 async def queue(context: Context) -> tuple[int, int]:
     """Tickets that are open, and how many minutes a ticket took lately."""
     row: Any = await context.tx.one(

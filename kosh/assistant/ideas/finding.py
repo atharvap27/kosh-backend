@@ -6,16 +6,12 @@ from dataclasses import dataclass
 from datetime import date, timedelta
 from uuid import UUID
 
-from pydantic import BaseModel, Field
-
-from kosh import ai, kitchen, stock
+from kosh import kitchen, stock
 from kosh.ai import ideas
 from kosh.ai.ideas import Idea
-from kosh.assistant.numbers import is_true_to
 from kosh.billing import figures
 from kosh.billing.figures import Period
 from kosh.core.context import Context
-from kosh.core.database import Database
 from kosh.core.words import amount_of, estimate, money
 from kosh.counter import Here, store, team
 from kosh.customers import AWAY_AFTER, people
@@ -93,7 +89,7 @@ async def pairs(look: Look) -> list[Idea]:
             )
         )  # fmt: skip
     chosen: list[Idea] = []
-    for idea in sorted(found, key=lambda idea: -idea.worth):
+    for idea in sorted(found, key=lambda idea: -(idea.worth or 0)):
         if not {idea.facts["dishId"], idea.facts["otherId"]} & {each.facts[key] for each in chosen for key in ("dishId", "otherId")}:  # fmt: skip
             chosen.append(idea)
     return chosen
@@ -226,40 +222,7 @@ async def find(look: Look) -> list[Idea]:
     not_now = await ideas.forget_old(context, place.opening_day)
     found: list[Idea] = []
     for kind_name, kind in KINDS.items():
-        fresh = [idea for idea in await kind(look) if (idea.kind, idea.subject) not in not_now and idea.worth >= WORTHWHILE]  # fmt: skip
+        fresh = [idea for idea in await kind(look) if (idea.kind, idea.subject) not in not_now and (idea.worth or 0) >= WORTHWHILE]  # fmt: skip
         have = sum(own == kind_name and state != "dismissed" for (own, _), state in not_now.items())
-        found += sorted(fresh, key=lambda idea: -idea.worth)[: max(0, MOST_OF_A_KIND - have)]
+        found += sorted(fresh, key=lambda idea: -(idea.worth or 0))[: max(0, MOST_OF_A_KIND - have)]
     return found
-
-
-class Words(BaseModel):
-    reason: str = Field(
-        description="Why the owner should look at this, one or two short sentences with the main numbers"
-    )
-    why: str = Field(description="What is behind it, two short sentences in plain words")
-
-
-WORDS = ai.Task(
-    name="ideas.words",
-    instructions="""You are Kosh, the helper of a restaurant owner in India. You get an idea that Kosh found in the bills, with its facts \
-and a first version of the words. Write the words better: friendly, plain English that a busy owner understands at once.
-- Copy every number and amount exactly as it stands. Never calculate, and never write a number that is not there.
-- Do not write numbers as words. Do not promise anything. Do not add reasons that you cannot know.""",
-    answer=Words,
-    seconds=30,
-)
-
-
-async def worded(database: Database, restaurant: UUID, idea: Idea) -> Idea:
-    """With Gemini's words if they are true, otherwise with our own."""
-    data = {"idea": idea.title, "reason": idea.reason, "why": idea.why}
-    try:
-        words = await ai.ask(database, restaurant, WORDS, data)
-    except ai.NoAnswer:
-        return idea
-    sources = [idea.title, idea.reason, idea.why]
-
-    def better(own: str, text: str) -> str:
-        return text.strip() if 0 < len(text.strip()) <= 400 and is_true_to(text, sources) else own
-
-    return idea._replace(reason=better(idea.reason, words.reason), why=better(idea.why, words.why))
