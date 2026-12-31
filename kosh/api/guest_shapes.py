@@ -199,11 +199,12 @@ class Checkout(Shape):
     name: str
 
 
-class PickupPayment(Shape):
+class GuestPayment(Shape):
     id: UUID
     upi_link: str
     expires_at: int
-    is_by_hand: Literal[False] = False
+    # The restaurant has only a UPI ID, so a waiter has to look whether the money came.
+    is_by_hand: bool
     checkout: Checkout | None
 
 

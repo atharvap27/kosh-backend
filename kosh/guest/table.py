@@ -4,14 +4,15 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Any
+from uuid import UUID
 
 from sqlalchemy import Row
 
-from kosh import kitchen, orders
+from kosh import billing, kitchen, orders, payments
 from kosh.core.context import Context
-from kosh.core.problems import Problem
+from kosh.core.problems import Problem, not_found
 from kosh.core.redis import limit
-from kosh.counter import here, online
+from kosh.counter import here, online, paying
 from kosh.counter.bills import Choice, changing, totals_of
 from kosh.floor import visits
 from kosh.guest import check_takes_orders, new_request, no
@@ -110,6 +111,39 @@ async def ask_for_bill(context: Context, pay_by: str, tip: int) -> bool:
             # A table with two bills gives one tip.
             changed.asked_tip = tip if order_id == mine[0].id else 0
     return True
+
+
+# ---------- paying on the guest's own phone
+async def ask_for_money(context: Context, order_id: UUID) -> paying.Asked:
+    """All that is left of a bill that the guests asked for, with the tip they chose."""
+    visit = await _my_visit(context)
+    await limit(f"guest-pay:{visit.id}", 20, 600, "Too many tries. Please ask a waiter.")
+    order = next((each for each in (await look(context)).open if each.id == order_id), None)
+    if order is None:
+        raise not_found("This bill")
+    if order.asked_at is None and await billing.current_bill(context, order_id) is None:
+        no("not-asked", "Ask for the bill first.")
+    left, paid = await paying.left_to_pay(context, order), await paying.already_paid(context, order_id)
+    # The tip goes with the first payment, as on the captain's phone.
+    tip = order.asked_tip if not paid and order.asked_tip <= left else 0
+    return await paying.ask(context, order_id, "upi", left, tip)
+
+
+async def _check_mine(context: Context, payment_request: UUID) -> None:
+    visit, row = await _my_visit(context), await payments.request_of(context, payment_request)
+    found = await orders.find(context, [row.order_id]) if row and row.order_id else []
+    if not found or found[0].table_id != visit.table_id:
+        raise not_found("This payment")
+
+
+async def state_of(context: Context, payment_request: UUID) -> str:
+    await _check_mine(context, payment_request)
+    return await paying.state_of(context, payment_request)
+
+
+async def checked_out(context: Context, payment_request: UUID, their_payment: str, signature: str) -> str:
+    await _check_mine(context, payment_request)
+    return await paying.checked_out(context, payment_request, their_payment, signature)
 
 
 async def call_waiter(context: Context, need: str) -> None:

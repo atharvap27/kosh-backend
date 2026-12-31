@@ -152,6 +152,12 @@ This was my own check. A second person has to do one before real customers (sect
 - **What guests write in a rating** goes to Gemini as data, without names and mobile numbers. Our own code finds the numbers and the steps. An answer with another number, a link or a missing step is thrown away, and the page shows our own words.
 - A second question comes before a price cut of more than 30% and an order above ₹25,000.
 
+**Added with [the AI round of 31 December 2026](ai-pos.md):**
+
+- **Cloudflare** gets only the description of a dish or a poster, to paint it. It gets no names, figures or files.
+- **Instagram** gets a poster and its words, and only after the owner's yes. The key of the account is encrypted, renewed by itself, and gone as soon as the owner disconnects. Kosh never sees the password.
+- **Missing guests** are "guest 1" for the AI, with their dishes, visits and usual bill. Our server puts the first name in afterwards. A message goes only to guests who agreed.
+
 ## 9. Customer data
 
 India's privacy law (DPDP) makes the restaurant responsible and Kosh its helper. This is my reading. A lawyer should check it before the first real customer.
@@ -170,14 +176,14 @@ India's privacy law (DPDP) makes the restaurant responsible and Kosh its helper.
 | Kind | How long |
 |---|---|
 | Bills, payments, credit notes, day reports, who did what, proof of consent | 72 months from the date the year's GST return is due |
-| Orders without a bill, kitchen tickets, stock movements, attendance, ratings, customers who no longer come | 24 months after the last use |
+| Orders without a bill, kitchen tickets and notes, stock movements, attendance, ratings, questions to managers, ideas and what Kosh learned from them, customers who no longer come | 24 months after the last use |
 | Where the salary of someone who left goes | 90 days |
-| Messages that were sent | 12 months |
-| Imported files, Ask Kosh questions, technical records | 30 days |
+| Messages that were sent, and what Kosh wrote to guests who stayed away | 12 months |
+| Imported files, Ask Kosh questions, talks about posts, photos from Kosh that nobody used, technical records | 30 days |
 | Sign-in codes | 1 day |
 | Menu, tables, settings | Until 90 days after a restaurant leaves |
 
-**How it works.** The worker cleans once an hour, in small portions, so that nobody at a till waits (`migrations/sql/0008_forgetting.sql` and `kosh/counter/forgetting.py`). The app itself still cannot delete any of these records.
+**How it works.** The worker cleans once an hour, in small portions, so that nobody at a till waits (`core.forget`, newest in `migrations/sql/0012_forgetting.sql`, and `kosh/counter/forgetting.py`). The app itself still cannot delete any of these records.
 
 - **The dishes on a bill stay with the bill.** The Back office shows an old bill from them, and the tax office may ask for it. Notes about a dish go after 24 months, unless they are printed on the bill.
 - **What a supplier sent stays with his bill**, because it is part of the accounts. Payslips and money given in advance stay too.

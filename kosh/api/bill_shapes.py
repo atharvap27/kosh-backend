@@ -33,6 +33,8 @@ class Customer(Shape):
     likes: str | None
     group: str | None
     points: int
+    # What the owner promised in a message, such as "10% off until 14 January".
+    offer: str | None
 
 
 class CustomerNumber(Shape):
@@ -385,6 +387,41 @@ class Approved(Shape):
     approval: UUID
 
 
+class ApprovalQuestion(Shape):
+    """For managers who are not at this device."""
+
+    id: UUID
+    action: Action
+    subject: UUID | None = None
+    amount: Paise = 0
+    reason: Annotated[str, Field(min_length=1, max_length=300)]
+
+
+class ApprovalAnswer(Shape):
+    state: Literal["waiting", "agreed", "refused", "withdrawn"]
+    # Who answered.
+    by: str | None
+    person: UUID | None
+    approval: UUID | None
+
+
+class WaitingApproval(Shape):
+    id: UUID
+    # Such as "15% off, ₹230".
+    reason: str
+    # Such as "Table 7". None for what is not about a bill.
+    place: str | None
+    amount: int
+    asked_by: str
+    device: str
+    outlet: str
+    asked_at: int
+
+
+class Decision(Shape):
+    agreed: bool
+
+
 # ---------- payments and prints
 class PaymentWish(Shape):
     bill: UUID
@@ -490,6 +527,12 @@ class BillLineRef(Shape):
 
 class BillLines(Shape):
     lines: Annotated[list[BillLineRef], Field(max_length=500)]
+
+
+class KitchenNote(Shape):
+    id: UUID
+    note: str
+    dishes: list[str]
 
 
 class KitchenSummary(Shape):

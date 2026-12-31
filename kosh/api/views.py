@@ -13,16 +13,30 @@ from kosh.core.context import Context
 from kosh.core.problems import not_found
 from kosh.core.times import milliseconds
 from kosh.counter import Here
-from kosh.counter.bills import least_totals
-from kosh.identity import devices, people
+from kosh.counter.bills import least_totals, long_place
+from kosh.identity import approvals, devices, people
 from kosh.orders import Order
 
 
 def customer(row: Row[Any]) -> shape.Customer:
     return shape.Customer(
         id=row.id, mobile=row.mobile, name=row.name, visits=row.visits, last_visit=milliseconds(row.last_visit_at),
-        likes=", ".join(filter(None, (row.favourite, row.note))) or None, group=row.group_name, points=row.points,
+        likes=", ".join(filter(None, (row.favourite, row.note))) or None, group=row.group_name, points=row.points, offer=row.offer,
     )  # fmt: skip
+
+
+async def waiting_approvals(context: Context) -> list[shape.WaitingApproval]:
+    """What this person can answer, and which bill it is about: they may be far from the till."""
+    rows = await approvals.waiting_for(context)
+    found = await orders.find(context, _known(row.subject_id for row in rows))
+    places = {order.id: await long_place(context, order) for order in found}
+    return [
+        shape.WaitingApproval(
+            id=row.id, reason=row.reason, place=_get(places, row.subject_id), amount=row.amount, asked_by=row.asked_by, device=row.device,
+            outlet=row.outlet, asked_at=milliseconds(row.asked_at),
+        )
+        for row in rows
+    ]  # fmt: skip
 
 
 async def menu_now(context: Context, outlet: Here) -> list[Row[Any]]:

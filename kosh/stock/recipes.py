@@ -29,7 +29,7 @@ async def any_recipe(context: Context) -> bool:
 # The price here, or else what another outlet pays.
 _PRICE = (
     "coalesce((select o.price from stock.outlet_items o where o.item_id = i.id"
-    " order by o.outlet_id = :outlet desc limit 1), 0)"
+    " order by o.price > 0 desc, o.outlet_id = :outlet desc limit 1), 0)"
 )
 
 
@@ -80,6 +80,15 @@ async def save(context: Context, dish: UUID, parts: Sequence[Part]) -> None:
 
 async def remove(context: Context, dish: UUID) -> None:
     await context.tx.run("delete from stock.recipes where dish_id = :dish", dish=dish)
+
+
+async def without_price(context: Context, outlet: UUID) -> Sequence[Row[Any]]:
+    """Ingredients whose price nobody wrote down here. Until then nobody knows what the food costs."""
+    return await context.tx.all(
+        "select i.id, i.name, i.unit, greatest(o.quantity, 0) as quantity from stock.outlet_items o join stock.items i on i.id = o.item_id"
+        " where o.outlet_id = :outlet and o.price = 0 and exists (select from stock.recipe_lines where item_id = i.id) order by i.name",
+        outlet=outlet,
+    )  # fmt: skip
 
 
 async def written_at(context: Context) -> dict[UUID, datetime]:

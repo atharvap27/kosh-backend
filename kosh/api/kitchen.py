@@ -31,6 +31,16 @@ async def get_kitchen_summary(context: Context) -> shape.KitchenSummary:
     return shape.KitchenSummary(done=done, average_minutes=minutes)
 
 
+@router.get("/kitchen/notes")
+@reads(staff)
+async def get_notes(context: Context) -> list[shape.KitchenNote]:
+    """What the owner wants cooks to keep in mind."""
+    today = (await here(context)).opening_day
+    return [
+        shape.KitchenNote(id=row.id, note=row.note, dishes=row.dishes) for row in await kitchen.notes(context, today)
+    ]
+
+
 @router.get("/kots/{number}")
 @reads(staff)
 async def get_kot(context: Context, number: int) -> shape.KitchenTicket | None:

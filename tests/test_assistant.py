@@ -9,9 +9,10 @@ import pytest
 from kosh import ai
 from kosh.ai import NoAnswer, stand_in, talks
 from kosh.assistant import acting, asking
+from kosh.assistant.lookups import QUERIES, look_up
 from kosh.assistant.numbers import is_true_to
 from kosh.assistant.privacy import Hidden, hide_customers
-from kosh.assistant.queries import QUERIES, Lookup, look_up
+from kosh.assistant.queries import Lookup
 from kosh.core.context import Context
 from tests.conftest import problem
 from tests.test_ai import id_of

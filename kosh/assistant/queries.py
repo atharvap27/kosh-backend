@@ -5,7 +5,7 @@ cannot help, and the tables and charts, which Gemini never sees.
 """
 
 import difflib
-from collections.abc import Awaitable, Callable, Sequence
+from collections.abc import Sequence
 from dataclasses import dataclass, field, replace
 from datetime import date, datetime, timedelta
 from itertools import groupby
@@ -17,13 +17,13 @@ from pydantic import BaseModel, Field
 from sqlalchemy import Row
 
 from kosh import cash, stock
-from kosh.assistant.periods import WEEKDAYS, Days, When, day_text, days_for, month_before
+from kosh.assistant.periods import WEEKDAYS, Days, When, day_text, month_before
 from kosh.assistant.privacy import Hidden
 from kosh.billing import figures
 from kosh.billing.figures import Period
 from kosh.core.context import Context
 from kosh.core.words import amount_of, money, whole_rupees
-from kosh.counter import Here, here, store, team
+from kosh.counter import Here, store, team
 from kosh.customers import people
 from kosh.menu import editing
 from kosh.stock import figures as food
@@ -42,7 +42,7 @@ CLOSE = 0.7
 class Lookup(BaseModel):
     what: Literal[
         "sales", "hours", "months", "kinds", "payments", "categories", "dishes", "one-dish", "given-away", "staff", "spending", "food-cost", "wastage",
-        "supplier-dues", "guests", "one-guest", "guests-away", "stock", "one-item", "cash",
+        "supplier-dues", "guests", "one-guest", "guests-away", "stock", "one-item", "cash", "feedback", "waiting", "menu", "together",
     ]  # fmt: skip
     when: When
     weekday: Literal["", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"] = Field(description="Only for last-weekday")  # fmt: skip
@@ -97,6 +97,10 @@ class Asking:
     def hours(self) -> tuple[int, int]:
         first = min(max(self.lookup.from_hour, 0), 23)
         return first, min(max(self.lookup.to_hour, first + 1), 24)
+
+    async def everyone(self) -> Sequence[Row[Any]]:
+        """All customers of the restaurant."""
+        return await people.everyone(self.context, self.place.zone, self.place.day)
 
     def link(self, label: str, page: str) -> tuple[str, str]:
         return label, f"{page}?from={self.days.first}&to={self.days.last}"
@@ -443,10 +447,6 @@ async def staff(asking: Asking) -> Found:
     )  # fmt: skip
 
 
-async def _everyone(asking: Asking) -> Sequence[Row[Any]]:
-    return await people.everyone(asking.context, asking.place.zone, asking.place.day)
-
-
 def _guest_rows(rows: Sequence[Row[Any]]) -> Block:
     return table(["Name", "Last visit", ">Visits", ">Spent"], [
         [{"text": row.name, "link": f"/customers/{row.id}", "strong": True}, f"{row.last_visit.day} {row.last_visit:%B}" if row.last_visit else "", f"{row.visits:,}", money(row.spent)]
@@ -458,7 +458,7 @@ OF_GUESTS = "Sure for guests who gave their mobile number."
 
 
 async def guests(asking: Asking) -> Found:
-    rows = await _everyone(asking)
+    rows = await asking.everyone()
     if not rows:
         return Found(
             "guests", {"result": "no customer is saved yet"}, "No customer is saved in Kosh yet.", sure=OF_GUESTS
@@ -479,7 +479,7 @@ async def guests(asking: Asking) -> Found:
 
 
 async def guests_away(asking: Asking) -> Found:
-    away = [row for row in await _everyone(asking) if row.group_name == "Not seen lately"]
+    away = [row for row in await asking.everyone() if row.group_name == "Not seen lately"]
     top = sorted(away, key=lambda row: -row.spent)[:5]
     agreed = sum(1 for row in away if row.agreed)
     facts: dict[str, object] = {
@@ -709,14 +709,7 @@ async def wastage(asking: Asking) -> Found:
     )  # fmt: skip
 
 
-QUERIES: dict[str, Callable[[Asking], Awaitable[Found]]] = {
-    "sales": sales, "hours": hours, "months": months, "kinds": kinds, "payments": payments, "categories": categories, "dishes": dishes,
-    "one-dish": one_dish, "given-away": given_away, "staff": staff, "spending": spending, "food-cost": food_cost, "wastage": wastage,
-    "supplier-dues": supplier_dues, "guests": guests, "one-guest": one_guest, "guests-away": guests_away, "stock": running_out,
-    "one-item": one_item, "cash": money_in_the_till,
-}  # fmt: skip
-
-
+# ---------- which outlets
 def outlets_for(wanted: str, every: Sequence[tuple[UUID, str]], open_now: UUID) -> dict[UUID, str]:
     if wanted.strip().lower() == "all":
         return dict(every)
@@ -724,11 +717,3 @@ def outlets_for(wanted: str, every: Sequence[tuple[UUID, str]], open_now: UUID) 
     return {outlet: own for outlet, own in every if own == name} or {
         outlet: own for outlet, own in every if outlet == open_now
     }
-
-
-async def look_up(context: Context, lookup: Lookup, every: Sequence[tuple[UUID, str]], hidden: Hidden) -> Found:
-    outlets = outlets_for(lookup.outlet, every, context.outlet_id)
-    context = replace(context, outlet=next(iter(outlets)))
-    place = await here(context)
-    days = days_for(lookup.when, place.opening_day, weekday=lookup.weekday, first=lookup.first, last=lookup.last)
-    return await QUERIES[lookup.what](Asking(context, place, lookup, outlets, days, hidden))

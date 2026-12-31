@@ -135,7 +135,7 @@ async def test_the_demo_restaurant_loads_once(database):
         async with database.transaction(demo_id("restaurant")) as tx:
             counts = await tx.one(counting)
         assert (counts.dishes, counts.tables, counts.people) == (42, 16, 15)
-        assert (counts.customers, counts.points, counts.reports) == (9, 1278, 62)
+        assert (counts.customers, counts.points, counts.reports) == (49, 2687, 62)
         # Up to six days at the end of the file are too late, so that weekdays fit.
         assert 9000 < counts.bills <= 10180 and 80 < counts.credit_notes < 130
 

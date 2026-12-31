@@ -28,11 +28,17 @@ NEEDED_FOR = {
     "razorpay_key_id": "test payments, starts with rzp_test_",
     "razorpay_key_secret": "test payments",
     "razorpay_webhook_secret": "test payments (online only)",
+    "live_payments": "real money with live keys of a restaurant, while the rest is for trying out",
     "supabase_url": "photos of dishes (online only)",
     "supabase_secret_key": "photos of dishes (online only), starts with sb_secret_",
     "gemini_key": "reading menus, Ask Kosh, ideas and posts",
     "gemini_model": "another model than gemini-3.5-flash-lite",
-    "pickup_outlet": "the pickup website, if it is not for the demo restaurant",
+    "gemini_thinker": "another better model than gemini-3.8-flash",
+    "cloudflare_account_id": "photos of dishes that Kosh makes",
+    "cloudflare_token": "photos of dishes that Kosh makes",
+    "instagram_app_id": "posting to Instagram",
+    "instagram_app_secret": "posting to Instagram",
+    "pickup_outlet": "another demo restaurant for the test keys",
     "demo_owner_mobile": "signing in to the demo restaurant",
 }
 
@@ -50,10 +56,12 @@ def check_settings() -> None:
             print("  problem:", ".".join(str(part) for part in each["loc"]), each["msg"])
         sys.exit(1)
     print(
-        f"\n  Place: {settings.place}. Messages: {settings.messages}. Payments: {settings.payments}. Photos: {settings.files}. AI: {settings.ai}."
+        f"\n  Place: {settings.place}. Messages: {settings.messages}. Payments: {settings.payments}. Files: {settings.files}. AI: {settings.ai}. Photos by Kosh: {settings.pictures}. Instagram: {settings.instagram}."
     )
     if settings.sample_data_only:
         print("  Only sample data may be in this database.")
+        if settings.live_payments:
+            print("  Restaurants can connect live Razorpay keys. Then real money moves.")
     if settings.ai == "gemini":
         print("  Google may read what goes to a free Gemini key, so never use it with data of real customers.")
 

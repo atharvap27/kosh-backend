@@ -158,10 +158,10 @@ OFFICE_PATHS = {
     "/api/people/{person}/office-access": {"allowed": True}, "/api/office/dishes/{dish}": A_DISH, "/api/office/dishes/{dish}/stock": {"inStock": False},
     "/api/office/add-ons/{add_on}": {"name": "Mine now", "hindi": "", "price": 1, "dishes": []}, "/api/office/customers/{customer}": A_CUSTOMER,
     "/api/office/customers/{customer}/note": {"note": "x"}, "/api/office/customers/{customer}/consent": {"agreed": True},
-    "/api/office/customers/{customer}/messages": {"text": "Hello"}, "/api/office/customer-groups/{group}": {},
-    "/api/office/feedback/{bill}/hidden": {"why": "insults"},
+    "/api/office/customers/{customer}/messages": {"text": "Hello"}, "/api/office/customers/{customer}/dues/payments": {"way": "upi", "amount": 100}, "/api/office/customer-groups/{group}": {},
+    "/api/office/feedback/{bill}/hidden": {"why": "insults"}, "/api/office/invitations/{invitation}": {"message": "x"}, "/api/office/invitations/{invitation}/sent": {},
     "/api/office/stock/{item}": {}, "/api/office/stock/{item}/adjust": {"thereIs": 1, "reason": "x"}, "/api/office/stock-count/lines/{item}": {"counted": 1, "reason": ""},
-    "/api/office/recipes/{dish}": {"ingredients": [A_PART]}, "/api/office/suppliers/{supplier}": A_SUPPLIER,
+    "/api/office/recipes/{dish}": {"ingredients": [A_PART]}, "/api/office/suggested-recipes/{dish}": {}, "/api/office/suppliers/{supplier}": A_SUPPLIER,
     "/api/office/suppliers/{supplier}/payments": {"amount": 1, "how": "upi", "reference": ""}, "/api/office/purchase-orders/{order}": AN_ORDER,
     "/api/office/purchase-orders/{order}/cancel": {}, "/api/office/purchase-orders/{order}/photo": {},
     "/api/office/purchase-orders/{order}/receive": {"lines": [], "billNumber": "", "payment": "later", "note": "", "photo": None},
@@ -169,8 +169,9 @@ OFFICE_PATHS = {
     "/api/office/conversations/{conversation}/questions": A_QUESTION, "/api/office/questions/{turn}": {}, "/api/office/actions/{turn}": {"numbers": [1]},
     "/api/office/actions/{turn}/approve": {}, "/api/office/actions/{turn}/cancel": {}, "/api/office/actions/{turn}/undo": {},
     "/api/office/ideas/{idea}": {}, "/api/office/ideas/{idea}/approve": A_PLAN, "/api/office/ideas/{idea}/dismiss": {"because": "x"},
-    "/api/office/ideas/{idea}/bring-back": {}, "/api/office/offers/{offer}/refuse": {}, "/api/office/posts/words/{wording}": {},
-    "/api/office/posts/{post}/publish": {"channels": ["whatsapp"], "at": None}, "/api/office/posts/{post}/unschedule": {},
+    "/api/office/ideas/{idea}/bring-back": {}, "/api/office/ideas/lessons/{lesson}": {}, "/api/office/offers/{offer}/refuse": {}, "/api/office/posts/words/{wording}": {},
+    "/api/office/pictures/{picture}": {}, "/api/office/pictures/{picture}/use": {}, "/api/office/posts/pictures/{picture}": {}, "/api/office/dishes/{dish}/photo": {"photo": None},
+    "/api/office/approvals/{request_id}/answer": {"agreed": True}, "/api/office/posts/{post}/publish": {"channels": ["whatsapp"], "at": None}, "/api/office/posts/{post}/unschedule": {},
 }  # fmt: skip
 WITHOUT_OWN_ID = {
     "/api/files/{file}": "a photo on the menu, for every guest",
@@ -186,10 +187,15 @@ WITHOUT_OWN_ID = {
     "/api/office/banks/{ifsc}": "a branch of a bank, the same for everyone",
     "/api/office/pay/{month}/exports": "the same",
     "/api/office/pay/{month}/overtime": "the same",
+    # test_posting.py tries this one with an owner of another restaurant.
+    "/api/office/post-talks/{chat}": "a talk of this person, made by the app",
     "/api/tables/{table}/seat": "a name such as T1, looked up in the own outlet",
     "/api/tables/{table}/move": "the same",
     "/api/kots/{number}": "a number, looked up in the own outlet",
     "/api/kitchen/tickets/{number}/reopen": "the same",
+    # test_devices_and_pins.py tries these with a manager of another restaurant.
+    "/api/approvals/requests/{request_id}": "for the device that asked",
+    "/api/approvals/requests/{request_id}/answer": "for the managers of this outlet",
     "/api/kitchen/tickets/{number}/seen": "the same",
     "/api/dishes/{code}/stock": "a code, looked up in the own menu",
     "/api/pay/{key}": "a long secret, for the guest",
@@ -205,6 +211,9 @@ WITHOUT_OWN_ID = {
     "/api/guest/pickup/drafts/{number}/payment-requests": "the same",
     "/api/guest/pickup/payment-requests/{request_id}": "the same",
     "/api/guest/pickup/payment-requests/{request_id}/checkout": "the same",
+    "/api/guest/visit/bills/{bill}/payment-requests": "looked up among the bills of this table",
+    "/api/guest/visit/payment-requests/{request_id}": "the same",
+    "/api/guest/visit/payment-requests/{request_id}/checkout": "the same",
 }
 
 
@@ -279,6 +288,18 @@ async def test_the_back_office_does_not_find_things_of_others(place, other_resta
             bill=bill["id"],
         )  # fmt: skip
 
+    ids["invitation"] = str(uuid.uuid4())
+    async with database.transaction(await _restaurant_id(database, other_restaurant)) as tx:
+        await tx.run(
+            "insert into stock.suggested_recipes (dish_id, restaurant_id, parts) select id, restaurant_id, '[]' from menu.dishes where id = :dish",
+            dish=ids["dish"],
+        )
+        await tx.run(
+            "insert into customers.invitations (id, restaurant_id, customer_id, reason, message, valid_until)"
+            " select :id, restaurant_id, id, 'x', 'Hello {name}', current_date from customers.customers limit 1",
+            id=ids["invitation"],
+        )
+
     ids["supplier"], ids["item"], ids["order"] = (str(uuid.uuid4()) for _ in range(3))
     await office.do("PUT", f"/office/suppliers/{ids['supplier']}", A_SUPPLIER | {"name": "Mandi"})
     item = {"id": ids["item"], "name": "Rice", "unit": "kg", "kind": "Other", "place": "Bar", "quantity": 1000, "price": 100, "supplierId": ids["supplier"]}  # fmt: skip
@@ -289,6 +310,8 @@ async def test_the_back_office_does_not_find_things_of_others(place, other_resta
 
     ids["post"] = str(uuid.uuid4())
     await office.do("PUT", f"/office/posts/{ids['post']}", A_POST)
+    await office.do("POST", "/office/pictures", {"dishes": [ids["dish"]]})
+    ids["picture"] = (await office.get("/office/pictures"))["photos"][0]["id"]
     ids["conversation"], ids["turn"], ids["wording"], ids["idea"], ids["offer"] = (str(uuid.uuid4()) for _ in range(5))
     question = {"id": ids["turn"], "question": "Change Dal to 220"}
     await office.do("POST", f"/office/conversations/{ids['conversation']}/questions", question)
@@ -300,14 +323,24 @@ async def test_the_back_office_does_not_find_things_of_others(place, other_resta
             " select :id, restaurant_id, id, 'invite-back', 'away', cast(:facts as jsonb), 'x', 'x', 'x', 1 from restaurants.outlets",
             id=ids["idea"], facts=facts,
         )  # fmt: skip
+        ids["lesson"] = str(uuid.uuid4())
+        await tx.run(
+            "insert into ai.lessons (id, restaurant_id, outlet_id, kind, lesson) select :id, restaurant_id, id, 'owner', 'x' from restaurants.outlets",
+            id=ids["lesson"],
+        )
         await tx.run(
             "insert into promote.offers (id, restaurant_id, outlet_id, kind, subject, offer, title, reason, expected)"
             " select :id, restaurant_id, id, 'dish', 'x', 'x', 'x', 'x', '' from restaurants.outlets",
             id=ids["offer"],
         )
 
+    asked = {"id": str(uuid.uuid4()), "action": "discount", "subject": bill["id"], "amount": 100, "reason": "x"}
+    await theirs.till.do("POST", "/approvals/requests", asked)
+    ids["request_id"] = asked["id"]
+
     async def everything():
         paths = (
+            "approvals",
             "menu",
             "customers",
             "customer-groups",
@@ -321,6 +354,7 @@ async def test_the_back_office_does_not_find_things_of_others(place, other_resta
             "promote",
             "conversations",
             "ideas?status=waiting",
+            "ideas/lessons",
             f"sales/{bill['id']}",
             "dashboard?" + BOTH,
         )
@@ -335,7 +369,7 @@ async def test_the_back_office_does_not_find_things_of_others(place, other_resta
             body = None if method in ("GET", "DELETE") else OFFICE_PATHS[route.path]
             answer = await place.restaurant.office.ask(method, path, body)
             # Removing something that is not there is fine: nothing happens.
-            nothing = answer.is_success and (method in ("DELETE", "PUT") or answer.json() is None)
+            nothing = answer.is_success and (method in ("DELETE", "PUT") or answer.json() in (None, []))
             assert answer.status_code in (404, 409) or nothing, (method, route.path, answer.status_code, answer.text)
     assert await everything() == before
     mine = await place.restaurant.office.get("/office/customers")
@@ -380,8 +414,12 @@ async def test_only_the_right_app_gets_in(restaurant, app, browser):
         "conversation",
         "turn",
         "idea",
+        "invitation",
+        "lesson",
         "offer",
         "wording",
+        "picture",
+        "chat",
     )
     ids |= {name: str(uuid.uuid4()) for name in names} | {
         "day": "2026-01-01",
@@ -400,7 +438,9 @@ async def test_only_the_right_app_gets_in(restaurant, app, browser):
         "/api/tables/{table}/seat": {"id": ids["bill"], "guests": 1}, "/api/tables/{table}/move": {"table": "T2"},
         "/api/dishes/{code}/stock": {"inStock": True}, "/api/bills": {"id": ids["bill"], "kind": "takeaway", "first": None},
         "/api/till/customers/find": {"mobile": "9822000199"}, "/api/till/customers": {"mobile": "9822000199", "name": "x"},
-        "/api/approvals": {"person": ids["person"], "pin": "1234", "action": "discount"}, "/api/captain/buzz": {"buzz": True},
+        "/api/approvals": {"person": ids["person"], "pin": "1234", "action": "discount"},
+        "/api/people/own-pin": {"old": "1234", "new": "4321"}, "/api/approvals/requests/{request_id}/answer": {"agreed": True},
+        "/api/approvals/requests": {"id": ids["bill"], "action": "discount", "reason": "x"}, "/api/office/approvals/{request_id}/answer": {"agreed": True}, "/api/captain/buzz": {"buzz": True},
         "/api/day/cash-count": {"value": 100, "pieces": 1}, "/api/day/cash-reason": WHY, "/api/day/cash-out": {"amount": 1, "whatFor": "x"},
         "/api/payment-requests": {"bill": ids["bill"], "mode": "upi", "amount": 1}, "/api/kitchen/tickets/{number}/reopen": {},
         "/api/kitchen/tickets/{number}/seen": {"lines": []},
@@ -409,6 +449,7 @@ async def test_only_the_right_app_gets_in(restaurant, app, browser):
         "/api/guest/visit/rating": {"stars": 5}, "/api/guest/pickup/orders/{number}/rating": {"stars": 5},
             "/api/guest/visit/orders": {"dishes": [CHOICE]}, "/api/guest/visit/bill-request": {"payBy": "upi"}, "/api/guest/pickup/drafts": wish,
         "/api/guest/pickup/orders": wish, "/api/guest/pickup/payment-requests/{request_id}/checkout": {"payment": "x", "signature": "x"},
+        "/api/guest/visit/payment-requests/{request_id}/checkout": {"payment": "x", "signature": "x"},
     }  # fmt: skip
     office = restaurant.office
     item = {"id": ids["item"], "name": "Rice", "unit": "kg", "kind": "Other", "place": "Bar", "quantity": 1, "price": 1, "supplierId": None}  # fmt: skip
@@ -421,17 +462,20 @@ async def test_only_the_right_app_gets_in(restaurant, app, browser):
         "/api/office/prices": {"prices": [], "notAt": {}}, "/api/office/categories": {"before": None, "category": {"name": "x", "hindi": "", "gst": "5%", "shown": True}},
         "/api/office/categories/place": {"name": "x", "to": 0}, "/api/office/categories/removal": {"name": "x"},
         "/api/office/customers": A_CUSTOMER | {"id": ids["bill"], "mobile": "9822000199", "agreed": False},
-        "/api/office/feedback/{bill}/hidden": {"why": None},
+        "/api/office/feedback/{bill}/hidden": {"why": None}, "/api/office/ideas/lessons": {"text": "x"},
         "/api/office/customer-groups": {"id": ids["bill"], "name": "x", "rule": {"kind": "visits", "value": 1}},
         "/api/office/loyalty": (await office.get("/office/loyalty"))["settings"], "/api/office/contacts/columns": {"index": 0, "goesTo": "Name"},
         "/api/office/contacts/people": {"agreed": False}, "/api/office/menu/import/save": {"dishes": [], "goesOn": False},
-        "/api/office/posts/words": {"id": ids["post"], "offer": "x"}, "/api/office/offers/restore": {"id": None},
+        "/api/office/pictures": {"dishes": [ids["dish"]]}, "/api/office/posts/pictures": {"id": ids["post"], "shows": "Dal"},
+        "/api/office/posts/words": {"id": ids["post"], "offer": "x"}, "/api/office/post-talks/{chat}": {"id": ids["post"], "said": "x"}, "/api/office/offers/restore": {"id": None},
+        "/api/office/suggested-recipes/accept": {"recipes": [{"dishId": ids["dish"], "ingredients": [{"name": "Rice", "quantity": 1}]}]},
+        "/api/office/stock-prices": {"items": [{"itemId": ids["item"], "price": 1, "quantity": 1}]},
         "/api/office/stock": {"items": [item]}, "/api/office/wastage": {"itemId": ids["item"], "quantity": 1, "reason": "x"}, "/api/office/purchase-orders/cover": [],
         "/api/office/attendance": {"day": str(TODAY), "marks": {ids["person"]: "present"}}, "/api/office/shifts": {"person": ids["person"], "day": str(TODAY), "shift": "day"},
         "/api/office/pay/{month}/paid": {"people": [ids["person"]], "paid": True}, "/api/office/pay/{month}/exports": {"format": "excel"},
         "/api/office/pay/{month}/overtime": {"person": ids["person"], "minutes": 60},
         "/api/office/pay/{month}/days": {"days": [{"person": ids["person"], "day": str(TODAY), "mark": "present"}]},
-        "/api/office/razorpay": {"keyId": "rzp_test_Abcdefgh", "secret": "0123456789"}, "/api/setup/payments": {"upiId": "", "googleLink": ""},
+        "/api/office/razorpay": {"keyId": "rzp_test_Abcdefgh", "secret": "0123456789"}, "/api/setup/payments": {"upiId": "", "googleLink": ""}, "/api/office/instagram": {"code": "x", "state": "x"},
         "/api/office/advances": {"person": ids["person"], "amount": 100},
         "/api/office/sales-export/send": {"from": str(TODAY), "to": str(TODAY)}, "/api/office/exports": {"what": "bills", "from": "2026-01-01", "to": "2026-01-01", "format": "excel", "sheets": []},
     }  # fmt: skip

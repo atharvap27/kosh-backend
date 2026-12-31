@@ -161,6 +161,19 @@ async def get(context: Context, item: UUID) -> Row[Any]:
     return row
 
 
+async def set_first_prices(context: Context, items: Mapping[UUID, tuple[int, int]], day: date) -> None:
+    """What the restaurant pays for new items, and how much of each is there: `price` and `quantity`."""
+    for item, (price, quantity) in sorted(items.items()):
+        await get(context, item)
+        await context.tx.run(
+            "update stock.outlet_items set price = :price, price_before = :price where outlet_id = :outlet and item_id = :item",
+            price=price, outlet=context.outlet_id, item=item,
+        )  # fmt: skip
+        change = quantity - await _shown(context, item, day)
+        if change:
+            await _move(context, item, change, Why("opening", day))
+
+
 async def new_price(context: Context, item: UUID, price: int) -> None:
     await context.tx.run(
         "update stock.outlet_items set price_before = price, price = :price"

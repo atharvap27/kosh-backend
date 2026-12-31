@@ -46,6 +46,8 @@ class Settings(BaseSettings):
     razorpay_key_id: str = ""
     razorpay_key_secret: SecretStr | None = None
     razorpay_webhook_secret: SecretStr | None = None
+    # Restaurants may also connect live keys of their own account while this server is otherwise for trying out. Then real money moves.
+    live_payments: bool = False
     # A stand-in that never moves money. Only for tests and for trying things on the laptop.
     simulated_payments: bool = False
 
@@ -57,12 +59,26 @@ class Settings(BaseSettings):
     # Google's Gemini reads menus, answers questions and writes posts. Without a key, only these parts are missing.
     gemini_key: SecretStr | None = None
     gemini_model: str = "gemini-3.5-flash-lite"
+    # Thinks about a restaurant once a day. Google gives only a few free answers a day of it; after those, the model above does it.
+    gemini_thinker: str = "gemini-3.8-flash"
     # What one restaurant may use in a month, at Google's price for paying customers. The free key costs nothing.
     ai_dollars_a_month: int = 5
     # A stand-in with fixed answers. Only for tests and for trying things on the laptop.
     simulated_ai: bool = False
 
-    # The outlet that the pickup website sells for. Without a value it is the first outlet of the demo restaurant.
+    # Cloudflare makes photos of dishes and posters: its Workers AI has free ones each day. Without a token, people add their own.
+    cloudflare_account_id: str = ""
+    cloudflare_token: SecretStr | None = None
+    # So many for one restaurant.
+    pictures_a_month: int = 50
+
+    # Kosh's own app at Meta, so that restaurants can connect their Instagram account. Without it, they download posters.
+    instagram_app_id: str = ""
+    instagram_app_secret: SecretStr | None = None
+    # A stand-in that posts nothing. Only for tests and for trying things on the laptop.
+    simulated_instagram: bool = False
+
+    # The demo outlet: it uses the test keys above, and has the pickup page without a name in the address.
     pickup_outlet: UUID = UUID("3266a22d-942e-517f-a66f-b41f68875703")
 
     # Signs in to the demo restaurant. Use your own number to get its codes on WhatsApp.
@@ -82,7 +98,7 @@ class Settings(BaseSettings):
             raise ValueError("KOSH_MESSAGES=meta also needs KOSH_META_TOKEN, _PHONE_NUMBER_ID and _CODE_TEMPLATE")
         if self.razorpay_key_id and not self.razorpay_key_id.startswith("rzp_test_"):
             raise ValueError(
-                "KOSH_RAZORPAY_KEY_ID must be a test key: it starts with rzp_test_. Live money comes later"
+                "KOSH_RAZORPAY_KEY_ID must be a test key: it starts with rzp_test_. Owners connect live keys in the Back office"
             )
         if self.razorpay_key_id and not self.razorpay_key_secret:
             raise ValueError("KOSH_RAZORPAY_KEY_SECRET is missing")
@@ -92,8 +108,16 @@ class Settings(BaseSettings):
             raise ValueError(
                 "KOSH_GEMINI_KEY is a free key, and Google may read what goes to it. That is only for sample data"
             )
+        if self.cloudflare_token and not self.cloudflare_account_id:
+            raise ValueError("KOSH_CLOUDFLARE_ACCOUNT_ID is missing")
         if self.simulated_ai and self.place == "online":
             raise ValueError("KOSH_SIMULATED_AI gives made-up answers. It is only for the laptop")
+        if self.instagram_app_id and not self.instagram_app_secret:
+            raise ValueError("KOSH_INSTAGRAM_APP_SECRET is missing")
+        if self.instagram_app_id and not self.web_address.startswith("https://"):
+            raise ValueError("Instagram loads posters from our address, so KOSH_PUBLIC_URL must start with https://")
+        if self.simulated_instagram and self.place == "online":
+            raise ValueError("KOSH_SIMULATED_INSTAGRAM posts nothing. It is only for the laptop")
         if self.supabase_secret_key and not self.supabase_url.startswith("https://"):
             raise ValueError("KOSH_SUPABASE_URL is missing. It looks like https://abcdefgh.supabase.co")
         if self.files_folder and self.place == "online":
@@ -113,6 +137,19 @@ class Settings(BaseSettings):
     @property
     def ai(self) -> Literal["gemini", "simulated", "none"]:
         return "gemini" if self.gemini_key else "simulated" if self.simulated_ai else "none"
+
+    @property
+    def pictures(self) -> Literal["cloudflare", "simulated", "none"]:
+        return "cloudflare" if self.cloudflare_token else "simulated" if self.simulated_ai else "none"
+
+    @property
+    def instagram(self) -> Literal["meta", "simulated", "none"]:
+        return "meta" if self.instagram_app_id else "simulated" if self.simulated_instagram else "none"
+
+    @property
+    def web_address(self) -> str:
+        """Where the apps are, for others who send people or programs there."""
+        return self.public_url.rstrip("/") or next(iter(self.origins), "")
 
     @property
     def origins(self) -> list[str]:

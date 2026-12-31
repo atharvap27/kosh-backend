@@ -15,6 +15,7 @@ from kosh.api.shapes import (
     Expired,
     KitchenSession,
     ManagerPin,
+    NewPin,
     Ok,
     OtherApp,
     PairedDevice,
@@ -150,6 +151,14 @@ async def unlock_person(request: Request, person: UUID, body: ManagerPin) -> Pin
     async with entered(request, device) as context:
         context.changed("session")
         return pin_result(await pins.unlock(context, person, body.manager, body.pin))
+
+
+@router.post("/people/own-pin")
+async def change_own_pin(request: Request, body: NewPin) -> PinResult:
+    """Not a command that can be repeated: each request counts as one try with the old PIN."""
+    async with entered(request, staff) as context:
+        context.changed("session", "staff")
+        return pin_result(await people.change_own_pin(context, body.old, body.new))
 
 
 @router.get("/people/{person}/rights")

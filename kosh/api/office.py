@@ -7,6 +7,7 @@ from fastapi import APIRouter, Request, Response
 from kosh import customers, floor, kitchen, menu, promote, restaurants
 from kosh.ai import ideas
 from kosh.api.access import CODE_COOKIE, MONTH, address_of, anyone, cookie_of, may, office, owner, set_cookie
+from kosh.api.bill_shapes import Decision, WaitingApproval
 from kosh.api.convert import GST_ON_FOOD, gst_code, pairing_code
 from kosh.api.routing import changes, database_of, entered, reads
 from kosh.api.settings import connected_razorpay
@@ -42,6 +43,7 @@ from kosh.api.shapes import (
     TypedCode,
     WrongTry,
 )
+from kosh.api.views import waiting_approvals
 from kosh.billing import figures
 from kosh.core import audit
 from kosh.core.context import Context
@@ -49,7 +51,7 @@ from kosh.core.problems import Problem, not_found
 from kosh.core.secrets import new_key
 from kosh.core.times import milliseconds, now
 from kosh.counter import here, store, team
-from kosh.identity import codes, devices, owners, people
+from kosh.identity import approvals, codes, devices, owners, people
 from kosh.identity.codes import NewOwner
 from kosh.restaurants import settings
 from kosh.settings import get_settings
@@ -57,6 +59,19 @@ from kosh.settings import get_settings
 router = APIRouter()
 
 ONLINE_WITHIN = 90 * 1000
+
+
+# ---------- what the till asks
+@router.get("/office/approvals")
+@reads(office)
+async def get_waiting_approvals(context: Context) -> list[WaitingApproval]:
+    return await waiting_approvals(context)
+
+
+@router.post("/office/approvals/{request_id}/answer", status_code=204)
+@changes(office)
+async def answer_question(context: Context, request_id: UUID, body: Decision) -> None:
+    await approvals.decide(context, request_id, agreed=body.agreed)
 
 
 # ---------- signing in

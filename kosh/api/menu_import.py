@@ -11,6 +11,7 @@ from kosh.api.access import office_right
 from kosh.api.menu_shapes import DishName, Price
 from kosh.api.routing import changes, reads
 from kosh.api.shapes import Food, Name, Shape
+from kosh.assistant import cooking
 from kosh.core.context import Context
 from kosh.counter import here
 from kosh.menu import importing
@@ -130,4 +131,6 @@ async def save_menu_import(context: Context, body: ToSave) -> SavedDishes:
     ]  # fmt: skip
     usual = menu.food_rate((await here(context)).details.gst_on_food)
     added, changed = await importing.save(context, dishes, usual, goes_on=body.goes_on)
+    if not body.goes_on:
+        await cooking.ask(context)
     return SavedDishes(added=added, changed=changed)

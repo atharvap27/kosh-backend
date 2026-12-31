@@ -10,6 +10,8 @@ from zoneinfo import ZoneInfo
 from sqlalchemy import Row
 
 from kosh import messaging, stock
+from kosh.assistant.agent import measures
+from kosh.assistant.agent.measures import A_CHANGE, Measured
 from kosh.assistant.ideas.finding import COME_BACK, EVENING, MORE_TABLES, SAY_YES, WEEKDAYS, WEEKS
 from kosh.assistant.periods import day_text
 from kosh.assistant.queries import Block, bars, shares, table
@@ -36,6 +38,8 @@ class Plan(NamedTuple):
     extra: str | None = None
     # Whether it can also run at other outlets.
     is_everywhere: bool = False
+    # What the price is for, and what Kosh suggests.
+    price: tuple[str, int] | None = None
 
 
 class Shown(NamedTuple):
@@ -87,6 +91,27 @@ def plan_of(row: Row[Any], today: date) -> Plan:
             return Plan([f"Orders that come on a {WEEKDAYS[facts['weekday']]}", "Every order"])
         case "extra-captain":
             return Plan([f"{WEEKDAYS[facts['weekday']]} evening"], extra="Change the next roster too")
+        case "kitchen-note":
+            return Plan(["From now on"], message=("Note on the kitchen screen", facts["text"]))
+        case "new-dish":
+            new = facts["newDish"]
+            return Plan(
+                ["On the menu at once"],
+                message=("What guests read about it", new["description"]),
+                price=("Price", new["price"]),
+            )
+        case "change-price":
+            return Plan(["At once"], price=(f"New price of {facts['dishes'][0]['name']}", facts["price"]))
+        case "change-dish":
+            [dish] = facts["dishes"]
+            return Plan(
+                ["At once"], message=(f"What guests read about {dish['name']}", facts["text"]), extra="Tell the kitchen too",
+                price=("Price", facts["price"] or dish["price"]),
+            )  # fmt: skip
+        case "post":
+            return Plan(["I look at the post first"], message=("What the post is about", facts["text"]))
+        case "to-do":
+            return Plan(["From today on"])
         case _:
             words = f"We miss you at {facts['restaurant']}. Come and eat with us again this month. We look forward to seeing you."
             return Plan(list(send_times(today)), message=("Message on WhatsApp", words))
@@ -183,7 +208,36 @@ def _invite_back(row: Row[Any]) -> Shown:
     )  # fmt: skip
 
 
+# How the owner reads what an idea should change.
+AIMS = {
+    "dish-sales": "More {dish} sold", "sales": "Higher sales", "average-bill": "Higher bills", "rating": "Better ratings", "complaints": "Fewer guests say: {reason}",
+    "kitchen-minutes": "Food is ready sooner", "paying-minutes": "Guests pay sooner", "food-cost": "Less spent on food", "wastage": "Less food thrown away",
+}  # fmt: skip
+AREAS = {
+    "menu": "Better menu", "kitchen": "Better food", "service": "Better service", "prices": "Better prices", "sales": "Raise revenue", "stock": "Save money",
+    "staff": "Run better", "guests": "Happier guests",
+}  # fmt: skip
+STARTS = {
+    "kitchen-note": "The note stands on the kitchen screen now.", "new-dish": "It is on the menu now, at the counter and for guests.", "change-price": "The new price is on the menu now.",
+    "change-dish": "The menu says it now.", "post": "Kosh writes the post with you.", "to-do": "Good. Now it is up to your team.",
+}  # fmt: skip
+
+
+def _thought(row: Row[Any]) -> Shown:
+    """An idea that Kosh thought of itself: what it saw, and how it will know whether it worked."""
+    goal = row.goal
+    aim = AIMS[goal["measure"]].format(
+        dish=goal.get("dish", ""), reason=measures.REASONS.get(goal.get("reason", ""), "")
+    )
+    return Shown(
+        AREAS[row.area], aim, row.facts["blocks"], f"Kosh watches this: {measures.label(goal)}. Two weeks after you approve, you see here whether it changed.",
+        STARTS[row.kind],
+    )  # fmt: skip
+
+
 def shown(row: Row[Any]) -> Shown:
+    if row.goal:
+        return _thought(row)
     match row.kind:
         case "pair":
             return _pair(row)
@@ -196,19 +250,29 @@ def shown(row: Row[Any]) -> Shown:
 
 
 # ---------- what it brought in
+type Verdict = Literal["better", "as-expected", "same", "below", "too-early"]
+
+
 class Result(NamedTuple):
     # Paise a month, or once. None before two full weeks.
     actual: int | None
-    verdict: Literal["better", "as-expected", "below", "too-early"]
-    chart: Block
+    verdict: Verdict
+    chart: Block | None
     # Of all weeks together.
     earned: int
+    # For ideas that aim at another figure than money.
+    measured: Measured | None = None
 
 
 async def result_of(context: Context, row: Row[Any], place: Here, every: Sequence[UUID]) -> Result:
     """Compares each full week since the approval with how it was before."""
     first = row.decided_on + timedelta(days=1)
     last_day = min(place.opening_day - timedelta(days=1), date.fromisoformat(row.plan["until"]))
+    if row.goal:
+        seen = await measures.measured(
+            replace(context, outlet=row.outlet_id), place, row.goal, row.decided_on, last_day
+        )
+        return Result(None, _verdict(seen.better_by), None, 0, seen)
     weeks = [first + number * WEEK for number in range(max(0, ((last_day - first).days + 1) // 7))]
     outlets = [UUID(row.plan["outlet"])] if row.plan["outlet"] else list(every)
     own = replace(context, outlet=row.outlet_id)
@@ -226,6 +290,12 @@ async def result_of(context: Context, row: Row[Any], place: Here, every: Sequenc
     actual = total if row.kind == "invite-back" else round(total / len(weeks) * WEEKS)
     part = actual / row.worth
     return Result(actual, "better" if part >= BETTER else "as-expected" if part >= ENOUGH else "below", chart, total)
+
+
+def _verdict(better_by: int | None) -> Verdict:
+    if better_by is None:
+        return "too-early"
+    return "better" if better_by >= A_CHANGE else "below" if better_by <= -A_CHANGE else "same"
 
 
 async def _earned(context: Context, row: Row[Any], place: Here, week: Period) -> int:

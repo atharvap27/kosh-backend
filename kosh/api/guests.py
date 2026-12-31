@@ -23,7 +23,7 @@ from kosh.core.context import Context
 from kosh.core.redis import limit
 from kosh.core.secrets import new_key
 from kosh.core.times import from_milliseconds, milliseconds
-from kosh.counter import here
+from kosh.counter import here, paying
 from kosh.counter.bills import Choice
 from kosh.customers import feedback
 from kosh.floor import visits
@@ -117,6 +117,33 @@ async def ask_for_table_bill(context: Context, body: shape.BillWish) -> bool:
     return await table.ask_for_bill(context, body.pay_by, body.tip)
 
 
+async def _payment(context: Context, asked: paying.Asked) -> shape.GuestPayment:
+    checkout = shape.Checkout(
+        key=asked.key_id, order_id=asked.their_order, amount=asked.amount, name=(await here(context)).details.name
+    ) if asked.key_id and asked.their_order else None  # fmt: skip
+    return shape.GuestPayment(
+        id=asked.request, upi_link=asked.link, expires_at=milliseconds(asked.expires), is_by_hand=asked.is_by_hand, checkout=checkout
+    )  # fmt: skip
+
+
+@router.post("/visit/bills/{bill}/payment-requests")
+@changes(table_guest)
+async def request_table_payment(context: Context, bill: UUID) -> shape.GuestPayment:
+    return await _payment(context, await table.ask_for_money(context, bill))
+
+
+@router.get("/visit/payment-requests/{request_id}")
+@reads(table_guest)
+async def get_table_payment(context: Context, request_id: UUID) -> PaymentState:
+    return PaymentState(status=await table.state_of(context, request_id))
+
+
+@router.post("/visit/payment-requests/{request_id}/checkout")
+@changes(table_guest)
+async def finish_table_checkout(context: Context, request_id: UUID, body: shape.CheckoutResult) -> PaymentState:
+    return PaymentState(status=await table.checked_out(context, request_id, body.payment, body.signature))
+
+
 @router.post("/visit/rating", status_code=204)
 @changes(table_guest)
 async def rate_visit(context: Context, body: shape.Rating) -> None:
@@ -193,15 +220,8 @@ async def place_pickup_order(context: Context, body: shape.PickupWish) -> str:
 
 @router.post("/pickup/drafts/{number}/payment-requests")
 @changes(pickup_guest)
-async def request_pickup_payment(context: Context, number: str) -> shape.PickupPayment:
-    asked = await pickup.ask_for_money(context, number)
-    checkout = shape.Checkout(
-        key=asked.key_id, order_id=asked.their_order, amount=asked.amount,
-        name=(await here(context)).details.name,
-    )  # fmt: skip
-    return shape.PickupPayment(
-        id=asked.request, upi_link=asked.link, expires_at=milliseconds(asked.expires), checkout=checkout if asked.key_id else None
-    )  # fmt: skip
+async def request_pickup_payment(context: Context, number: str) -> shape.GuestPayment:
+    return await _payment(context, await pickup.ask_for_money(context, number))
 
 
 @router.get("/pickup/payment-requests/{request_id}")

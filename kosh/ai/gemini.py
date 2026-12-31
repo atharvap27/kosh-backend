@@ -39,7 +39,7 @@ class NotAccepted(Exception):
 
 
 async def say(
-    instructions: str, text: str, files: Sequence[File], shape: dict[str, Any], thinking: str, seconds: int
+    model: str, instructions: str, text: str, files: Sequence[File], shape: dict[str, Any], thinking: str, seconds: int
 ) -> Said:
     settings = get_settings()
     if settings.gemini_key is None:
@@ -55,7 +55,7 @@ async def say(
     try:
         async with asyncio.timeout(seconds):
             answer = await client.aio.models.generate_content(
-                model=settings.gemini_model,
+                model=model,
                 contents=[*parts, text],
                 config=types.GenerateContentConfig(
                     system_instruction=instructions,

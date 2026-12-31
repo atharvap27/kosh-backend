@@ -294,6 +294,96 @@ class DashboardFacts(Shape):
     dues: list[SupplierDue]
 
 
+# ---------- the second half of the first page
+class Insight(Shape):
+    text: str
+    tone: Literal["good", "bad", "neutral"]
+    # What the page is called, and its address.
+    link: tuple[str, str] | None
+
+
+class Briefing(Shape):
+    """What Kosh's AI noticed. It is written once a day."""
+
+    day: date
+    insights: list[Insight]
+
+
+class BeforeAndNow(Shape):
+    # Null if Kosh cannot know.
+    now: float | None
+    before: float | None
+
+
+class HowItRuns(Shape):
+    # From 0 to 1.
+    food_cost: BeforeAndNow
+    # Stars, and how many guests gave them.
+    rating: BeforeAndNow
+    ratings: int
+    # From the order to the food, and from asking for the bill until it is paid.
+    kitchen_minutes: BeforeAndNow
+    paying_minutes: BeforeAndNow
+    # Customers that Kosh knows, and those of them who had been here before.
+    known_guests: int
+    came_back: int
+
+
+class BusyHour(Shape):
+    # Monday is 0.
+    weekday: int
+    hour: int
+    # Usual sales in this hour.
+    sales: int
+
+
+class DishChange(Shape):
+    name: str
+    now: int
+    before: int
+
+
+class KindSales(Shape):
+    kind: Literal["dine-in", "takeaway", "pickup"]
+    bills: int
+    sales: int
+
+
+class GivenAway(Shape):
+    what: Literal["discount", "refund", "void", "cancelled"]
+    times: int
+    amount: int
+
+
+class CaptainSales(Shape):
+    name: str
+    bills: int
+    sales: int
+    # Until the first order of a table.
+    minutes: int | None
+
+
+class Owed(Shape):
+    customers: int
+    amount: int
+
+
+class DashboardDetails(Shape):
+    # Only for owners. Null before the first look.
+    briefing: Briefing | None
+    # What today will probably bring in altogether. Null without the same weekday in the last weeks.
+    expected_today: int | None
+    runs: HowItRuns
+    # Of the last four weeks.
+    busy: list[BusyHour]
+    # Dishes that sold much more or much less than before. For one day, the last 7 days count.
+    changes: list[DishChange]
+    kinds: list[KindSales]
+    given_away: list[GivenAway]
+    captains: list[CaptainSales]
+    owed: Owed | None
+
+
 class OutletFacts(Shape):
     outlet: Outlet
     now: Totals

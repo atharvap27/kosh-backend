@@ -6,6 +6,7 @@ from datetime import date, timedelta
 import pytest
 
 from kosh.ai import stand_in
+from kosh.assistant.agent import gathering
 from kosh.assistant.ideas import deciding, finding, looking, showing
 from kosh.core.context import Context
 from kosh.counter import store as steps
@@ -29,6 +30,7 @@ def few(monkeypatch):
     monkeypatch.setattr(finding, "NOT_BY_CHANCE", 0)
     monkeypatch.setattr(finding, "SAY_YES", 1)
     monkeypatch.setattr(finding, "COME_BACK", 1)
+    monkeypatch.setattr(gathering, "ENOUGH_BILLS", 1)
 
 
 # The sample restaurant is in the same database, and has a test of its own.
@@ -152,7 +154,13 @@ async def test_nothing_is_said_before_four_weeks(place, office, database, few):
 
 async def test_gemini_may_not_change_the_numbers(place, office, database, chai, monkeypatch):
     words = {"reason": "Chai would bring you ₹9,000!", "why": "Dal and chai are good friends."}
-    monkeypatch.setitem(stand_in.ANSWERS, "ideas.words", lambda *_: words)
+    usual = stand_in.ANSWERS["agent.suggest"]
+
+    def says(data, files):
+        said = usual(data, files)
+        return said | {"ideas": [idea | words for idea in said["ideas"]]}
+
+    monkeypatch.setitem(stand_in.ANSWERS, "agent.suggest", says)
     await look(place, database)
     [idea] = await waiting(office)
     assert "9,000" not in idea["reason"] and idea["why"] == "Dal and chai are good friends."

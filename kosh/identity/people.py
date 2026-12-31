@@ -12,7 +12,7 @@ from kosh.core import audit
 from kosh.core.context import Context
 from kosh.core.problems import not_allowed, not_found, refused
 from kosh.identity import owners
-from kosh.identity.pins import forget_tries, hash_pin, keep_for_devices
+from kosh.identity.pins import PinCheck, check, forget_tries, hash_pin, keep_for_devices
 
 # The names of the lines in the roles table. The two lines for discounts are one right, with and without a limit.
 RIGHT_NAMES: list[tuple[str, str, bool]] = [
@@ -264,6 +264,16 @@ async def set_pin(context: Context, person: UUID, pin: str) -> None:
         raise not_found("This person")
     await forget_tries(context, person)
     await audit.note(context, "person.pin", subject=person)
+
+
+async def change_own_pin(context: Context, old: str, new: str) -> PinCheck:
+    """Whoever is signed in chooses a new one. The caller must save the transaction also when the old one is wrong."""
+    if old == new:
+        raise refused("This is your PIN now. Choose another one.")
+    checked = await check(context, context.person_id, old)
+    if checked.status == "ok":
+        await set_pin(context, context.person_id, new)
+    return checked
 
 
 async def has_pin(context: Context, person: UUID) -> bool:

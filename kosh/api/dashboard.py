@@ -8,6 +8,7 @@ from fastapi import APIRouter, Query
 from sqlalchemy import Row
 
 from kosh import cash, orders, restaurants
+from kosh.ai import briefings
 from kosh.api import sales_shapes as shape
 from kosh.api.access import may, office_right, owner
 from kosh.api.routing import changes, reads
@@ -16,7 +17,8 @@ from kosh.billing import figures
 from kosh.billing.figures import Period
 from kosh.core.context import Context
 from kosh.core.times import milliseconds
-from kosh.counter import Here, activity, checking, here, store
+from kosh.counter import Here, activity, checking, here, overview, store
+from kosh.customers import people
 from kosh.stock import suppliers
 
 router = APIRouter()
@@ -87,6 +89,59 @@ async def get_dashboard(
         ],
         dues=[shape.SupplierDue(amount=row.due, pay_by=row.pay_by) for row in owed if row.pay_by],
     )
+
+
+@router.get("/office/dashboard/details")
+@reads(sees_sales)
+async def get_dashboard_details(
+    context: Context,
+    first: Annotated[date, Query(alias="from")],
+    last: Annotated[date, Query(alias="to")],
+    first_before: Annotated[date, Query(alias="beforeFrom")],
+    last_before: Annotated[date, Query(alias="beforeTo")],
+) -> shape.DashboardDetails:
+    """What takes longer to add up, so that the first numbers do not wait for it."""
+    place = await here(context)
+    mine, today = [place.outlet], place.opening_day
+    now = Period(mine, first, last)
+    runs = await overview.runs(context, place, now)
+    runs_before = await overview.runs(context, place, Period(mine, first_before, last_before))
+    known, again = await figures.known_guests(context, now)
+    week = [Period(mine, today - timedelta(days=back + 6), today - timedelta(days=back)) for back in (1, 8)]
+    compared = week if first == last else [now, Period(mine, first_before, last_before)]
+    four_weeks = Period(mine, today - timedelta(days=28), today - timedelta(days=1))
+    given: dict[str, tuple[int, int]] = {}
+    for row in await figures.given_away(context, now):
+        times, amount = given.get(row.what, (0, 0))
+        given[row.what] = times + 1, amount + row.amount
+    note = await briefings.newest(context, today - timedelta(days=7)) if context.is_owner else None
+    owing = await people.owing(context) if await may(context, "customers.manage") else None
+    captains = sorted(await figures.by_person(context, now, "captain"), key=lambda row: -row.sales)
+    return shape.DashboardDetails(
+        briefing=shape.Briefing(day=note.day, insights=note.insights) if note else None,
+        expected_today=await overview.expected_today(context, place),
+        runs=shape.HowItRuns(
+            food_cost=shape.BeforeAndNow(now=runs.food_cost, before=runs_before.food_cost),
+            rating=shape.BeforeAndNow(now=runs.rating, before=runs_before.rating),
+            ratings=runs.ratings,
+            kitchen_minutes=shape.BeforeAndNow(now=runs.kitchen_minutes, before=runs_before.kitchen_minutes),
+            paying_minutes=shape.BeforeAndNow(now=runs.paying_minutes, before=runs_before.paying_minutes),
+            known_guests=known,
+            came_back=again,
+        ),
+        busy=[
+            shape.BusyHour(weekday=row.weekday, hour=row.hour, sales=row.total // overview.WEEKS)
+            for row in await figures.by_weekday_and_hour(context, four_weeks, place.zone)
+        ],
+        changes=[
+            shape.DishChange(name=name, now=sold, before=sold_before)
+            for name, sold, sold_before in await overview.changes(context, *compared)
+        ],
+        kinds=[shape.KindSales(kind=row.kind, bills=row.bills, sales=row.total) for row in await figures.by_kind(context, now)],
+        given_away=[shape.GivenAway.model_validate({"what": what, "times": times, "amount": amount}) for what, (times, amount) in given.items()],
+        captains=[shape.CaptainSales(name=row.name, bills=row.bills, sales=row.sales, minutes=row.minutes) for row in captains[:5]],
+        owed=shape.Owed(customers=len(owing), amount=sum(row.amount for row in owing)) if owing else None,
+    )  # fmt: skip
 
 
 async def _cancelling(context: Context, outlet: Here) -> shape.Cancelling | None:

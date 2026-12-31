@@ -136,7 +136,7 @@ async def test_a_group_stays_as_long_as_a_post_waits_for_it(place, office, datab
 
 async def test_who_may_and_which_channels(place, office):
     post = await write(office)
-    answer = await office.ask("POST", f"/office/posts/{post}/publish", {"channels": ["instagram"], "at": None})
+    answer = await office.ask("POST", f"/office/posts/{post}/publish", {"channels": ["facebook"], "at": None})
     assert answer.status_code == 422
     dish = (await office.get("/office/promote"))["dishes"][0]
     assert dish["cost"] is None and set(dish) == {"code", "name", "food", "popular", "photo", "cost"}

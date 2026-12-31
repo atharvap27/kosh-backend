@@ -211,6 +211,18 @@ async def _photo(context: Context, photo: UUID | None) -> UUID | None:
     return photo
 
 
+async def set_photo(context: Context, dish: UUID, photo: UUID | None) -> None:
+    before = await context.tx.one("select photo_id from menu.dishes where id = :id and archived_at is null", id=dish)
+    if before is None:
+        raise not_found("This dish")
+    await context.tx.run(
+        "update menu.dishes set photo_id = :photo, version = version + 1 where id = :id",
+        id=dish, photo=await _photo(context, photo),
+    )  # fmt: skip
+    if before.photo_id and before.photo_id != photo:
+        await files.remove(context, before.photo_id)
+
+
 async def set_sizes_and_prices(context: Context, dish: UUID, wanted: Dish | Size, wanted_sizes: Sequence[Size]) -> None:
     await context.tx.run("delete from menu.dish_prices where dish_id = :dish and channel is null", dish=dish)
     await context.tx.run("delete from menu.dish_sizes where dish_id = :dish", dish=dish)

@@ -11,7 +11,10 @@ from sqlalchemy import Row
 from kosh.core.context import Context
 from kosh.core.problems import not_found
 
-type Kind = Literal["pair", "buy-less", "extra-captain", "invite-back"]
+type Found = Literal["pair", "buy-less", "extra-captain", "invite-back"]
+# The first ones come with exact numbers from our own code. Gemini thinks of the others.
+type Kind = Found | Literal["kitchen-note", "new-dish", "change-price", "change-dish", "post", "to-do"]
+type Area = Literal["menu", "kitchen", "service", "prices", "sales", "stock", "staff", "guests"]
 # A waiting idea is looked at afresh after a week. A dismissed one does not come back for three months.
 FRESH_FOR = 7
 REST = 90
@@ -26,15 +29,18 @@ class Idea(NamedTuple):
     title: str
     reason: str
     why: str
-    # Paise a month, or once.
-    worth: int
+    # Paise a month, or once. None if nobody can know it before.
+    worth: int | None
+    area: Area = "sales"
+    # The figure that shows later whether it worked.
+    goal: dict[str, str] | None = None
 
 
 async def every(context: Context) -> Sequence[Row[Any]]:
     """Of all outlets: the newest decision first, and the most money first among those that wait."""
     return await context.tx.all(
         "select i.*, o.name as outlet from ai.ideas i join restaurants.outlets o on o.id = i.outlet_id where i.state <> 'gone'"
-        " order by i.decided_on desc nulls first, i.worth desc, i.id"
+        " order by i.decided_on desc nulls first, i.found_at::date desc, i.rank, i.worth desc nulls last, i.id"
     )
 
 
@@ -58,7 +64,7 @@ async def running(context: Context, kind: Kind, today: date) -> Sequence[Row[Any
     """What the owner approved for this outlet, until its last day."""
     return await context.tx.all(
         "select * from ai.ideas where kind = :kind and state = 'approved' and cast(plan->>'until' as date) >= :today"
-        " and (plan->>'outlet' is null or cast(plan->>'outlet' as uuid) = :outlet) order by worth desc",
+        " and (plan->>'outlet' is null or cast(plan->>'outlet' as uuid) = :outlet) order by worth desc nulls last",
         kind=kind, today=today, outlet=context.outlet_id,
     )  # fmt: skip
 
@@ -80,13 +86,14 @@ async def forget_old(context: Context, today: date) -> dict[tuple[str, str], str
 
 async def add(context: Context, ideas: Sequence[Idea]) -> None:
     await context.tx.run_each(
-        "insert into ai.ideas (id, restaurant_id, outlet_id, kind, subject, facts, title, reason, why, worth)"
-        " values (:id, :restaurant, :outlet, :kind, :subject, cast(:facts as jsonb), :title, :reason, :why, :worth) on conflict do nothing",
+        "insert into ai.ideas (id, restaurant_id, outlet_id, kind, subject, facts, title, reason, why, worth, area, rank, goal)"
+        " values (:id, :restaurant, :outlet, :kind, :subject, cast(:facts as jsonb), :title, :reason, :why, :worth, :area, :rank, cast(:goal as jsonb)) on conflict do nothing",
         [
             idea._asdict() | {
                 "id": uuid7(), "restaurant": context.restaurant_id, "outlet": context.outlet_id, "facts": json.dumps(idea.facts, ensure_ascii=False),
+                "rank": rank, "goal": json.dumps(idea.goal, ensure_ascii=False) if idea.goal else None,
             }
-            for idea in ideas
+            for rank, idea in enumerate(ideas)
         ],
     )  # fmt: skip
 
@@ -94,9 +101,45 @@ async def add(context: Context, ideas: Sequence[Idea]) -> None:
 async def looked(context: Context, day: date) -> None:
     await context.tx.run(
         "insert into ai.looks (outlet_id, restaurant_id, looked_on) values (:outlet, :restaurant, :day)"
-        " on conflict (outlet_id) do update set looked_on = excluded.looked_on",
+        " on conflict (outlet_id) do update set looked_on = excluded.looked_on, started_at = null, problem = null",
         outlet=context.outlet_id, restaurant=context.restaurant_id, day=day,
     )  # fmt: skip
+
+
+async def look_started(context: Context, day: date) -> bool:
+    """False if Kosh is looking already."""
+    return bool(
+        await context.tx.run(
+            "insert into ai.looks (outlet_id, restaurant_id, looked_on, started_at) values (:outlet, :restaurant, cast(:day as date) - 1, now())"
+            " on conflict (outlet_id) do update set started_at = now(), problem = null"
+            " where looks.started_at is null or looks.started_at < now() - interval '10 minutes'",
+            outlet=context.outlet_id, restaurant=context.restaurant_id, day=day,
+        )
+    )  # fmt: skip
+
+
+async def look_failed(context: Context, problem: str) -> None:
+    await context.tx.run(
+        "update ai.looks set started_at = null, problem = :problem where outlet_id = :outlet",
+        problem=problem,
+        outlet=context.outlet_id,
+    )
+
+
+async def last_look(context: Context) -> Row[Any] | None:
+    """`looked_on`, `is_looking` and why the last one failed."""
+    return await context.tx.one(
+        "select looked_on, coalesce(started_at > now() - interval '10 minutes', false) as is_looking, problem from ai.looks where outlet_id = :outlet",
+        outlet=context.outlet_id,
+    )
+
+
+async def of_outlet(context: Context) -> Sequence[Row[Any]]:
+    """What Kosh suggested here and the owner has not forgotten, the newest first."""
+    return await context.tx.all(
+        "select * from ai.ideas where outlet_id = :outlet and state <> 'gone' order by found_at desc, rank limit 60",
+        outlet=context.outlet_id,
+    )
 
 
 # ---------- deciding

@@ -50,6 +50,7 @@ async def add_outlet(context: Context, outlet: UUID, name: str) -> None:
         " values (:id, :restaurant, :outlet, 'trial', current_date)",
         **same, id=uuid7(),
     )  # fmt: skip
+    await _give_page(context, outlet)
 
 
 async def details(context: Context, outlet: UUID) -> Row[Any]:
@@ -161,6 +162,12 @@ async def save_place(
         " without_gstin = :without, gst_registration_id = :registration, version = version + 1 where id = :id",
         name=name, phone=phone, address=address, fssai=fssai, without=without_gstin, registration=registration, id=outlet,
     )  # fmt: skip
+    await _give_page(context, outlet)
+
+
+async def _give_page(context: Context, outlet: UUID) -> None:
+    """The name of its pickup page, once the outlet has a name of its own. It never changes after that."""
+    await context.tx.run("select restaurants.give_page(:outlet)", outlet=outlet)
 
 
 async def _registration(context: Context, gstin: str) -> UUID:
@@ -221,8 +228,18 @@ async def pause_online_orders(context: Context, outlet: UUID, at: datetime | Non
     )
 
 
+async def page_of(context: Context, outlet: UUID) -> str | None:
+    page: str | None = await context.tx.value("select page from restaurants.outlets where id = :id", id=outlet)
+    return page
+
+
+async def outlet_of_page(context: Context, page: str) -> UUID | None:
+    found: UUID | None = await context.tx.value("select restaurants.outlet_of_page(:page)", page=page)
+    return found
+
+
 async def enter_public(context: Context, outlet: UUID) -> bool:
-    """The outlet of the pickup website. Anyone may look at its menu."""
+    """For a pickup page. Anyone may look at its menu."""
     found = await context.tx.value("select restaurants.enter_by_outlet(:outlet)", outlet=outlet)
     if found is None:
         return False

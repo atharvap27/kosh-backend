@@ -92,10 +92,82 @@ def _post(data: Data, _: Sequence[File]) -> dict[str, object]:
     }  # fmt: skip
 
 
+def _suggest(data: Data, _: Sequence[File]) -> dict[str, object]:
+    """Takes every finding of our own code, and says how the sales are."""
+    sales = data["facts"]["F1"]
+    nothing = {
+        "steps": [],
+        "dishes": [],
+        "text": "",
+        "price": 0,
+        "new_dish": None,
+        "measure": "sales",
+        "measure_dish": "",
+        "measure_reason": "",
+    }
+    found = data["findings of Kosh's own code"]
+    return {
+        "insights": [{"text": f"{sales['bills']} bills came to {sales['sales with GST (what people mean by sales)']} in the last weeks.", "tone": "neutral", "facts": ["F1"]}],
+        "ideas": [
+            nothing | {"area": "sales", "title": name, "reason": "", "why": "", "saw": [{"fact": name, "says": ""}], "action": "use-finding", "finding": name}
+            for name in (found if isinstance(found, dict) else [])
+        ],
+    }  # fmt: skip
+
+
+def _win_back(data: Data, _: Sequence[File]) -> dict[str, object]:
+    """The first guest gets a present, the others only words."""
+    return {
+        "messages": [
+            {"guest": key, "reason": f"{guest['visits so far']} visits so far.", "percent": None if number else 10,
+             "message": f"Hello {{name}}, it has been a while! {'We miss you.' if number else 'Here is 10% off your next bill until ' + data['a present is valid until'] + '.'} {data['restaurant']}"}
+            for number, (key, guest) in enumerate(data["guests"].items())
+        ]
+    }  # fmt: skip
+
+
+def _recipes(data: Data, _: Sequence[File]) -> dict[str, object]:
+    """Every dish is made of one thing with its own name, and onions."""
+    onions = {"name": "Onions", "unit": "kg", "amount": 80, "kind": "Vegetables"}
+    return {
+        "recipes": [
+            {"dish": key, "note": "", "parts": [{"name": f"{dish['name']} mix", "unit": "kg", "amount": 150, "kind": "Dry goods"}, onions]}
+            for key, dish in data["dishes"].items()
+        ]
+    }  # fmt: skip
+
+
+def _talk(data: Data, _: Sequence[File]) -> dict[str, object]:
+    """First an offer with the first dish of the menu, then a post about whatever the owner says."""
+    menu = next(fact["menu"] for fact in data["facts"].values() if "menu" in fact)
+    said, name = data["the owner says now"], menu[0].split(" (")[0]
+    if isinstance(data["talk so far"], str):
+        option = {
+            "title": f"{name} evening",
+            "why": "Few guests order it.",
+            "offer": f"{name}, Monday 7 to 9 pm",
+            "dishes": [name],
+            "price": 0,
+        }
+        return {"lookups": [], "reply": "I would put this dish first.", "options": [option], "post": None}
+    offer = said[:110]
+    return {
+        "lookups": [], "reply": "Here is your post.", "options": [],
+        "post": {
+            "offer": offer, "headline": "Come hungry", "lines": data["restaurant"]["outlet"] or "Today", "headline_hindi": "भूखे आइए", "lines_hindi": "आज",
+            "caption": f"{offer}. Come hungry, leave happy.", "caption_hindi": f"{offer}। भूखे आइए, ख़ुश होकर जाइए।", "tags": ["Kosh", "GoodFood"],
+            "art": {"layout": "photo-round", "background": "#3b0d0c", "ink": "#fff4dc", "accent": "#ffb338", "motif": "steam", "typeface": "modern", "kicker": "This week", "badge": "",
+                    "dishes": [name], "picture": f"A plate of {name} on a wooden table"},
+        },
+    }  # fmt: skip
+
+
 ANSWERS: dict[str, Callable[[Data, Sequence[File]], Mapping[str, object]]] = {
     "menu.page": _menu_page, "ask.choose": _choose, "ask.write": _write, "post.words": _post,
     "feedback.words": lambda data, _: {"summary": data["summary"], "steps": data["steps"]},
-    "ideas.words": lambda data, _: {"reason": data["reason"], "why": data["why"]},
+    "customers.win-back": _win_back, "stock.recipes": _recipes, "post.talk": _talk,
+    "dish.looks": lambda data, _: {"looks": [{"dish": key, "shows": f"{dish['name']} in a round bowl"} for key, dish in data["dishes"].items()]},
+    "agent.look": lambda *_: {"noticed": [], "lookups": []}, "agent.suggest": _suggest,
 }  # fmt: skip
 
 

@@ -94,8 +94,11 @@ def _how_many_days(days: int) -> str:
 
 
 def _offer(line: Line) -> str:
-    name, people, day = line.after["name"], _how_many(line.after["people"]), line.after["day"]
-    return f"Approved the offer {name} for {people}{f', on {day}' if day else ''}"
+    name, day = line.after["name"], line.after["day"]
+    to = [_how_many(line.after["people"])] if line.after["people"] else []
+    if line.after.get("instagram"):
+        to.append("Instagram")
+    return f"Approved the offer {name} for {' and '.join(to)}{f', on {day}' if day else ''}"
 
 
 def _imported(line: Line) -> str:
@@ -132,12 +135,14 @@ WORDS: dict[str, tuple[Group, Callable[[Line], str]]] = {
     "dish.added": ("prices", lambda line: f"New dish: {line.after['dish']}"),
     "dish.removed": ("prices", lambda line: f"Removed the dish {line.before['dish']}"),
     "menu.imported": ("prices", _imported),
+    "customer.invited": ("other", lambda line: f"Invited back {line.after['name']}"),
     "idea.approved": ("other", lambda line: f"Approved the idea: {line.after['title']}"),
     "idea.stopped": ("other", lambda line: f"Stopped the idea: {line.after['title']}"),
     "access.given": ("people", lambda line: f"{line.person} can open the Back office"),
     "access.taken": ("people", lambda line: f"{line.person} can no longer open the Back office"),
     "person.added": ("people", lambda line: f"Added {line.person}, {line.after['title']}"),
     "person.removed": ("people", lambda line: f"Removed {line.person}"),
+    "dues.received": ("other", lambda line: f"Received {money(line.amount)} for old bills by {'UPI' if line.after['way'] == 'upi' else line.after['way']}"),
     "person.role": ("people", lambda line: f"{line.person} was {line.before['title']}, now {line.after['title']}"),
     "person.pin": ("people", lambda line: "Set their own PIN" if line.is_self else f"New PIN for {line.person}"),
     "person.joined": ("people", lambda line: f"{line.person} joined on {line.after['day']}"),
@@ -157,6 +162,8 @@ WORDS: dict[str, tuple[Group, Callable[[Line], str]]] = {
     "roles.changed": ("people", _roles),
     "razorpay.connected": ("other", lambda line: f"Connected a Razorpay account{' for tests' if line.after['is_test'] else ''}"),
     "razorpay.disconnected": ("other", lambda line: "Disconnected the Razorpay account"),
+    "instagram.connected": ("other", lambda line: f"Connected the Instagram account {line.after['name']}"),
+    "instagram.disconnected": ("other", lambda line: "Disconnected the Instagram account"),
     "device.paired": ("people", lambda line: f"{line.after['name']} was connected"),
     "device.removed": ("people", lambda line: f"{line.before['name']} was removed"),
     "printer.added": ("people", lambda line: f"Added the printer {line.after['name']}"),
@@ -177,6 +184,7 @@ WORDS: dict[str, tuple[Group, Callable[[Line], str]]] = {
     "stock.adjusted": (
         "other", lambda line: f"Stock of {line.after['item']}: {line.before['quantity']}, now {line.after['quantity']}{_because(line)}",
     ),
+    "recipes.accepted": ("other", lambda line: f"Accepted {line.after['recipes']} recipes that Kosh wrote"),
     "stock.counted": ("other", lambda line: f"Counted the stock. {line.after['changed']} items were different"),
     "stock.thrown-away": (
         "other", lambda line: f"Threw away {line.after['quantity']} {line.after['item']}, {money(line.amount)}{_because(line)}",

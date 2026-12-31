@@ -1,6 +1,7 @@
 """Gemini writes the words of a post in English and Hindi. The owner reads and changes them before anyone gets them."""
 
 import re
+from collections.abc import Mapping, Sequence
 from uuid import UUID
 
 import structlog
@@ -36,7 +37,7 @@ WRITE = ai.Task(
 people hungry.
 - Say exactly the offer: the same dish, price, days and times. Never add a price, a discount, something free, a time or a dish.
 - Write amounts and times with digits, as they stand in the offer. Do not write numbers as words.
-- Warm and simple, like a neighbour who cooks well. No hashtags, no emojis, no capital letters for whole words.
+- Warm and simple, like a neighbour who cooks well. No hashtags, no emojis, no words in capital letters. Every sentence starts with a capital letter.
 - If a phone is given, end the caption with a sentence to call, and write the phone exactly as given.
 - The Hindi must sound natural, not like a translation. Keep the names of dishes as Indians say them.""",
     answer=PostWords,
@@ -44,18 +45,30 @@ people hungry.
 )
 
 
+LIMITS = {"headline": LONGEST_HEADLINE, "headline_hindi": LONGEST_HEADLINE, "lines": LONGEST_LINES, "lines_hindi": LONGEST_LINES}  # fmt: skip
+
+
+def mistakes_in(texts: Mapping[str, str], offer: str, others: Sequence[str], *, has_phone: bool) -> list[str]:
+    """What is wrong, in words for Gemini: too long, or a promise that is not in the offer."""
+    wrong = []
+    for name, text in texts.items():
+        longest = LIMITS.get(name, LONGEST_CAPTION)
+        rules = {
+            "is empty": bool(text),
+            f"is longer than {longest} letters": len(text) <= longest,
+            "has a number, or a number in words, that is not in the offer": is_true_to(text, [offer, *others]),
+            "promises something free or a discount that is not in the offer": not FREE.search(text) or bool(FREE.search(offer)),
+            "has [phone], but this restaurant has no phone": PHONE not in text or has_phone,
+            "starts with a small letter": not text[:1].islower(),
+        }  # fmt: skip
+        wrong += [f"{name} {rule}" for rule, is_kept in rules.items() if not is_kept]
+    return wrong
+
+
 def checked(words: PostWords, offer: str, others: list[str], *, has_phone: bool = False) -> dict[str, str] | None:
     """None if Gemini promised something that is not in the offer."""
     texts = {name: text.strip() for name, text in words.model_dump().items()}
-    limits = {"headline": LONGEST_HEADLINE, "headline_hindi": LONGEST_HEADLINE, "lines": LONGEST_LINES, "lines_hindi": LONGEST_LINES}  # fmt: skip
-    for name, text in texts.items():
-        if not text or len(text) > limits.get(name, LONGEST_CAPTION):
-            return None
-        if not is_true_to(text, [offer, *others]) or (FREE.search(text) and not FREE.search(offer)):
-            return None
-        if PHONE in text and not has_phone:
-            return None
-    return texts
+    return None if mistakes_in(texts, offer, others, has_phone=has_phone) else texts
 
 
 async def ask(context: Context, wording: UUID, offer: str) -> None:

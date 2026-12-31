@@ -12,6 +12,8 @@ from kosh.customers.feedback import HideReason
 from kosh.customers.feedback import Reason as WentWrong
 
 type Group = Literal["Regular", "New", "Not seen lately"]
+# What comes first in the list.
+type Order = Literal["last", "spent", "visits", "average", "points"]
 type ContactField = Literal["Name", "Mobile", "Birthday", "Notes for staff", "Do not use"]
 # "14 January"
 Birthday = Annotated[str, StringConstraints(strip_whitespace=True, max_length=20)]
@@ -23,6 +25,7 @@ class CustomerRow(Shape):
     name: str
     visits: int
     spent: int
+    average_bill: int
     last_visit: date | None
     since: date
     likes: str | None
@@ -33,10 +36,97 @@ class CustomerRow(Shape):
     birthday: str | None
 
 
+class Guest(Shape):
+    id: UUID
+    name: str
+    visits: int
+    amount: int
+
+
+class CustomerOverview(Shape):
+    """How the restaurant does with the guests it knows."""
+
+    known: int
+    came_this_month: int
+    # Of those who came this month, how many had been here before.
+    came_back: int
+    new_this_month: int
+    # Points that nobody used yet, and what they are worth.
+    points: int
+    points_worth: int
+    # What they spent in all, and how often they came.
+    top_spenders: list[Guest]
+    most_visits: list[Guest]
+    # Guests who are missing by their own habit, those of them who agreed to messages, and what they spent in a usual month.
+    missing: int
+    missing_agreed: int
+    missing_a_month: int
+    # Messages that wait for the owner.
+    messages_waiting: int
+
+
+class Invitation(Shape):
+    """What Kosh wrote to a guest who stopped coming."""
+
+    id: UUID
+    customer: UUID
+    name: str
+    mobile: str
+    visits: int
+    reason: str
+    percent: int | None
+    message: str
+    state: Literal["waiting", "sent"]
+    sent_on: date | None
+    # The day of the next bill, within 30 days, and what they spent in that time.
+    came_back: date | None
+    spent: int
+
+
+class Invitations(Shape):
+    invitations: list[Invitation]
+    is_writing: bool
+    problem: str | None
+    missing: int
+    missing_agreed: int
+
+
+class InvitationText(Shape):
+    message: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=1000)]
+
+
 class Owing(Shape):
     id: UUID
     name: str
+    mobile: str
     amount: int
+    # Bills that are not paid yet, and the day of the oldest one.
+    bills: int
+    since: date
+    last_paid: date | None
+
+
+class DuesMonth(Shape):
+    # Its first day.
+    month: date
+    added: int
+    received: int
+    # At the end of the month, or now.
+    owed: int
+
+
+class PayLater(Shape):
+    owing: list[Owing]
+    # The newest first.
+    months: list[DuesMonth]
+    # Whether customers can pay later here, and up to how much.
+    limit: int | None
+
+
+class MoneyReceived(Shape):
+    way: Literal["upi", "cash", "card"]
+    amount: Annotated[int, Field(gt=0, le=100_000_000)]
+    reference: Annotated[str, Field(pattern=r"^([0-9]{12})?$")] = ""
 
 
 class GroupCounts(Shape):
@@ -69,7 +159,6 @@ class Favourite(Shape):
 
 
 class CustomerProfile(CustomerRow):
-    average_bill: int
     dues: list[Due]
     history: list[Visit]
     favourites: list[Favourite]

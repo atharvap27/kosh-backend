@@ -22,6 +22,7 @@ from kosh.identity import devices, people
 from kosh.payments import accounts
 from kosh.printing import printers
 from kosh.restaurants import settings
+from kosh.settings import get_settings
 
 router = APIRouter()
 
@@ -32,7 +33,7 @@ router = APIRouter()
 async def get_outlet_settings(context: Context) -> shape.OutletPage:
     outlet = context.outlet_id
     row = await restaurants.for_bills(context, outlet)
-    areas = await floor.areas(context, outlet)
+    areas, page = await floor.areas(context, outlet), await restaurants.page_of(context, outlet)
     return shape.OutletPage(
         settings=shape.OutletSettings(
             name=row.outlet or row.name, phone=row.phone, address=row.address, gstin=row.gstin, fssai=row.fssai,
@@ -44,6 +45,7 @@ async def get_outlet_settings(context: Context) -> shape.OutletPage:
         ),
         tables=sum(area.tables for area in areas), areas=len(areas),
         is_first=outlet == await restaurants.first_outlet(context), has_codes=await floor.has_codes(context, outlet),
+        pickup_page=f"{get_settings().web_address}/guest/#/r/{page}" if page else None,
     )  # fmt: skip
 
 

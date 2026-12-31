@@ -69,10 +69,26 @@ async def one(context: Context, customer: UUID, zone: str, today: date) -> Row[A
 
 
 async def owing(context: Context) -> Sequence[Row[Any]]:
-    """Who pays later and has not paid yet, the most first."""
+    """Who pays later and has not paid yet, the most first: `bills` that are open, `since` when, and when they paid last."""
     return await context.tx.all(
-        "select c.id, c.name, sum(d.amount)::bigint as amount from customers.due_entries d"
-        " join customers.customers c on c.id = d.customer_id group by 1, 2 having sum(d.amount) > 0 order by 3 desc, 2"
+        "with open as (select customer_id, order_id, sum(amount)::bigint as amount, min(business_day) as day from customers.due_entries"
+        "  group by 1, 2 having sum(amount) > 0)"
+        " select c.id, c.name, c.mobile, sum(o.amount)::bigint as amount, count(*) as bills, min(o.day) as since,"
+        " (select max(d.business_day) from customers.due_entries d where d.customer_id = c.id and d.amount < 0) as last_paid"
+        " from open o join customers.customers c on c.id = o.customer_id group by 1, 2, 3 order by 4 desc, 2"
+    )
+
+
+async def dues_by_month(context: Context, today: date) -> Sequence[Row[Any]]:
+    """For six months: what went on accounts, what was paid of it, and what was still owed at the end of the month."""
+    return await context.tx.all(
+        "select m::date as month,"
+        " coalesce(sum(d.amount) filter (where d.amount > 0 and d.business_day >= m), 0)::bigint as added,"
+        " coalesce(-sum(d.amount) filter (where d.amount < 0 and d.business_day >= m), 0)::bigint as received,"
+        " coalesce(sum(d.amount), 0)::bigint as owed"
+        " from generate_series(date_trunc('month', cast(:today as date)) - interval '5 months', date_trunc('month', cast(:today as date)), '1 month') m"
+        " left join customers.due_entries d on d.business_day < m + interval '1 month' group by 1 order by 1 desc",
+        today=today,
     )
 
 
@@ -194,7 +210,7 @@ async def remove(context: Context, customer: UUID) -> str | None:
         return None
     owed = sum(due.amount for due in await dues(context, customer))
     if owed:
-        raise refused(f"This customer still owes {money(owed)}. Take the money at the counter first.")
+        raise refused(f"This customer still owes {money(owed)}. Take the money first.")
     if await context.tx.value(
         "select 1 from orders.orders where customer_id = :id and state = 'open' limit 1", id=customer
     ):
