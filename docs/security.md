@@ -152,6 +152,12 @@ This was my own check. A second person has to do one before real customers (sect
 - **What guests write in a rating** goes to Gemini as data, without names and mobile numbers. Our own code finds the numbers and the steps. An answer with another number, a link or a missing step is thrown away, and the page shows our own words.
 - A second question comes before a price cut of more than 30% and an order above ₹25,000.
 
+**Added with [the AI round of 31 December 2026](ai-pos.md):**
+
+- **Cloudflare** gets only the description of a dish or a poster, to paint it. It gets no names, figures or files.
+- **Instagram** gets a poster and its words, and only after the owner's yes. The key of the account is encrypted, renewed by itself, and gone as soon as the owner disconnects. Kosh never sees the password.
+- **Missing guests** are "guest 1" for the AI, with their dishes, visits and usual bill. Our server puts the first name in afterwards. A message goes only to guests who agreed.
+
 ## 9. Customer data
 
 India's privacy law (DPDP) makes the restaurant responsible and Kosh its helper. This is my reading. A lawyer should check it before the first real customer.

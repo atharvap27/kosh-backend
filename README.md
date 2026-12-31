@@ -90,15 +90,21 @@ Not tried yet: Meta does not say whether a test number may send its own template
 
 This works with real test keys, on the laptop and online, with the webhook.
 
-**To order as a guest at a table:** in the Back office, open `/office/#/setup/tables` and press "Download QR codes". Online, scan a code with a phone. On the laptop, copy one code with Windows + Shift + S and open `open-payment.cmd`. For pickup, open `/guest/`. The sample restaurant takes orders during its opening hours.
+**To order as a guest at a table:** in the Back office, open `/office/#/setup/tables` and press "Download QR codes". Online, scan a code with a phone. On the laptop, copy one code with Windows + Shift + S and open `open-payment.cmd`. For pickup, open `/guest/`: this is the sample restaurant, and it takes orders during its opening hours. Every other outlet has a page of its own, with the link under Settings, Outlet.
 
 A restaurant that you register yourself takes only cash at first. In the Back office, open Settings, Payments, to turn on UPI, cards, pay later or paying online.
 
+**Real payments, for trying out:** each restaurant connects its own live keys in the Back office, under Settings, Payments. Kosh refuses them until `KOSH_LIVE_PAYMENTS=true` is set. Real money then moves from the guest to that restaurant's Razorpay account. `examples/live-test-menu.csv` is a menu with dishes from ₹1 to ₹10 for this.
+
 **Photos of dishes:** on the laptop they work without any setting. Online they are refused with a clear message until you add two settings on Render, service `kosh-api`, under Environment: `KOSH_SUPABASE_URL` and `KOSH_SUPABASE_SECRET_KEY`. The address is `https://<project ID>.supabase.co`. The secret key is in Supabase under Project Settings, API Keys.
+
+**Photos that Kosh makes:** they need a free Cloudflare account, without a card. On dash.cloudflare.com, open Workers AI, "Use REST API", and create a token. Set `KOSH_CLOUDFLARE_ACCOUNT_ID` and `KOSH_CLOUDFLARE_TOKEN`. Not tried yet with a real account.
+
+**Instagram:** only online, because Instagram sends the owner back to a public address. In your app on developers.facebook.com, add Instagram with "API setup with Instagram login". Under "Business login settings", enter `https://kosh-live.vercel.app/office/` as the redirect address, with the last slash. Set `KOSH_INSTAGRAM_APP_ID` and `KOSH_INSTAGRAM_APP_SECRET`. Until Meta has reviewed the app, only accounts that you add under App roles can connect. Not tried yet with a real account.
 
 **A manager in the Back office:** as the owner, open Staff, choose the manager, and turn on "Can open the Back office". In the sample restaurant, Kavita signs in with 98220 00112, and the code appears in the same window as yours. This works only after you turned it on.
 
-**Gemini** reads menus, answers in Ask Kosh and writes the words of ideas and posts. Without a key, everything else works.
+**Gemini** reads menus, answers in Ask Kosh, thinks about each restaurant, and writes recipes, posts and messages to guests. Without a key, everything else works.
 
 1. On aistudio.google.com, choose "Get API key", then "Create API key".
 2. On the laptop, put it into `.env` as `KOSH_GEMINI_KEY`, and start Kosh again. Online, add the same name on Render, service `kosh-api`, under Environment.
@@ -160,4 +166,4 @@ Follow [these steps](docs/data-leak.md). The first deadline ends after 6 hours, 
 - How many busy outlets one server holds: `evaluations/load.py`. The first lines say how to run it.
 - **This repository is public.** Menus of real restaurants for `check-ai` belong in `evaluations/menus/private`, which Git ignores.
 - Once a year: add the dates of the moving festivals, such as Diwali and Eid, to `kosh/assistant/ideas/offers.py`. The list ends with 2027. Holi 2027 is missing, because sources do not agree on the day.
-- Plans and rules: [plan](docs/plan.md), [data](docs/data-model.md), [security](docs/security.md), [which function calls what](docs/function-map.md), [offline](docs/offline.md), [data leak](docs/data-leak.md).
+- Plans and rules: [plan](docs/plan.md), [the AI](docs/ai-pos.md), [data](docs/data-model.md), [security](docs/security.md), [which function calls what](docs/function-map.md), [offline](docs/offline.md), [data leak](docs/data-leak.md).
