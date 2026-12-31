@@ -12,6 +12,8 @@ from kosh.customers.feedback import HideReason
 from kosh.customers.feedback import Reason as WentWrong
 
 type Group = Literal["Regular", "New", "Not seen lately"]
+# What comes first in the list.
+type Order = Literal["last", "spent", "visits", "average", "points"]
 type ContactField = Literal["Name", "Mobile", "Birthday", "Notes for staff", "Do not use"]
 # "14 January"
 Birthday = Annotated[str, StringConstraints(strip_whitespace=True, max_length=20)]
@@ -23,6 +25,7 @@ class CustomerRow(Shape):
     name: str
     visits: int
     spent: int
+    average_bill: int
     last_visit: date | None
     since: date
     likes: str | None
@@ -36,7 +39,35 @@ class CustomerRow(Shape):
 class Owing(Shape):
     id: UUID
     name: str
+    mobile: str
     amount: int
+    # Bills that are not paid yet, and the day of the oldest one.
+    bills: int
+    since: date
+    last_paid: date | None
+
+
+class DuesMonth(Shape):
+    # Its first day.
+    month: date
+    added: int
+    received: int
+    # At the end of the month, or now.
+    owed: int
+
+
+class PayLater(Shape):
+    owing: list[Owing]
+    # The newest first.
+    months: list[DuesMonth]
+    # Whether customers can pay later here, and up to how much.
+    limit: int | None
+
+
+class MoneyReceived(Shape):
+    way: Literal["upi", "cash", "card"]
+    amount: Annotated[int, Field(gt=0, le=100_000_000)]
+    reference: Annotated[str, Field(pattern=r"^([0-9]{12})?$")] = ""
 
 
 class GroupCounts(Shape):
@@ -69,7 +100,6 @@ class Favourite(Shape):
 
 
 class CustomerProfile(CustomerRow):
-    average_bill: int
     dues: list[Due]
     history: list[Visit]
     favourites: list[Favourite]

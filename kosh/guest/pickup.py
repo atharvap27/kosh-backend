@@ -14,7 +14,6 @@ from kosh.counter.bills import Choice
 from kosh.guest import Restaurant, check_takes_orders, is_same_order, new_request, no
 from kosh.orders import requests
 from kosh.orders.requests import Request
-from kosh.payments import accounts, gateway
 
 MOST_WAITING = 3
 # Someone who took their time at the checkout may still have the first time on the screen.
@@ -84,19 +83,7 @@ async def order(context: Context, wish: Wish) -> str:
 
 
 # ---------- paying
-@dataclass(frozen=True)
-class Asked:
-    request: UUID
-    # Our own test payment page, for a second device or the stand-in.
-    link: str
-    expires: datetime
-    their_order: str
-    amount: int
-    # Of the account that gets the money. Empty with the stand-in.
-    key_id: str
-
-
-async def ask_for_money(context: Context, number: str) -> Asked:
+async def ask_for_money(context: Context, number: str) -> paying.Asked:
     await limit(f"guest-pay:{my_phone(context).hex()}", 20, 600, "Too many tries. Wait some minutes.")
     request = await requests.by_phone(context, my_phone(context), number, lock=True)
     if request is None:
@@ -106,10 +93,12 @@ async def ask_for_money(context: Context, number: str) -> Asked:
     asked = await payments.ask(context, None, "upi", request.total, f"Order {number}", request.id)
     if asked.key is None or asked.their_order is None:
         raise refused("This restaurant does not take online payments.")
-    return Asked(asked.request, f"/api/pay/{asked.key}", asked.expires, asked.their_order, request.total, asked.key_id)
+    return paying.Asked(
+        asked.request, f"/api/pay/{asked.key}", asked.expires, request.total, asked.their_order, asked.key_id
+    )
 
 
-async def state_of(context: Context, payment_request: UUID, *, at_once: bool = False) -> str:
+async def _check_mine(context: Context, payment_request: UUID) -> None:
     row = await payments.request_of(context, payment_request)
     # Without a lock: the job that looks at payments locks the payment first, and both would wait for each other.
     if (
@@ -118,16 +107,16 @@ async def state_of(context: Context, payment_request: UUID, *, at_once: bool = F
         or not await requests.is_from(context, row.order_request_id, my_phone(context))
     ):
         raise not_found("This payment")
-    return await paying.state_of(context, payment_request, at_once=at_once)
+
+
+async def state_of(context: Context, payment_request: UUID) -> str:
+    await _check_mine(context, payment_request)
+    return await paying.state_of(context, payment_request)
 
 
 async def checked_out(context: Context, payment_request: UUID, their_payment: str, signature: str) -> str:
-    """Razorpay Checkout told the browser that it is done. First its signature, then Razorpay itself has to agree."""
-    row = await payments.request_of(context, payment_request)
-    account = await accounts.of_request(context, row) if row else None
-    if not row or not account or not gateway.is_signed(account, row.provider_order_id, their_payment, signature):
-        raise Problem(400, "wrong-signature", "This did not come from Razorpay.")
-    return await state_of(context, payment_request, at_once=True)
+    await _check_mine(context, payment_request)
+    return await paying.checked_out(context, payment_request, their_payment, signature)
 
 
 # ---------- following

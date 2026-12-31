@@ -222,6 +222,30 @@ async def test_the_table_sees_what_the_kitchen_has_and_no_more(guests, place):
     assert (asked["by"], asked["payBy"]) == (None, "upi")
 
 
+async def test_guests_pay_their_bill_on_their_own_phone(guests, place):
+    bill = await place.seat("T1", "Dal")
+    await place.phone.do("POST", f"/bills/{bill['id']}/kots", {})
+    path = f"/guest/visit/bills/{bill['id']}/payment-requests"
+    guest, neighbour = await guests.sit("T1"), await guests.sit("T2")
+    await problem(await guest.ask("POST", path), "not-asked")
+    assert await guest.do("POST", "/guest/visit/bill-request", {"payBy": "upi", "tip": 2000}) is True
+    assert (await neighbour.ask("POST", path)).status_code == 404
+    request = await guest.do("POST", path)
+    assert request["isByHand"] is False
+    state = f"/guest/visit/payment-requests/{request['id']}"
+    assert (await guest.get(state))["status"] == "waiting"
+    assert (await neighbour.ask("GET", state)).status_code == 404
+    forged = {"payment": "pay_x", "signature": "0" * 64}
+    assert (await guest.ask("POST", state + "/checkout", forged)).status_code == 400
+    gateway.simulate(f"sim_{request['id'].replace('-', '')}", "received")
+    async with asyncio.timeout(10):
+        while (await guest.get(state))["status"] != "received":
+            await asyncio.sleep(0.3)
+    [payment] = (paid := await place.till.get(f"/bills/{bill['id']}"))["payments"]
+    assert paid["paidAt"] and (payment["mode"], payment["tip"]) == ("upi", 2000)
+    assert (await guest.get("/guest/visit"))["paid"]["id"] == bill["id"]
+
+
 async def test_calls_for_a_waiter(guests, place):
     guest = await guests.sit("T6")
     await guest.do("POST", "/guest/visit/waiter-call", {"need": "water"})

@@ -107,7 +107,8 @@ async def test_someone_who_is_removed_leaves_no_trace_but_the_bill(place, office
     path = f"/office/customers/{neha}"
     assert "open bill" in (await problem(await office.ask("DELETE", path)))["detail"]
     await place.pay(bill, 21000, "later")
-    assert (await office.get("/office/customers"))["owing"] == [{"id": neha, "name": "Neha Deshmukh", "amount": 21000}]
+    [owing] = (await office.get("/office/customers"))["owing"]
+    assert (owing["id"], owing["name"], owing["amount"]) == (neha, "Neha Deshmukh", 21000)
     assert "still owes ₹210" in (await problem(await office.ask("DELETE", path)))["detail"]
     await place.till.do("POST", f"/till/customers/{neha}/dues/payments", {"mode": "cash", "amount": 21000})
     await office.do("DELETE", path)
@@ -228,3 +229,46 @@ def test_files_that_kosh_cannot_read(content):
 )  # fmt: skip
 def test_birthdays(text, found):
     assert birthday(text) == found
+
+
+async def test_the_owner_sees_who_owes_and_marks_money_as_received(place):
+    office = place.restaurant.office
+    person = await place.till.do("POST", "/till/customers", {"mobile": "9822000155", "name": "Rohan Kulkarni"})
+    for _ in range(2):
+        bill = await place.start("Dal")
+        await place.till.do("PUT", f"/bills/{bill['id']}/customer", {"customer": person["id"]})
+        await place.pay(bill, 21000, "later")
+    page = await office.get("/office/dues")
+    assert [(each["name"], each["amount"], each["bills"], each["lastPaid"]) for each in page["owing"]] == [
+        ("Rohan Kulkarni", 42000, 2, None)
+    ]
+    assert page["limit"] == 100000
+    path = f"/office/customers/{person['id']}/dues/payments"
+    await problem(await office.ask("POST", path, {"way": "upi", "amount": 50000}))
+    await office.do("POST", path, {"way": "upi", "amount": 30000})
+    await office.do("POST", path, {"way": "cash", "amount": 2000})
+    page = await office.get("/office/dues")
+    assert [(each["amount"], each["bills"]) for each in page["owing"]] == [(10000, 1)]
+    assert page["owing"][0]["lastPaid"]
+    assert len(page["months"]) == 6
+    now = page["months"][0]
+    assert (now["added"], now["received"], now["owed"]) == (42000, 32000, 10000)
+    log = [line["what"] for line in (await office.get("/office/activity?group=other"))["lines"]]
+    assert log[:2] == ["Received ₹20 for old bills by cash", "Received ₹300 for old bills by UPI"]
+
+
+async def test_the_list_starts_with_the_best_guests(place):
+    office = place.restaurant.office
+    for mobile, name, dishes in (("9822000161", "Often", ["Lassi"] * 3), ("9822000162", "Rich", ["Dal", "Dal"])):
+        person = await place.till.do("POST", "/till/customers", {"mobile": mobile, "name": name})
+        for dish in dishes if name == "Often" else [dishes]:
+            bill = await place.start(*([dish] if name == "Often" else dish))
+            bill = await place.till.do("PUT", f"/bills/{bill['id']}/customer", {"customer": person["id"]})
+            await place.pay(bill, 8400 if name == "Often" else 42000)
+
+    async def names(sort):
+        return [each["name"] for each in (await office.get(f"/office/customers?sort={sort}"))["people"]]
+
+    assert await names("spent") == ["Rich", "Often"]
+    assert await names("visits") == ["Often", "Rich"]
+    assert await names("average") == ["Rich", "Often"]

@@ -1,6 +1,7 @@
 """Customers in the Back office: the list, one customer, groups, points and contacts from a file."""
 
 import asyncio
+from collections.abc import Callable
 from datetime import date, timedelta
 from typing import Annotated, Any
 from urllib.parse import unquote
@@ -19,9 +20,10 @@ from kosh.core import audit, sheets
 from kosh.core.context import Context
 from kosh.core.problems import not_found, refused
 from kosh.core.times import milliseconds
-from kosh.counter import forgetting, here
+from kosh.counter import forgetting, here, paying
 from kosh.counter.bills import long_place
 from kosh.customers import contacts, feedback, people
+from kosh.payments import Proof
 
 router = APIRouter()
 may_manage = office_right("customers.manage")
@@ -34,6 +36,7 @@ def _row(row: Row[Any]) -> dict[str, Any]:
     names = ("id", "mobile", "name", "visits", "spent", "last_visit", "since", "likes", "agreed", "points", "note")
     return {name: getattr(row, name) for name in names} | {
         "group": row.group_name,
+        "average_bill": people.average(row),
         "birthday": people.birthday_text(row.birth_day, row.birth_month),
     }
 
@@ -43,6 +46,7 @@ def _row(row: Row[Any]) -> dict[str, Any]:
 async def get_customers(
     context: Context,
     group: shape.Group | None = None,
+    sort: shape.Order = "last",
     # Not in the address, because it may be a mobile number, and addresses end up in logs.
     find: Annotated[str, Header(alias="X-Kosh-Find", max_length=300)] = "",
 ) -> shape.CustomerList:
@@ -56,6 +60,11 @@ async def get_customers(
         if group in (None, row.group_name)
         and (not text or text in row.name.lower() or (len(digits) > 2 and digits in row.mobile))
     ]
+    if sort != "last":
+        worth: dict[shape.Order, Callable[[Row[Any]], int]] = {
+            "spent": lambda row: row.spent, "visits": lambda row: row.visits, "average": people.average, "points": lambda row: row.points,
+        }  # fmt: skip
+        found.sort(key=worth[sort], reverse=True)
     groups = [row.group_name for row in everyone]
     return shape.CustomerList(
         people=[shape.CustomerRow(**_row(row)) for row in found[:MOST_SHOWN]],
@@ -65,6 +74,25 @@ async def get_customers(
         ),
         owing=[shape.Owing(**row._asdict()) for row in await people.owing(context)],
     )  # fmt: skip
+
+
+@router.get("/office/dues")
+@reads(may_manage)
+async def get_pay_later(context: Context) -> shape.PayLater:
+    place = await here(context)
+    return shape.PayLater(
+        owing=[shape.Owing(**row._asdict()) for row in await people.owing(context)],
+        months=[shape.DuesMonth(**row._asdict()) for row in await people.dues_by_month(context, place.day)],
+        limit=place.details.later_limit if "later" in place.details.ways_to_pay else None,
+    )
+
+
+@router.post("/office/customers/{customer}/dues/payments", status_code=204)
+@changes(may_manage)
+async def receive_dues(context: Context, customer: UUID, body: shape.MoneyReceived) -> None:
+    """Someone paid the owner for old bills. Cash is put into a till, so the day close counts it."""
+    await paying.pay_dues(context, customer, body.way, body.amount, Proof(reference=body.reference), is_owner_sure=True)
+    await audit.note(context, "dues.received", subject=customer, amount=body.amount, after={"way": body.way})
 
 
 @router.get("/office/customers/{customer}")
@@ -84,7 +112,7 @@ async def get_customer(context: Context, customer: UUID) -> shape.CustomerProfil
     dues = await customers.dues(context, customer)
     numbers = await billing.numbers_of(context, [due.order for due in dues])
     return shape.CustomerProfile(
-        **_row(row), average_bill=people.average(row),
+        **_row(row),
         dues=[Due(bill_number=numbers.get(due.order, ""), at=milliseconds(due.at), amount=due.amount) for due in dues],
         history=still_open + [shape.Visit(**visit._asdict()) for visit in await people.bills_of(context, customer, place.day)],
         favourites=[shape.Favourite(**each._asdict()) for each in await people.favourites(context, customer, place.day)],

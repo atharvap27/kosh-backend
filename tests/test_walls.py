@@ -158,7 +158,7 @@ OFFICE_PATHS = {
     "/api/people/{person}/office-access": {"allowed": True}, "/api/office/dishes/{dish}": A_DISH, "/api/office/dishes/{dish}/stock": {"inStock": False},
     "/api/office/add-ons/{add_on}": {"name": "Mine now", "hindi": "", "price": 1, "dishes": []}, "/api/office/customers/{customer}": A_CUSTOMER,
     "/api/office/customers/{customer}/note": {"note": "x"}, "/api/office/customers/{customer}/consent": {"agreed": True},
-    "/api/office/customers/{customer}/messages": {"text": "Hello"}, "/api/office/customer-groups/{group}": {},
+    "/api/office/customers/{customer}/messages": {"text": "Hello"}, "/api/office/customers/{customer}/dues/payments": {"way": "upi", "amount": 100}, "/api/office/customer-groups/{group}": {},
     "/api/office/feedback/{bill}/hidden": {"why": "insults"},
     "/api/office/stock/{item}": {}, "/api/office/stock/{item}/adjust": {"thereIs": 1, "reason": "x"}, "/api/office/stock-count/lines/{item}": {"counted": 1, "reason": ""},
     "/api/office/recipes/{dish}": {"ingredients": [A_PART]}, "/api/office/suppliers/{supplier}": A_SUPPLIER,
@@ -208,6 +208,9 @@ WITHOUT_OWN_ID = {
     "/api/guest/pickup/drafts/{number}/payment-requests": "the same",
     "/api/guest/pickup/payment-requests/{request_id}": "the same",
     "/api/guest/pickup/payment-requests/{request_id}/checkout": "the same",
+    "/api/guest/visit/bills/{bill}/payment-requests": "looked up among the bills of this table",
+    "/api/guest/visit/payment-requests/{request_id}": "the same",
+    "/api/guest/visit/payment-requests/{request_id}/checkout": "the same",
 }
 
 
@@ -419,6 +422,7 @@ async def test_only_the_right_app_gets_in(restaurant, app, browser):
         "/api/guest/visit/rating": {"stars": 5}, "/api/guest/pickup/orders/{number}/rating": {"stars": 5},
             "/api/guest/visit/orders": {"dishes": [CHOICE]}, "/api/guest/visit/bill-request": {"payBy": "upi"}, "/api/guest/pickup/drafts": wish,
         "/api/guest/pickup/orders": wish, "/api/guest/pickup/payment-requests/{request_id}/checkout": {"payment": "x", "signature": "x"},
+        "/api/guest/visit/payment-requests/{request_id}/checkout": {"payment": "x", "signature": "x"},
     }  # fmt: skip
     office = restaurant.office
     item = {"id": ids["item"], "name": "Rice", "unit": "kg", "kind": "Other", "place": "Bar", "quantity": 1, "price": 1, "supplierId": None}  # fmt: skip

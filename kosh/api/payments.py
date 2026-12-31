@@ -17,7 +17,7 @@ from kosh.core import inbox
 from kosh.core.context import Context
 from kosh.core.problems import Problem, not_found
 from kosh.core.redis import limit
-from kosh.core.times import now
+from kosh.core.times import milliseconds, now
 from kosh.counter import paying
 from kosh.payments import accounts, gateway
 from kosh.payments.gateway import Account
@@ -30,8 +30,10 @@ LARGEST_NEWS = 200_000
 @router.post("/payment-requests")
 @changes(biller)
 async def request_payment(context: Context, body: shape.PaymentWish) -> shape.PaymentRequest:
-    request, link, expires = await paying.ask(context, body.bill, body.mode, body.amount, body.tip)
-    return shape.PaymentRequest(id=request, upi_link=link, expires_at=expires, is_by_hand=link.startswith("upi:"))
+    asked = await paying.ask(context, body.bill, body.mode, body.amount, body.tip)
+    return shape.PaymentRequest(
+        id=asked.request, upi_link=asked.link, expires_at=milliseconds(asked.expires), is_by_hand=asked.is_by_hand
+    )
 
 
 @router.get("/payment-requests/{request_id}")

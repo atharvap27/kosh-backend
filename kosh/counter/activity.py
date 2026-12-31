@@ -138,6 +138,7 @@ WORDS: dict[str, tuple[Group, Callable[[Line], str]]] = {
     "access.taken": ("people", lambda line: f"{line.person} can no longer open the Back office"),
     "person.added": ("people", lambda line: f"Added {line.person}, {line.after['title']}"),
     "person.removed": ("people", lambda line: f"Removed {line.person}"),
+    "dues.received": ("other", lambda line: f"Received {money(line.amount)} for old bills by {'UPI' if line.after['way'] == 'upi' else line.after['way']}"),
     "person.role": ("people", lambda line: f"{line.person} was {line.before['title']}, now {line.after['title']}"),
     "person.pin": ("people", lambda line: "Set their own PIN" if line.is_self else f"New PIN for {line.person}"),
     "person.joined": ("people", lambda line: f"{line.person} joined on {line.after['day']}"),

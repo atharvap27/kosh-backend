@@ -1,5 +1,7 @@
 """Taking money for a bill, and what happens once it is fully paid."""
 
+from dataclasses import dataclass
+from datetime import datetime
 from typing import Any
 from uuid import UUID
 
@@ -11,8 +13,8 @@ from kosh.core import checks
 from kosh.core.context import Context
 from kosh.core.database import Database
 from kosh.core.jobs import job
-from kosh.core.problems import not_found, refused
-from kosh.core.times import milliseconds, now
+from kosh.core.problems import Problem, not_found, refused
+from kosh.core.times import now
 from kosh.counter import Here, here, ingredients, online
 from kosh.counter.bills import PAID_ELSEWHERE, Sending, check_lower_total, issue, own_number, send_lines, totals_of
 from kosh.floor import visits
@@ -241,9 +243,12 @@ async def save_parts(context: Context, order_id: UUID, parts: list[Part]) -> Non
     context.changed("bills")
 
 
-async def pay_dues(context: Context, customer: UUID, method: Method, amount: int, proof: Proof) -> None:
-    """Money for old bills. It is not a new sale."""
-    _check_proof(method, proof)
+async def pay_dues(
+    context: Context, customer: UUID, method: Method, amount: int, proof: Proof, *, is_owner_sure: bool = False
+) -> None:
+    """Money for old bills. It is not a new sale. In the Back office nobody has to type a reference: they looked at the bank already."""
+    if not is_owner_sure:
+        _check_proof(method, proof)
     await customers.get(context, customer, lock=True)
     outlet = await here(context)
     await cash.ensure_day(context, outlet.outlet, outlet.day)
@@ -256,8 +261,23 @@ async def pay_dues(context: Context, customer: UUID, method: Method, amount: int
 
 
 # ---------- payments through Razorpay
-async def ask(context: Context, order_id: UUID, mode: str, amount: int, tip: int) -> tuple[UUID, str, int]:
-    """The answer is the request, the link for the QR code, and when it ends. "/api/pay/…" is our own payment page."""
+@dataclass(frozen=True)
+class Asked:
+    request: UUID
+    # For the QR code. "/api/pay/…" is our own payment page, and "upi:" is the restaurant's UPI ID.
+    link: str
+    expires: datetime
+    amount: int
+    # What Razorpay Checkout needs in the browser of a guest.
+    their_order: str | None = None
+    key_id: str = ""
+
+    @property
+    def is_by_hand(self) -> bool:
+        return self.link.startswith("upi:")
+
+
+async def ask(context: Context, order_id: UUID, mode: str, amount: int, tip: int) -> Asked:
     order, outlet = await orders.lock(context, order_id), await here(context)
     if not 0 < amount <= await left_to_pay(context, order):
         raise refused("The bill changed. Look at the amount again.")
@@ -274,7 +294,7 @@ async def ask(context: Context, order_id: UUID, mode: str, amount: int, tip: int
     if asked.key is None:
         name = "".join(letter if letter.isalnum() else "%20" for letter in outlet.details.name)
         link = f"upi://pay?pa={outlet.details.upi_id}&pn={name}&am={(amount + tip) / 100:.2f}&cu=INR&tn={note.replace(' ', '%20')}"
-    return asked.request, link, milliseconds(asked.expires)
+    return Asked(asked.request, link, asked.expires, amount + tip, asked.their_order, asked.key_id)
 
 
 async def state_of(context: Context, request_id: UUID, *, at_once: bool = False) -> str:
@@ -303,6 +323,15 @@ async def state_of(context: Context, request_id: UUID, *, at_once: bool = False)
         await payments.note_state(context, request_id, "expired")
         return "expired"
     return str(request.state)
+
+
+async def checked_out(context: Context, request_id: UUID, their_payment: str, signature: str) -> str:
+    """Razorpay Checkout told a guest's browser that it is done. First its signature, then Razorpay itself has to agree."""
+    row = await payments.request_of(context, request_id)
+    account = await accounts.of_request(context, row) if row else None
+    if not row or not account or not gateway.is_signed(account, row.provider_order_id, their_payment, signature):
+        raise Problem(400, "wrong-signature", "This did not come from Razorpay.")
+    return await state_of(context, request_id, at_once=True)
 
 
 async def receive(context: Context, request_id: UUID, their_payment: str) -> None:
