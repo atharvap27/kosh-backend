@@ -103,7 +103,7 @@ async def test_a_stand_in_never_says_that_it_posted(office):
     assert await office.get("/office/instagram") == {"state": "off", "username": "", "isSample": True}
     post = await write(office, channels=["instagram"])
     assert (await problem(await send(office, post)))["detail"].startswith("Connect your Instagram account")
-    assert (await connect(office)).startswith("/office/instagram?code=sample&state=")
+    assert (await connect(office)).startswith("?code=sample&state=")
     assert (await office.get("/office/instagram"))["state"] == "connected"
     assert (await send(office, post)).is_success
     assert await result(office, post) == {"state": "sample", "link": "", "problem": None}
@@ -113,10 +113,10 @@ async def test_an_approved_post_goes_to_the_own_account(place, office, there, da
     address = await connect(office)
     asked = parse_qs(urlsplit(address).query)
     assert address.startswith("https://www.instagram.com/oauth/authorize?")
-    assert (asked["client_id"], asked["redirect_uri"]) == (["990"], ["https://kosh.test/office/instagram"])
+    assert (asked["client_id"], asked["redirect_uri"]) == (["990"], ["https://kosh.test/office/"])
     assert there.asked[0][2] | {"client_secret": ""} == {
         "client_id": "990", "client_secret": "", "grant_type": "authorization_code", "code": "from-meta",
-        "redirect_uri": "https://kosh.test/office/instagram",
+        "redirect_uri": "https://kosh.test/office/",
     }  # fmt: skip
     assert await office.get("/office/instagram") == {"state": "connected", "username": "tadkahouse", "isSample": False}
 

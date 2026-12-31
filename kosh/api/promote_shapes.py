@@ -153,6 +153,14 @@ class RefusedOffers(Shape):
     id: UUID | None
 
 
+class InstagramAccount(Shape):
+    # "not-possible": this server is not registered at Instagram.
+    state: Literal["not-possible", "off", "connected", "ended"]
+    username: str
+    # A stand-in. Nothing reaches the real Instagram.
+    is_sample: bool
+
+
 class PromotePage(Shape):
     ideas: list[OfferIdea]
     posts: list[Post]
@@ -160,6 +168,7 @@ class PromotePage(Shape):
     # Everyone who agreed to offers.
     can_message: int
     most_a_day: int
+    instagram: InstagramAccount
     restaurant: str
     outlet: str
     phone: str

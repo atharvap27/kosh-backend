@@ -1,11 +1,12 @@
 """Connecting the restaurant's Instagram account. The owner signs in on Instagram's own page, so Kosh never sees the password."""
 
-from typing import Annotated, Literal
+from typing import Annotated
 
 from fastapi import APIRouter
 from pydantic import StringConstraints
 
 from kosh.api.access import owner
+from kosh.api.promote_shapes import InstagramAccount
 from kosh.api.routing import changes, reads
 from kosh.api.shapes import Shape
 from kosh.core.context import Context
@@ -15,12 +16,10 @@ from kosh.settings import get_settings
 router = APIRouter()
 
 
-class InstagramAccount(Shape):
-    # "not-possible": this server is not registered at Instagram.
-    state: Literal["not-possible", "off", "connected", "ended"]
-    username: str
-    # A stand-in. Nothing reaches the real Instagram.
-    is_sample: bool
+def account_of(found: instagram.Connected | None) -> InstagramAccount:
+    how = get_settings().instagram
+    state = ("ended" if found.has_ended else "connected") if found else "not-possible" if how == "none" else "off"
+    return InstagramAccount(state=state, username=found.username if found else "", is_sample=how == "simulated")
 
 
 class SignInPage(Shape):
@@ -35,9 +34,7 @@ class CameBack(Shape):
 @router.get("/office/instagram")
 @reads(owner)
 async def get_instagram(context: Context) -> InstagramAccount:
-    found, how = await instagram.connected(context), get_settings().instagram
-    state = ("ended" if found.has_ended else "connected") if found else "not-possible" if how == "none" else "off"
-    return InstagramAccount(state=state, username=found.username if found else "", is_sample=how == "simulated")
+    return account_of(await instagram.connected(context))
 
 
 @router.post("/office/instagram/start")

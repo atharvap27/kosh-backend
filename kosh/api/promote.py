@@ -9,6 +9,7 @@ from sqlalchemy import Row
 from kosh import messaging, promote
 from kosh.api import promote_shapes as shape
 from kosh.api.access import may, office_right
+from kosh.api.instagram import account_of
 from kosh.api.menu_shapes import SavedFile
 from kosh.api.routing import changes, reads
 from kosh.assistant import posting, writing
@@ -66,6 +67,7 @@ async def get_promote(context: Context) -> shape.PromotePage:
             for dish_id, dish, _ in await editing.every_dish(context, place.outlet)
         ],
         can_message=len(await offers.who_gets_it(context, place, None)), most_a_day=offers.MOST_A_DAY,
+        instagram=account_of(await instagram.connected(context)),
         restaurant=place.details.name, outlet=place.details.outlet, phone=place.details.phone,
     )  # fmt: skip
 

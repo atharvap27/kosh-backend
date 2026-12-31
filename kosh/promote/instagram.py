@@ -19,7 +19,8 @@ from kosh.promote import meta
 from kosh.settings import get_settings
 
 log = structlog.get_logger("kosh")
-BACK_TO = "/office/instagram"
+# The Back office itself. It knows from the address that Instagram sent the owner back.
+BACK_TO = "/office/"
 # Between leaving Kosh for Instagram's page and coming back.
 SIGN_IN_SECONDS = 1800
 LOOKS, WAITS_BETWEEN = 10, 3.0
@@ -59,7 +60,7 @@ def start(context: Context) -> str:
     settings = get_settings()
     state = _state(context, round(now().timestamp()) + SIGN_IN_SECONDS)
     if settings.instagram == "simulated":
-        return f"{BACK_TO}?code=sample&state={state}"
+        return f"?code=sample&state={state}"
     return meta.sign_in_address(settings.web_address + BACK_TO, state)
 
 
