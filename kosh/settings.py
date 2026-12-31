@@ -46,6 +46,8 @@ class Settings(BaseSettings):
     razorpay_key_id: str = ""
     razorpay_key_secret: SecretStr | None = None
     razorpay_webhook_secret: SecretStr | None = None
+    # Restaurants may also connect live keys of their own account while this server is otherwise for trying out. Then real money moves.
+    live_payments: bool = False
     # A stand-in that never moves money. Only for tests and for trying things on the laptop.
     simulated_payments: bool = False
 
@@ -76,7 +78,7 @@ class Settings(BaseSettings):
     # A stand-in that posts nothing. Only for tests and for trying things on the laptop.
     simulated_instagram: bool = False
 
-    # The outlet that the pickup website sells for. Without a value it is the first outlet of the demo restaurant.
+    # The demo outlet: it uses the test keys above, and has the pickup page without a name in the address.
     pickup_outlet: UUID = UUID("3266a22d-942e-517f-a66f-b41f68875703")
 
     # Signs in to the demo restaurant. Use your own number to get its codes on WhatsApp.
@@ -96,7 +98,7 @@ class Settings(BaseSettings):
             raise ValueError("KOSH_MESSAGES=meta also needs KOSH_META_TOKEN, _PHONE_NUMBER_ID and _CODE_TEMPLATE")
         if self.razorpay_key_id and not self.razorpay_key_id.startswith("rzp_test_"):
             raise ValueError(
-                "KOSH_RAZORPAY_KEY_ID must be a test key: it starts with rzp_test_. Live money comes later"
+                "KOSH_RAZORPAY_KEY_ID must be a test key: it starts with rzp_test_. Owners connect live keys in the Back office"
             )
         if self.razorpay_key_id and not self.razorpay_key_secret:
             raise ValueError("KOSH_RAZORPAY_KEY_SECRET is missing")

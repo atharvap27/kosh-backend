@@ -1,6 +1,6 @@
 """What Kosh no longer needs goes by itself, and what the tax office may ask for stays."""
 
-from uuid import UUID
+from uuid import UUID, uuid4
 
 import pytest
 
@@ -70,6 +70,24 @@ class Past:
         await place.pay({"id": accepted["billId"]}, 0, "online")
         number = await guests.order(await guests.sit(), "Naan", note="For Rohan")
         await guests.answer(number, "reject")
+        await office.do("POST", f"/office/post-talks/{uuid4()}", {"id": str(uuid4()), "said": "An offer for Rohan"})
+        await office.do("POST", "/office/posts/pictures", {"id": str(uuid4()), "shows": "A plate of Dal"})
+        asked = {
+            "id": str(uuid4()),
+            "action": "discount",
+            "subject": later["id"],
+            "amount": 5000,
+            "reason": "For Rohan",
+        }
+        await place.till.do("POST", "/approvals/requests", asked)
+        await self.admin(
+            "insert into kitchen.notes (id, restaurant_id, outlet_id, note, ends_on)"
+            f" select gen_random_uuid(), restaurant_id, id, 'Naan first', current_date from restaurants.outlets where restaurant_id = '{self.id}'"
+        )
+        await self.admin(
+            "insert into customers.invitations (id, restaurant_id, customer_id, reason, valid_until, message, state, decided_at)"
+            f" values (gen_random_uuid(), '{self.id}', '{self.owing}', 'Away', current_date, 'We miss you', 'sent', now())"
+        )
         return self
 
     async def grow_older(self, age):
@@ -115,10 +133,10 @@ async def test_nothing_goes_too_early(past, database):
     await forget_old(database)
     after = await past.held()
     gone = {table for table in before if before[table] != after[table]}
-    assert {"messaging.messages", "core.commands", "core.jobs", "printing.print_jobs", "identity.sessions"} >= gone, (
-        gone
-    )
-    assert "messaging.messages" in gone and "core.commands" in gone
+    assert gone == {
+        "messaging.messages", "customers.invitations", "core.commands", "core.jobs",
+        "identity.sessions", "ai.calls", "promote.chat_turns",
+    }  # fmt: skip
 
 
 async def test_technical_records_go_after_30_days(past, database, browser):
@@ -151,7 +169,8 @@ async def test_after_two_years_only_the_books_are_left(past, database):
     assert len(after["core.audit_log"]) == len(before["core.audit_log"]) + 2
     assert len(after["customers.consents"]) == len(before["customers.consents"]), "the proof stays"
     for table in ("messaging.messages", "kitchen.kots", "kitchen.kot_lines",
-                  "kitchen.kot_orders", "floor.table_visits", "stock.entries"):  # fmt: skip
+                  "kitchen.kot_orders", "floor.table_visits", "stock.entries", "kitchen.notes", "promote.chat_turns",
+                  "customers.invitations", "identity.approval_requests"):  # fmt: skip
         assert before[table] and not after[table], table
     assert after["stock.outlet_items"] == quantities
     # The dishes on a bill stay, those of a cancelled order go.

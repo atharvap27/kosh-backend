@@ -2,6 +2,7 @@
 
 import io
 import uuid
+from pathlib import Path
 
 import pytest
 from openpyxl import Workbook
@@ -86,6 +87,13 @@ async def test_a_photo_becomes_a_menu(place):
     assert {dish["name"]: dish["station"] for dish in saved if dish["name"] in ("Paneer Tikka", "Jeera Rice", "Masala Chai", "Egg Curry")} == {
         "Paneer Tikka": "Tandoor", "Jeera Rice": "Rice", "Masala Chai": "Drinks & sweets", "Egg Curry": "Curry & fry"}  # fmt: skip
     assert len({dish["code"] for dish in saved}) == len(saved)
+
+
+async def test_the_small_menu_for_real_payments(place):
+    office = place.restaurant.office
+    await add(office, "live-test-menu.csv", (Path(__file__).parents[1] / "examples/live-test-menu.csv").read_bytes())
+    dishes = (await office.get(IMPORT))["dishes"]
+    assert [(dish["name"], dish["price"]) for dish in dishes][:2] == [("Test Tea", 100), ("Test Biscuit", 200)]
 
 
 async def test_a_dish_that_is_there_already_is_changed(place):

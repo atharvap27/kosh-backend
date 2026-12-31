@@ -16,3 +16,5 @@ def upgrade() -> None:
     run_file("0012_promotion_chats.sql")
     run_file("0012_pictures.sql")
     run_file("0012_instagram.sql")
+    run_file("0012_pickup_pages.sql")
+    run_file("0012_forgetting.sql")

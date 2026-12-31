@@ -128,7 +128,8 @@ async def test_live_keys_only_for_real_customers(place, browser, razorpay, monke
     assert "only for trying out" in refusal["detail"]
     for wrong in ({"keyId": "asha"}, {"secret": ""}, {"keyId": "rzp_test_x'<script>"}):
         await problem(await office.ask("PUT", "/office/razorpay", ASHA | wrong), "wrong-input")
-    monkeypatch.setattr(get_settings(), "sample_data_only", False)
+    # The owner of this server allows it before there are other real customers.
+    monkeypatch.setattr(get_settings(), "live_payments", True)
     await office.do("PUT", "/office/razorpay", live)
     assert (await page(place))["isTest"] is False
     request = await ask_for(place, await place.start("Dal"), 21000)

@@ -70,7 +70,7 @@ async def ask[Answer](
 
 async def connect(context: Context, key_id: str, secret: str) -> None:
     settings = get_settings()
-    if key_id.startswith("rzp_live_") and settings.sample_data_only:
+    if key_id.startswith("rzp_live_") and settings.sample_data_only and not settings.live_payments:
         raise refused(
             "This Kosh is only for trying out, so no real money may move. Use your test keys. They start with rzp_test_."
         )

@@ -86,7 +86,7 @@ async def _guest(context: Context, place: Here, each: Missing, dishes: Sequence[
     facts: dict[str, Any] = {
         "visits so far": row.visits, "days since the last visit": each.rhythm.away,
         "usual days between two visits": each.rhythm.every or "not known",
-        "average bill in rupees": round(people.average(row) / 100), "usually has": likes or "not known",
+        "average bill in rupees": round(people.average(row) / 100) or "not known", "usually has": likes or "not known",
         "usually comes": "for lunch on weekdays" if row.weekday_lunch else "not known", "loyalty points": row.points,
     }  # fmt: skip
     if rating:

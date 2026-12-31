@@ -13,7 +13,7 @@ from kosh.core.secrets import digest, is_same
 from kosh.floor import visits
 from kosh.guest.table import visit_over
 from kosh.identity import devices, owners, people
-from kosh.restaurants import enter_public
+from kosh.restaurants import enter_public, outlet_of_page
 from kosh.settings import get_settings
 
 type App = Literal["counter", "kitchen", "office", "guest"]
@@ -148,10 +148,13 @@ async def table_guest(request: Request, context: Context) -> None:
 
 
 async def pickup_guest(request: Request, context: Context) -> None:
-    """Anyone on the pickup website. A phone that orders has a key, and sees its own orders only."""
+    """Anyone on the pickup page of an outlet. A phone that orders has a key, and sees its own orders only."""
     _check_guest_app(request)
-    if not await enter_public(context, get_settings().pickup_outlet):
-        raise Problem(404, "no-pickup", "There is no pickup website here.")
+    page = request.headers.get("X-Kosh-Page")
+    # Without a name in the address it is the page of the demo restaurant.
+    outlet = await outlet_of_page(context, page) if page else get_settings().pickup_outlet
+    if outlet is None or not await enter_public(context, outlet):
+        raise Problem(404, "no-pickup", "There is no pickup page with this name. Ask the restaurant for its link.")
     key = request.cookies.get(PICKUP_COOKIE)
     context.phone = digest(key) if key else None
 

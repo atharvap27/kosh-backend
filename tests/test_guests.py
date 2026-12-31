@@ -1,6 +1,7 @@
 """Guests who order on their own phones: at a table, and for pickup. J7 of the plan, and what goes wrong on the way."""
 
 import asyncio
+import re
 import time
 import uuid
 
@@ -579,3 +580,32 @@ async def test_guests_never_reach_another_restaurant(guests, other_restaurant):
     await problem(await other.ask("GET", "/guest/visit"), "visit-over")
     for path in ("/orders/incoming", "/bills?state=open", "/setup"):
         assert (await guest.ask("GET", path)).status_code in (400, 401)
+
+
+async def test_every_outlet_has_a_pickup_page_of_its_own(guests, place, browser, admin_rows, monkeypatch):
+    office = place.restaurant.office
+    settings = (await office.get("/office/settings/outlet"))["settings"]
+    await office.do("PUT", "/office/settings/outlet", settings | {"name": "Fort Kochi"})
+    address, _, page = (await office.get("/office/settings/outlet"))["pickupPage"].partition("/guest/#/r/")
+    assert address == "http://kosh.test"
+    assert re.fullmatch(r"[a-z0-9]+(-[a-z0-9]+)*", page)
+    # Without a setting for the server, and next to another restaurant.
+    monkeypatch.setattr(get_settings(), "pickup_outlet", uuid.uuid4())
+    phone = browser("guest")
+    await problem(await phone.ask("GET", "/guest/restaurant"), "no-pickup")
+    here = {"X-Kosh-Page": page}
+    assert (await phone.ask("GET", "/guest/restaurant", **here)).json()["outlet"] == "Fort Kochi"
+    for wrong in ("nobody", "x'; drop table", page.upper()):
+        await problem(await phone.ask("GET", "/guest/restaurant", **{"X-Kosh-Page": wrong}), "no-pickup")
+
+    # A page keeps its name when the outlet gets another one, and a second outlet gets its own.
+    await office.do("PUT", "/office/settings/outlet", settings | {"name": "Moved Away"})
+    assert (await office.get("/office/settings/outlet"))["pickupPage"].endswith(f"/{page}")
+    second = str(uuid.uuid4())
+    await office.do("POST", "/office/outlets", {"id": second, "name": "Beach Road!"})
+    [name] = await admin_rows(f"select page from restaurants.outlets where id = '{second}'")
+    assert name.page.endswith("-beach-road")
+    third = str(uuid.uuid4())
+    await office.do("POST", "/office/outlets", {"id": third, "name": "Beach-Road"})
+    [other] = await admin_rows(f"select page from restaurants.outlets where id = '{third}'")
+    assert other.page == f"{name.page}-2"

@@ -58,6 +58,8 @@ class OutletPage(Shape):
     # Tables belong to the first outlet in setup.
     is_first: bool
     has_codes: bool
+    # The address of its pickup page. Null until the outlet has a name.
+    pickup_page: str | None
 
 
 class NewOutlet(Shape):
