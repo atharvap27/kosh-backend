@@ -64,6 +64,12 @@ class Settings(BaseSettings):
     # A stand-in with fixed answers. Only for tests and for trying things on the laptop.
     simulated_ai: bool = False
 
+    # Cloudflare makes photos of dishes and posters: its Workers AI has free ones each day. Without a token, people add their own.
+    cloudflare_account_id: str = ""
+    cloudflare_token: SecretStr | None = None
+    # So many for one restaurant.
+    pictures_a_month: int = 50
+
     # The outlet that the pickup website sells for. Without a value it is the first outlet of the demo restaurant.
     pickup_outlet: UUID = UUID("3266a22d-942e-517f-a66f-b41f68875703")
 
@@ -94,6 +100,8 @@ class Settings(BaseSettings):
             raise ValueError(
                 "KOSH_GEMINI_KEY is a free key, and Google may read what goes to it. That is only for sample data"
             )
+        if self.cloudflare_token and not self.cloudflare_account_id:
+            raise ValueError("KOSH_CLOUDFLARE_ACCOUNT_ID is missing")
         if self.simulated_ai and self.place == "online":
             raise ValueError("KOSH_SIMULATED_AI gives made-up answers. It is only for the laptop")
         if self.supabase_secret_key and not self.supabase_url.startswith("https://"):
@@ -115,6 +123,10 @@ class Settings(BaseSettings):
     @property
     def ai(self) -> Literal["gemini", "simulated", "none"]:
         return "gemini" if self.gemini_key else "simulated" if self.simulated_ai else "none"
+
+    @property
+    def pictures(self) -> Literal["cloudflare", "simulated", "none"]:
+        return "cloudflare" if self.cloudflare_token else "simulated" if self.simulated_ai else "none"
 
     @property
     def origins(self) -> list[str]:

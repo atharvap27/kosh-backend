@@ -32,6 +32,9 @@ NEEDED_FOR = {
     "supabase_secret_key": "photos of dishes (online only), starts with sb_secret_",
     "gemini_key": "reading menus, Ask Kosh, ideas and posts",
     "gemini_model": "another model than gemini-3.5-flash-lite",
+    "gemini_thinker": "another better model than gemini-3.8-flash",
+    "cloudflare_account_id": "photos of dishes that Kosh makes",
+    "cloudflare_token": "photos of dishes that Kosh makes",
     "pickup_outlet": "the pickup website, if it is not for the demo restaurant",
     "demo_owner_mobile": "signing in to the demo restaurant",
 }
@@ -50,7 +53,7 @@ def check_settings() -> None:
             print("  problem:", ".".join(str(part) for part in each["loc"]), each["msg"])
         sys.exit(1)
     print(
-        f"\n  Place: {settings.place}. Messages: {settings.messages}. Payments: {settings.payments}. Photos: {settings.files}. AI: {settings.ai}."
+        f"\n  Place: {settings.place}. Messages: {settings.messages}. Payments: {settings.payments}. Files: {settings.files}. AI: {settings.ai}. Photos by Kosh: {settings.pictures}."
     )
     if settings.sample_data_only:
         print("  Only sample data may be in this database.")

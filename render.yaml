@@ -29,6 +29,9 @@ services:
       - { key: KOSH_SUPABASE_SECRET_KEY, sync: false }
       # Gemini reads menus, answers questions and writes posts. Kosh works without it. A free key is for sample data only.
       - { key: KOSH_GEMINI_KEY, sync: false }
+      # Cloudflare's Workers AI makes photos of dishes and posters. Kosh works without it.
+      - { key: KOSH_CLOUDFLARE_ACCOUNT_ID, sync: false }
+      - { key: KOSH_CLOUDFLARE_TOKEN, sync: false }
       - key: KOSH_REDIS_URL
         fromService: { type: keyvalue, name: kosh-redis, property: connectionString }
 

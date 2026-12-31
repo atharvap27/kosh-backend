@@ -166,6 +166,7 @@ ANSWERS: dict[str, Callable[[Data, Sequence[File]], Mapping[str, object]]] = {
     "menu.page": _menu_page, "ask.choose": _choose, "ask.write": _write, "post.words": _post,
     "feedback.words": lambda data, _: {"summary": data["summary"], "steps": data["steps"]},
     "customers.win-back": _win_back, "stock.recipes": _recipes, "post.talk": _talk,
+    "dish.looks": lambda data, _: {"looks": [{"dish": key, "shows": f"{dish['name']} in a round bowl"} for key, dish in data["dishes"].items()]},
     "agent.look": lambda *_: {"noticed": [], "lookups": []}, "agent.suggest": _suggest,
 }  # fmt: skip
 

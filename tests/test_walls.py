@@ -170,6 +170,7 @@ OFFICE_PATHS = {
     "/api/office/actions/{turn}/approve": {}, "/api/office/actions/{turn}/cancel": {}, "/api/office/actions/{turn}/undo": {},
     "/api/office/ideas/{idea}": {}, "/api/office/ideas/{idea}/approve": A_PLAN, "/api/office/ideas/{idea}/dismiss": {"because": "x"},
     "/api/office/ideas/{idea}/bring-back": {}, "/api/office/ideas/lessons/{lesson}": {}, "/api/office/offers/{offer}/refuse": {}, "/api/office/posts/words/{wording}": {},
+    "/api/office/pictures/{picture}": {}, "/api/office/pictures/{picture}/use": {}, "/api/office/posts/pictures/{picture}": {}, "/api/office/dishes/{dish}/photo": {"photo": None},
     "/api/office/approvals/{request_id}/answer": {"agreed": True}, "/api/office/posts/{post}/publish": {"channels": ["whatsapp"], "at": None}, "/api/office/posts/{post}/unschedule": {},
 }  # fmt: skip
 WITHOUT_OWN_ID = {
@@ -309,6 +310,8 @@ async def test_the_back_office_does_not_find_things_of_others(place, other_resta
 
     ids["post"] = str(uuid.uuid4())
     await office.do("PUT", f"/office/posts/{ids['post']}", A_POST)
+    await office.do("POST", "/office/pictures", {"dishes": [ids["dish"]]})
+    ids["picture"] = (await office.get("/office/pictures"))["photos"][0]["id"]
     ids["conversation"], ids["turn"], ids["wording"], ids["idea"], ids["offer"] = (str(uuid.uuid4()) for _ in range(5))
     question = {"id": ids["turn"], "question": "Change Dal to 220"}
     await office.do("POST", f"/office/conversations/{ids['conversation']}/questions", question)
@@ -415,6 +418,7 @@ async def test_only_the_right_app_gets_in(restaurant, app, browser):
         "lesson",
         "offer",
         "wording",
+        "picture",
         "chat",
     )
     ids |= {name: str(uuid.uuid4()) for name in names} | {
@@ -462,6 +466,7 @@ async def test_only_the_right_app_gets_in(restaurant, app, browser):
         "/api/office/customer-groups": {"id": ids["bill"], "name": "x", "rule": {"kind": "visits", "value": 1}},
         "/api/office/loyalty": (await office.get("/office/loyalty"))["settings"], "/api/office/contacts/columns": {"index": 0, "goesTo": "Name"},
         "/api/office/contacts/people": {"agreed": False}, "/api/office/menu/import/save": {"dishes": [], "goesOn": False},
+        "/api/office/pictures": {"dishes": [ids["dish"]]}, "/api/office/posts/pictures": {"id": ids["post"], "shows": "Dal"},
         "/api/office/posts/words": {"id": ids["post"], "offer": "x"}, "/api/office/post-talks/{chat}": {"id": ids["post"], "said": "x"}, "/api/office/offers/restore": {"id": None},
         "/api/office/suggested-recipes/accept": {"recipes": [{"dishId": ids["dish"], "ingredients": [{"name": "Rice", "quantity": 1}]}]},
         "/api/office/stock-prices": {"items": [{"itemId": ids["item"], "price": 1, "quantity": 1}]},

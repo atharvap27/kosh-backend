@@ -14,3 +14,4 @@ def upgrade() -> None:
     run_file("0012_invitations.sql")
     run_file("0012_recipes.sql")
     run_file("0012_promotion_chats.sql")
+    run_file("0012_pictures.sql")
