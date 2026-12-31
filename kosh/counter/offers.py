@@ -17,6 +17,7 @@ from kosh.core.problems import refused
 from kosh.core.times import now
 from kosh.counter import Here, here
 from kosh.customers import people
+from kosh.promote import instagram
 
 # WhatsApp blocks numbers that write to too many people. A new business may start with 250 in 24 hours.
 MOST_A_DAY = 250
@@ -35,20 +36,24 @@ async def who_gets_it(context: Context, place: Here, group: str | None) -> Seque
     return [person for person in found if person.agreed]
 
 
-async def publish(context: Context, post: UUID, channels: Sequence[str], at: datetime | None) -> None:
+async def publish(
+    context: Context, post: UUID, channels: Sequence[str], at: datetime | None, picture: UUID | None = None
+) -> None:
     row, place = await promote.to_change(context, post), await here(context)
     if at and at <= place.at:
         raise refused("This time is over. Choose a later one.")
     if at and at > place.at + FURTHEST:
         raise refused("Choose a time in the next 60 days.")
-    getting = len(await who_gets_it(context, place, row.audience))
-    if not getting:
+    getting = len(await who_gets_it(context, place, row.audience)) if "whatsapp" in channels else 0
+    if "whatsapp" in channels and not getting:
         raise refused("Nobody here agreed to offers yet. Set the tick on their page in Customers first.")
-    await promote.goes_out(context, post, channels, at)
+    if "instagram" in channels:
+        await instagram.check_ready(context, picture)
+    await promote.goes_out(context, post, channels, at, picture)
     local = at and at.astimezone(ZoneInfo(place.zone))
     await audit.note(
         context, "offer.approved", subject=post,
-        after={"name": row.poster["headline"] or row.offer, "people": getting, "day": f"{local.day} {local:%B}" if local else ""},
+        after={"name": row.poster["headline"] or row.offer, "people": getting, "day": f"{local.day} {local:%B}" if local else "", "instagram": "instagram" in channels},
     )  # fmt: skip
     if at is None:
         await context.later("offers.send", post=str(post))
@@ -70,10 +75,13 @@ async def send(database: Database, restaurant: UUID | None, details: dict[str, s
             return
         context.outlet, context.person = post.outlet_id, post.person_id
         place = await here(context)
+        if "instagram" in post.channels:
+            await instagram.hand_over(context, post.id)
         midnight = datetime.combine(place.calendar_day, time(), ZoneInfo(place.zone))
         left_today = MOST_A_DAY - await messaging.offers_since(context, midnight)
         have_it = await messaging.who_has(context, post.id)
-        waiting = [each for each in await who_gets_it(context, place, post.audience) if each.mobile not in have_it]
+        getting = await who_gets_it(context, place, post.audience) if "whatsapp" in post.channels else []
+        waiting = [each for each in getting if each.mobile not in have_it]
         for person in waiting[: max(0, left_today)]:
             await messaging.write_down(context, "offer", post.id, person.mobile, _words(post))
         goes_on = len(waiting) > left_today

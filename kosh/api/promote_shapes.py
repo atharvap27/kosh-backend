@@ -10,8 +10,7 @@ from kosh.api.shapes import Food, Line, Shape, Text
 type PostLanguage = Literal["english", "hindi", "both"]
 # "sending" is right now. "goes-on" waits for tomorrow, because only so many people get a message in a day.
 type PostStatus = Literal["draft", "scheduled", "sending", "goes-on", "done"]
-# Kosh is not connected to the others.
-type Channel = Literal["whatsapp"]
+type Channel = Literal["whatsapp", "instagram"]
 # WhatsApp takes 1024 letters.
 Caption = Annotated[str, StringConstraints(strip_whitespace=True, max_length=1000)]
 GroupId = Annotated[str, StringConstraints(min_length=1, max_length=40)]
@@ -56,9 +55,16 @@ class PostDraft(Shape):
     caption: Caption
     caption_hindi: Caption
     poster: Poster
-    channels: Annotated[list[Channel], Field(max_length=1)]
+    channels: Annotated[list[Channel], Field(max_length=2)]
     # A group of customers, or null for everyone who agreed.
     group: GroupId | None
+
+
+class OnInstagram(Shape):
+    # "sample": a stand-in took it, and nothing is on Instagram.
+    state: Literal["waiting", "posted", "failed", "sample"]
+    link: str
+    problem: str | None
 
 
 class Post(PostDraft):
@@ -69,6 +75,8 @@ class Post(PostDraft):
     # For how many people Kosh wrote a message, and how many of them left Kosh.
     written: int
     sent: int
+    # Null if it was not for Instagram, or its time has not come.
+    instagram: OnInstagram | None
 
 
 class PosterDish(Shape):
@@ -158,6 +166,8 @@ class PromotePage(Shape):
 
 
 class Publishing(Shape):
-    channels: Annotated[list[Channel], Field(min_length=1, max_length=1)]
+    channels: Annotated[list[Channel], Field(min_length=1, max_length=2)]
+    # The finished poster as a JPEG, for Instagram.
+    picture: UUID | None = None
     # Null: right away.
     at: Annotated[int, Field(ge=0, le=4_102_444_800_000)] | None

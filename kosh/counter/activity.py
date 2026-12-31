@@ -94,8 +94,11 @@ def _how_many_days(days: int) -> str:
 
 
 def _offer(line: Line) -> str:
-    name, people, day = line.after["name"], _how_many(line.after["people"]), line.after["day"]
-    return f"Approved the offer {name} for {people}{f', on {day}' if day else ''}"
+    name, day = line.after["name"], line.after["day"]
+    to = [_how_many(line.after["people"])] if line.after["people"] else []
+    if line.after.get("instagram"):
+        to.append("Instagram")
+    return f"Approved the offer {name} for {' and '.join(to)}{f', on {day}' if day else ''}"
 
 
 def _imported(line: Line) -> str:
@@ -159,6 +162,8 @@ WORDS: dict[str, tuple[Group, Callable[[Line], str]]] = {
     "roles.changed": ("people", _roles),
     "razorpay.connected": ("other", lambda line: f"Connected a Razorpay account{' for tests' if line.after['is_test'] else ''}"),
     "razorpay.disconnected": ("other", lambda line: "Disconnected the Razorpay account"),
+    "instagram.connected": ("other", lambda line: f"Connected the Instagram account {line.after['name']}"),
+    "instagram.disconnected": ("other", lambda line: "Disconnected the Instagram account"),
     "device.paired": ("people", lambda line: f"{line.after['name']} was connected"),
     "device.removed": ("people", lambda line: f"{line.before['name']} was removed"),
     "printer.added": ("people", lambda line: f"Added the printer {line.after['name']}"),

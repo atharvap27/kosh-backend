@@ -70,6 +70,12 @@ class Settings(BaseSettings):
     # So many for one restaurant.
     pictures_a_month: int = 50
 
+    # Kosh's own app at Meta, so that restaurants can connect their Instagram account. Without it, they download posters.
+    instagram_app_id: str = ""
+    instagram_app_secret: SecretStr | None = None
+    # A stand-in that posts nothing. Only for tests and for trying things on the laptop.
+    simulated_instagram: bool = False
+
     # The outlet that the pickup website sells for. Without a value it is the first outlet of the demo restaurant.
     pickup_outlet: UUID = UUID("3266a22d-942e-517f-a66f-b41f68875703")
 
@@ -104,6 +110,12 @@ class Settings(BaseSettings):
             raise ValueError("KOSH_CLOUDFLARE_ACCOUNT_ID is missing")
         if self.simulated_ai and self.place == "online":
             raise ValueError("KOSH_SIMULATED_AI gives made-up answers. It is only for the laptop")
+        if self.instagram_app_id and not self.instagram_app_secret:
+            raise ValueError("KOSH_INSTAGRAM_APP_SECRET is missing")
+        if self.instagram_app_id and not self.web_address.startswith("https://"):
+            raise ValueError("Instagram loads posters from our address, so KOSH_PUBLIC_URL must start with https://")
+        if self.simulated_instagram and self.place == "online":
+            raise ValueError("KOSH_SIMULATED_INSTAGRAM posts nothing. It is only for the laptop")
         if self.supabase_secret_key and not self.supabase_url.startswith("https://"):
             raise ValueError("KOSH_SUPABASE_URL is missing. It looks like https://abcdefgh.supabase.co")
         if self.files_folder and self.place == "online":
@@ -127,6 +139,15 @@ class Settings(BaseSettings):
     @property
     def pictures(self) -> Literal["cloudflare", "simulated", "none"]:
         return "cloudflare" if self.cloudflare_token else "simulated" if self.simulated_ai else "none"
+
+    @property
+    def instagram(self) -> Literal["meta", "simulated", "none"]:
+        return "meta" if self.instagram_app_id else "simulated" if self.simulated_instagram else "none"
+
+    @property
+    def web_address(self) -> str:
+        """Where the apps are, for others who send people or programs there."""
+        return self.public_url.rstrip("/") or next(iter(self.origins), "")
 
     @property
     def origins(self) -> list[str]:

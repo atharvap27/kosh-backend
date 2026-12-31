@@ -18,6 +18,7 @@ from kosh.customers import points
 from kosh.identity import codes
 from kosh.menu import importing  # noqa: F401 - brings its job
 from kosh.payments import refunds
+from kosh.promote import instagram
 from kosh.settings import get_settings
 
 set_up_logs()
@@ -73,6 +74,7 @@ celery.conf.update(
             "options": {"queue": "normal", "expires": 800},
         },
         # From here on by the hour, for the same reason.
+        "instagram keys": {"task": "kosh.renew_instagram", "schedule": 3600, "options": {"queue": "normal"}},
         "what is too old": {"task": "kosh.forget_old", "schedule": 3600, "options": {"queue": "normal"}},
     },
 )
@@ -137,6 +139,11 @@ def look_for_ideas() -> None:
 @celery.task(name="kosh.look_at_silent_tills")
 def look_at_silent_tills() -> None:
     _do(catching_up.look_at_silent(_database()))
+
+
+@celery.task(name="kosh.renew_instagram")
+def renew_instagram() -> None:
+    _do(instagram.renew(_database()))
 
 
 @celery.task(name="kosh.forget_old")

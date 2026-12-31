@@ -35,6 +35,8 @@ NEEDED_FOR = {
     "gemini_thinker": "another better model than gemini-3.8-flash",
     "cloudflare_account_id": "photos of dishes that Kosh makes",
     "cloudflare_token": "photos of dishes that Kosh makes",
+    "instagram_app_id": "posting to Instagram",
+    "instagram_app_secret": "posting to Instagram",
     "pickup_outlet": "the pickup website, if it is not for the demo restaurant",
     "demo_owner_mobile": "signing in to the demo restaurant",
 }
@@ -53,7 +55,7 @@ def check_settings() -> None:
             print("  problem:", ".".join(str(part) for part in each["loc"]), each["msg"])
         sys.exit(1)
     print(
-        f"\n  Place: {settings.place}. Messages: {settings.messages}. Payments: {settings.payments}. Files: {settings.files}. AI: {settings.ai}. Photos by Kosh: {settings.pictures}."
+        f"\n  Place: {settings.place}. Messages: {settings.messages}. Payments: {settings.payments}. Files: {settings.files}. AI: {settings.ai}. Photos by Kosh: {settings.pictures}. Instagram: {settings.instagram}."
     )
     if settings.sample_data_only:
         print("  Only sample data may be in this database.")

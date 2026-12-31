@@ -20,6 +20,7 @@ os.environ |= {
     "KOSH_ALLOWED_ORIGINS": "http://kosh.test",
     "KOSH_SIMULATED_PAYMENTS": "true",
     "KOSH_SIMULATED_AI": "true",
+    "KOSH_SIMULATED_INSTAGRAM": "true",
     "KOSH_FILES_FOLDER": os.path.join(tempfile.gettempdir(), f"kosh-files-{WORKER}"),
 }
 

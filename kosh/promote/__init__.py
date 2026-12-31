@@ -90,20 +90,32 @@ async def _drop_photo(context: Context, photo: UUID | None) -> None:
         await files.remove(context, photo)
 
 
+async def _drop_picture(context: Context, picture: UUID | None) -> None:
+    """The finished poster belongs to one post only."""
+    if picture:
+        await files.remove(context, picture)
+
+
 async def delete(context: Context, post: UUID) -> None:
     if (await _own(context, post)).state != "draft":
         raise refused("Take the post back first. Then you can delete it.")
-    [photo] = await context.tx.all("delete from promote.posts where id = :id returning photo_id", id=post)
-    await _drop_photo(context, photo.photo_id)
+    [gone] = await context.tx.all("delete from promote.posts where id = :id returning photo_id, picture_id", id=post)
+    await _drop_photo(context, gone.photo_id)
+    await _drop_picture(context, gone.picture_id)
 
 
-async def goes_out(context: Context, post: UUID, channels: Sequence[str], at: datetime | None) -> None:
+async def goes_out(
+    context: Context, post: UUID, channels: Sequence[str], at: datetime | None, picture: UUID | None
+) -> None:
     """At `at`, or right away."""
+    before = await context.tx.value("select picture_id from promote.posts where id = :id", id=post)
     await context.tx.run(
         "update promote.posts set channels = :channels, state = case when :now then 'sending' else 'scheduled' end,"
-        " goes_at = coalesce(:at, now()), went_at = case when :now then now() end, person_id = :person where id = :id",
-        id=post, channels=list(channels), now=at is None, at=at, person=context.person,
+        " goes_at = coalesce(:at, now()), went_at = case when :now then now() end, person_id = :person, picture_id = :picture where id = :id",
+        id=post, channels=list(channels), now=at is None, at=at, person=context.person, picture=picture,
     )  # fmt: skip
+    if before != picture:
+        await _drop_picture(context, before)
 
 
 async def take_back(context: Context, post: UUID) -> None:

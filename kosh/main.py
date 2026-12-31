@@ -16,6 +16,7 @@ from kosh.api import (
     guests,
     ideas,
     incoming,
+    instagram,
     kitchen,
     live,
     menu,
@@ -95,6 +96,7 @@ def create_app() -> FastAPI:
         sync,
         team,
         promote,
+        instagram,
         guests,
         live,
     ):

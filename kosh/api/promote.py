@@ -17,19 +17,27 @@ from kosh.core.context import Context
 from kosh.core.times import from_milliseconds, milliseconds, now
 from kosh.counter import here, offers
 from kosh.menu import editing
-from kosh.promote import chats, suggested
+from kosh.promote import chats, instagram, suggested
 from kosh.stock import recipes
 
 router = APIRouter()
 may_manage = office_right("customers.manage")
 
 
-def _post(row: Row[Any], written: int, sent: int) -> shape.Post:
+def _on_instagram(row: Row[Any] | None) -> shape.OnInstagram | None:
+    if row is None:
+        return None
+    is_sample = row.state == "posted" and row.provider == "simulated"
+    return shape.OnInstagram(state="sample" if is_sample else row.state, link=row.link, problem=row.problem)
+
+
+def _post(row: Row[Any], written: int, sent: int, there: Row[Any] | None) -> shape.Post:
     goes_on = row.state == "sending" and row.goes_at > now()
     return shape.Post(
         id=row.id, offer=row.offer, language=row.language, caption=row.caption, caption_hindi=row.caption_hindi,
         poster=shape.Poster(**row.poster, photo=row.photo_id), channels=row.channels, group=row.audience,
         status="goes-on" if goes_on else row.state, at=milliseconds(row.went_at or row.goes_at), written=written, sent=sent,
+        instagram=_on_instagram(there),
     )  # fmt: skip
 
 
@@ -39,6 +47,7 @@ async def get_promote(context: Context) -> shape.PromotePage:
     place = await here(context)
     posts = await promote.every_post(context)
     reached = await messaging.reached(context, [post.id for post in posts])
+    there = await instagram.results(context, [post.id for post in posts])
     costs = (
         {dish: recipes.cost_of(parts) for dish, parts in (await recipes.lines(context)).items()}
         if await may(context, "stock.manage")
@@ -49,7 +58,7 @@ async def get_promote(context: Context) -> shape.PromotePage:
             shape.OfferIdea(id=row.id, title=row.title, reason=row.reason, expected=row.expected, offer=row.offer)
             for row in await suggested.open_now(context, place.calendar_day)
         ],
-        posts=[_post(post, *reached.get(post.id, (0, 0))) for post in posts],
+        posts=[_post(post, *reached.get(post.id, (0, 0)), there.get(post.id)) for post in posts],
         dishes=[
             shape.PosterDish(
                 code=dish.code, name=dish.name, food=dish.food, popular=dish.popular, photo=dish.photo, cost=costs.get(dish_id),
@@ -150,7 +159,8 @@ async def delete_post(context: Context, post: UUID) -> None:
 @changes(may_manage)
 async def publish_post(context: Context, post: UUID, body: shape.Publishing) -> bool:
     """False: messages are only written down, because there is no connection to WhatsApp for offers yet."""
-    await offers.publish(context, post, body.channels, from_milliseconds(body.at) if body.at is not None else None)
+    at = from_milliseconds(body.at) if body.at is not None else None
+    await offers.publish(context, post, body.channels, at, body.picture)
     return False
 
 

@@ -32,6 +32,9 @@ services:
       # Cloudflare's Workers AI makes photos of dishes and posters. Kosh works without it.
       - { key: KOSH_CLOUDFLARE_ACCOUNT_ID, sync: false }
       - { key: KOSH_CLOUDFLARE_TOKEN, sync: false }
+      # Kosh's own app at Meta, so that owners can connect Instagram. Kosh works without it.
+      - { key: KOSH_INSTAGRAM_APP_ID, sync: false }
+      - { key: KOSH_INSTAGRAM_APP_SECRET, sync: false }
       - key: KOSH_REDIS_URL
         fromService: { type: keyvalue, name: kosh-redis, property: connectionString }
 

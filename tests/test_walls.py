@@ -475,7 +475,7 @@ async def test_only_the_right_app_gets_in(restaurant, app, browser):
         "/api/office/pay/{month}/paid": {"people": [ids["person"]], "paid": True}, "/api/office/pay/{month}/exports": {"format": "excel"},
         "/api/office/pay/{month}/overtime": {"person": ids["person"], "minutes": 60},
         "/api/office/pay/{month}/days": {"days": [{"person": ids["person"], "day": str(TODAY), "mark": "present"}]},
-        "/api/office/razorpay": {"keyId": "rzp_test_Abcdefgh", "secret": "0123456789"}, "/api/setup/payments": {"upiId": "", "googleLink": ""},
+        "/api/office/razorpay": {"keyId": "rzp_test_Abcdefgh", "secret": "0123456789"}, "/api/setup/payments": {"upiId": "", "googleLink": ""}, "/api/office/instagram": {"code": "x", "state": "x"},
         "/api/office/advances": {"person": ids["person"], "amount": 100},
         "/api/office/sales-export/send": {"from": str(TODAY), "to": str(TODAY)}, "/api/office/exports": {"what": "bills", "from": "2026-01-01", "to": "2026-01-01", "format": "excel", "sheets": []},
     }  # fmt: skip
