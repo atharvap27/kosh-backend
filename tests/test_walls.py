@@ -170,6 +170,7 @@ OFFICE_PATHS = {
     "/api/office/actions/{turn}/approve": {}, "/api/office/actions/{turn}/cancel": {}, "/api/office/actions/{turn}/undo": {},
     "/api/office/ideas/{idea}": {}, "/api/office/ideas/{idea}/approve": A_PLAN, "/api/office/ideas/{idea}/dismiss": {"because": "x"},
     "/api/office/ideas/{idea}/bring-back": {}, "/api/office/ideas/lessons/{lesson}": {}, "/api/office/offers/{offer}/refuse": {}, "/api/office/posts/words/{wording}": {},
+    "/api/office/post-talks/{chat}": {"id": "00000000-0000-4000-8000-000000000003", "said": "Hello"},
     "/api/office/approvals/{request_id}/answer": {"agreed": True}, "/api/office/posts/{post}/publish": {"channels": ["whatsapp"], "at": None}, "/api/office/posts/{post}/unschedule": {},
 }  # fmt: skip
 WITHOUT_OWN_ID = {
@@ -311,6 +312,8 @@ async def test_the_back_office_does_not_find_things_of_others(place, other_resta
     question = {"id": ids["turn"], "question": "Change Dal to 220"}
     await office.do("POST", f"/office/conversations/{ids['conversation']}/questions", question)
     await office.do("POST", "/office/posts/words", {"id": ids["wording"], "offer": "Dal at ₹179"})
+    ids["chat"] = str(uuid.uuid4())
+    await office.do("POST", f"/office/post-talks/{ids['chat']}", {"id": str(uuid.uuid4()), "said": "Help"})
     async with database.transaction(await _restaurant_id(database, other_restaurant)) as tx:
         facts = json.dumps({"people": 10, "agreed": 10, "average": 1, "back": 1, "favourites": [], "restaurant": "x"})
         await tx.run(
@@ -364,7 +367,7 @@ async def test_the_back_office_does_not_find_things_of_others(place, other_resta
             body = None if method in ("GET", "DELETE") else OFFICE_PATHS[route.path]
             answer = await place.restaurant.office.ask(method, path, body)
             # Removing something that is not there is fine: nothing happens.
-            nothing = answer.is_success and (method in ("DELETE", "PUT") or answer.json() is None)
+            nothing = answer.is_success and (method in ("DELETE", "PUT") or answer.json() in (None, []))
             assert answer.status_code in (404, 409) or nothing, (method, route.path, answer.status_code, answer.text)
     assert await everything() == before
     mine = await place.restaurant.office.get("/office/customers")
@@ -413,6 +416,7 @@ async def test_only_the_right_app_gets_in(restaurant, app, browser):
         "lesson",
         "offer",
         "wording",
+        "chat",
     )
     ids |= {name: str(uuid.uuid4()) for name in names} | {
         "day": "2026-01-01",

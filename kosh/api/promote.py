@@ -11,13 +11,13 @@ from kosh.api import promote_shapes as shape
 from kosh.api.access import may, office_right
 from kosh.api.menu_shapes import SavedFile
 from kosh.api.routing import changes, reads
-from kosh.assistant import writing
+from kosh.assistant import posting, writing
 from kosh.core import files
 from kosh.core.context import Context
 from kosh.core.times import from_milliseconds, milliseconds, now
 from kosh.counter import here, offers
 from kosh.menu import editing
-from kosh.promote import suggested
+from kosh.promote import chats, suggested
 from kosh.stock import recipes
 
 router = APIRouter()
@@ -96,6 +96,36 @@ async def write_post(context: Context, body: shape.PostWords) -> None:
 async def get_post_words(context: Context, wording: UUID) -> shape.PostWording:
     row = await suggested.wording(context, wording)
     return shape.PostWording(state=row.state, words=shape.WrittenWords(**row.words) if row.words else None)
+
+
+# ---------- a talk about a post
+def _turn(row: Row[Any]) -> shape.TalkTurn:
+    answer = row.answer or {"reply": "", "options": [], "post": None}
+    post = answer["post"]
+    if post:
+        art = post["art"]
+        post = shape.TalkedPost(
+            **{name: post[name] for name in (*shape.WrittenWords.model_fields, "offer")}, dishes=art["dishes"],
+            art=shape.PosterArt(**{key: value for key, value in art.items() if key != "dishes"}, tags=post["tags"]),
+        )  # fmt: skip
+    return shape.TalkTurn(
+        id=row.id, said=row.said, state=row.state, problem=row.problem, reply=answer["reply"],
+        options=[shape.TalkedOption(**option) for option in answer["options"]], post=post,
+    )  # fmt: skip
+
+
+@router.get("/office/post-talks/{chat}")
+@reads(may_manage)
+async def get_post_talk(context: Context, chat: UUID) -> list[shape.TalkTurn]:
+    return [_turn(row) for row in await chats.own_turns(context, chat)]
+
+
+@router.post("/office/post-talks/{chat}", status_code=204)
+@changes(may_manage)
+async def say_about_post(context: Context, chat: UUID, body: shape.Say) -> None:
+    """Kosh answers some seconds later."""
+    await posting.ask(context, chat, body.id, body.said)
+    context.changed("promote")
 
 
 @router.put("/office/posts/{post}", status_code=204)

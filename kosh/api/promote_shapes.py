@@ -17,6 +17,25 @@ Caption = Annotated[str, StringConstraints(strip_whitespace=True, max_length=100
 GroupId = Annotated[str, StringConstraints(min_length=1, max_length=40)]
 
 
+Colour = Annotated[str, StringConstraints(pattern=r"^#[0-9a-f]{6}$")]
+ShortText = Annotated[str, StringConstraints(strip_whitespace=True, max_length=28)]
+
+
+class PosterArt(Shape):
+    """How Kosh designed a poster."""
+
+    layout: Literal["photo-full", "photo-top", "photo-round", "big-price", "menu-card", "bold-words"]
+    background: Colour
+    ink: Colour
+    accent: Colour
+    motif: Literal["none", "marigold", "lamps", "rain", "leaves", "stars", "kites", "steam", "rays", "paisley", "confetti", "hearts"]  # fmt: skip
+    kicker: ShortText
+    badge: ShortText
+    # What a photo for it would show.
+    picture: Annotated[str, StringConstraints(max_length=600)]
+    tags: Annotated[list[Annotated[str, StringConstraints(max_length=40)]], Field(max_length=8)]
+
+
 class Poster(Shape):
     headline: Line
     lines: Text
@@ -26,6 +45,8 @@ class Poster(Shape):
     # Codes of dishes.
     dishes: tuple[int, int]
     photo: UUID | None
+    # Null for the simple designs.
+    art: PosterArt | None = None
 
 
 class PostDraft(Shape):
@@ -86,6 +107,36 @@ class WrittenWords(Shape):
 class PostWording(Shape):
     state: Literal["waiting", "written", "failed"]
     words: WrittenWords | None
+
+
+class TalkedOption(Shape):
+    title: str
+    why: str
+    offer: str
+    # What it costs on the menu, and what it earns. Empty without recipes.
+    earns: str
+
+
+class TalkedPost(WrittenWords):
+    offer: str
+    dishes: list[int]
+    art: PosterArt
+
+
+class TalkTurn(Shape):
+    id: UUID
+    said: str
+    state: Literal["waiting", "answered", "failed"]
+    problem: str | None
+    reply: str
+    options: list[TalkedOption]
+    post: TalkedPost | None
+
+
+class Say(Shape):
+    # Made by the app.
+    id: UUID
+    said: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=500)]
 
 
 class RefusedOffers(Shape):

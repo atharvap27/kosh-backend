@@ -137,10 +137,35 @@ def _recipes(data: Data, _: Sequence[File]) -> dict[str, object]:
     }  # fmt: skip
 
 
+def _talk(data: Data, _: Sequence[File]) -> dict[str, object]:
+    """First an offer with the first dish of the menu, then a post about whatever the owner says."""
+    menu = next(fact["menu"] for fact in data["facts"].values() if "menu" in fact)
+    said, name = data["the owner says now"], menu[0].split(" (")[0]
+    if isinstance(data["talk so far"], str):
+        option = {
+            "title": f"{name} evening",
+            "why": "Few guests order it.",
+            "offer": f"{name}, Monday 7 to 9 pm",
+            "dishes": [name],
+            "price": 0,
+        }
+        return {"lookups": [], "reply": "I would put this dish first.", "options": [option], "post": None}
+    offer = said[:110]
+    return {
+        "lookups": [], "reply": "Here is your post.", "options": [],
+        "post": {
+            "offer": offer, "headline": "Come hungry", "lines": data["restaurant"]["outlet"] or "Today", "headline_hindi": "भूखे आइए", "lines_hindi": "आज",
+            "caption": f"{offer}. Come hungry, leave happy.", "caption_hindi": f"{offer}। भूखे आइए, ख़ुश होकर जाइए।", "tags": ["Kosh", "GoodFood"],
+            "art": {"layout": "photo-round", "background": "#3b0d0c", "ink": "#fff4dc", "accent": "#ffb338", "motif": "steam", "kicker": "This week", "badge": "",
+                    "dishes": [name], "picture": f"A plate of {name} on a wooden table"},
+        },
+    }  # fmt: skip
+
+
 ANSWERS: dict[str, Callable[[Data, Sequence[File]], Mapping[str, object]]] = {
     "menu.page": _menu_page, "ask.choose": _choose, "ask.write": _write, "post.words": _post,
     "feedback.words": lambda data, _: {"summary": data["summary"], "steps": data["steps"]},
-    "customers.win-back": _win_back, "stock.recipes": _recipes,
+    "customers.win-back": _win_back, "stock.recipes": _recipes, "post.talk": _talk,
     "agent.look": lambda *_: {"noticed": [], "lookups": []}, "agent.suggest": _suggest,
 }  # fmt: skip
 

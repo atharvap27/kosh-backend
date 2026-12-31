@@ -1,4 +1,4 @@
-"""python -m evaluations menus [photo, real or hard] | questions [first] [last] | look-ups | ideas | messages | recipes
+"""python -m evaluations menus [photo, real or hard] | questions [first] [last] | look-ups | ideas | messages | recipes | posts
 
 Without a word behind it, `menus` reads only our own sample menus. `real` sends menus of real restaurants to Google, so it needs
 the owner's yes.
@@ -17,7 +17,7 @@ from uuid import UUID, uuid7
 from evaluations import menus, questions
 from kosh import ai, restaurants
 from kosh.ai import talks
-from kosh.assistant import cooking, winning
+from kosh.assistant import cooking, posting, winning
 from kosh.assistant.agent import gathering, thinking
 from kosh.assistant.asking import answer
 from kosh.assistant.lookups import look_up
@@ -28,6 +28,7 @@ from kosh.core.database import Database
 from kosh.core.words import amount_of
 from kosh.counter import here
 from kosh.demo.ids import demo_id
+from kosh.promote import chats
 from kosh.settings import get_settings
 from kosh.stock import recipes
 
@@ -191,6 +192,33 @@ async def write_recipes(database: Database) -> None:
         print(f"\n{names[each.dish]}\n  sample {own}\n  Kosh   {wrote} {each.note}")
 
 
+TALKS = [
+    ["Tuesday evenings are quiet, help me", "I like the first one"],
+    ["Post about our Gajar Halwa, winter special, no discount", "Thoda aur festive karo, and use darker colours"],
+    ["Free dessert on Saturday night?"],
+]
+
+
+async def talk_about_posts(database: Database) -> None:
+    """Prints a few talks about posts."""
+    _, context = await _place(database)
+    context.person = uuid7()
+    for talk in TALKS:
+        chat = uuid7()
+        for said in talk:
+            turn = uuid7()
+            async with database.transaction(TADKA) as tx:
+                context.tx = tx
+                await chats.say(context, chat, turn, said)
+            started = monotonic()
+            await posting.answer(database, TADKA, {"turn": str(turn)})
+            async with database.transaction(TADKA) as tx:
+                context.tx = tx
+                row = await chats.turn(context, turn)
+            print(f"\n>>> {said}   [{monotonic() - started:.0f} s]")
+            print(row.problem if row and row.problem else json.dumps(row and row.answer, ensure_ascii=False, indent=1))
+
+
 async def main(what: str, *more: str) -> None:
     database = Database(get_settings().database_url.get_secret_value(), connections=0)
     try:
@@ -212,6 +240,8 @@ async def main(what: str, *more: str) -> None:
             await write_messages(database)
         elif what == "recipes":
             await write_recipes(database)
+        elif what == "posts":
+            await talk_about_posts(database)
         elif what == "menus":
             await read_menus(database, more or SAMPLES)
         else:

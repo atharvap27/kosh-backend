@@ -1,6 +1,7 @@
 """What Kosh reads before it thinks: facts from fixed look-ups, what it suggested before, and what it learned from that."""
 
 import json
+from collections.abc import Iterable
 from dataclasses import dataclass, field
 from datetime import date, timedelta
 from typing import Any
@@ -102,10 +103,31 @@ def _earlier(row: Any) -> str:
 
 async def gather(context: Context, place: Here, findings: list[Idea]) -> Known | None:
     """None if there are too few bills to say anything."""
-    last = place.opening_day - timedelta(days=1)
-    period = Period([place.outlet], last - timedelta(days=DAYS - 1), last)
-    if (await figures.sales(context, period))[place.outlet].bills < ENOUGH_BILLS:
+    if not await has_enough_bills(context, place):
         return None
+    known = await begin(context, place, findings)
+    await add_all(context, known, FIRST)
+    return known
+
+
+def _last_weeks(place: Here) -> Period:
+    last = place.opening_day - timedelta(days=1)
+    return Period([place.outlet], last - timedelta(days=DAYS - 1), last)
+
+
+async def has_enough_bills(context: Context, place: Here) -> bool:
+    bills: int = (await figures.sales(context, _last_weeks(place)))[place.outlet].bills
+    return bills >= ENOUGH_BILLS
+
+
+async def add_all(context: Context, known: Known, about: Iterable[str]) -> None:
+    period = _last_weeks(known.place)
+    for what in about:
+        await add(context, known, lookup_of(what, period.first, period.last))
+
+
+async def begin(context: Context, place: Here, findings: list[Idea]) -> Known:
+    """Without any facts."""
     not_now = await ideas.forget_old(context, place.opening_day)
     known = Known(
         place, list(await restaurants.outlets(context)),
@@ -117,6 +139,4 @@ async def gather(context: Context, place: Here, findings: list[Idea]) -> Known |
     )  # fmt: skip
     soon = offers.festival_soon(place.calendar_day)
     known.coming = f"{soon[1]} on {soon[0]:%A %d %B}" if soon else ""
-    for what in FIRST:
-        await add(context, known, lookup_of(what, period.first, period.last))
     return known
