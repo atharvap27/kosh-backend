@@ -19,7 +19,7 @@ Everything that I add to your finished screens, one picture each. The plan is in
 | 25 to 27 | Tips, stars and feedback, designs for the table codes, the page with every rating | Yes, built on 29 December 2026, without the Google button in 26a |
 | 28 to 32 | The simple version of payments, Google and salaries | Yes, built on 31 December 2026 |
 | 33 | A dish on the bill that was never served | Yes, built on 2 January 2027 |
-| 34 to 36 | The waitlist | Waiting |
+| 34 to 36 | The waitlist, and seats at each table | Yes, built on 2 January 2027 |
 
 **Offers on WhatsApp need no new part.** The tick for "agreed to offers" and the Send button exist already.
 
@@ -353,7 +353,7 @@ A restaurant that never marks attendance sees every day of that month here. Mark
 - **The till** has "Never served" as a reason now.
 - **The owner sees it** under "Who did what". If someone cancels far more cooked dishes than usual, the dashboard says so.
 
-## The waitlist (waits for your yes)
+## The waitlist
 
 **Example:** it is Saturday, 8:42 pm, and every table is taken. Today someone writes names on paper and walks around to see who is nearly done. With this, they type the name once, and Kosh watches the tables.
 
@@ -395,7 +395,8 @@ It is the same list as on the phones, and a change shows on all of them at once.
 
 - Everyone who may take orders sees and changes the waitlist.
 - A seated guest with a number becomes a customer, as when a captain types the number today. Offers still need their own yes.
-- The names and numbers of groups that left are deleted after 30 days.
+- Names, numbers and notes on the waitlist are deleted after 30 days. That a group came, and how long it waited, stays for two years.
+- A group that nobody took off the list is gone the next day.
 - The waitlist needs the internet. Without it, tables and bills go on as always.
 - **Later, not now:** guests adding themselves with a QR code, booking a table for another day, putting two tables together for a large group, and automatic WhatsApp messages (Kosh has no WhatsApp number yet).
 

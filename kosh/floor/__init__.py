@@ -12,6 +12,7 @@ from kosh.core.problems import not_found
 from kosh.core.secrets import letter_code
 
 CODE_LENGTH = 10
+USUAL_SEATS = 4
 
 
 class Area(NamedTuple):
@@ -19,19 +20,32 @@ class Area(NamedTuple):
     name: str
     letter: str
     tables: int
+    # Of table 1, 2 and so on. Tables that are not in it stay as they are.
+    seats: tuple[int, ...] = ()
 
 
 async def areas(context: Context, outlet: UUID) -> list[Area]:
     rows = await context.tx.all(
-        "select id, name, letter, table_count from floor.areas where outlet_id = :outlet and archived_at is null order by position",
+        "select a.id, a.name, a.letter, a.table_count, array(select t.seats from floor.tables t"
+        " where t.area_id = a.id and t.number <= a.table_count order by t.number) as seats"
+        " from floor.areas a where a.outlet_id = :outlet and a.archived_at is null order by a.position",
         outlet=outlet,
     )
-    return [Area(row.id, row.name, row.letter, row.table_count) for row in rows]
+    return [
+        Area(
+            row.id,
+            row.name,
+            row.letter,
+            row.table_count,
+            (*row.seats, *[USUAL_SEATS] * (row.table_count - len(row.seats))),
+        )
+        for row in rows
+    ]
 
 
 async def tables(context: Context, outlet: UUID) -> Sequence[Row[Any]]:
     return await context.tx.all(
-        "select t.name, t.seats, a.name as area from floor.tables t join floor.areas a on a.id = t.area_id"
+        "select t.id, t.name, t.seats, a.name as area from floor.tables t join floor.areas a on a.id = t.area_id"
         " where t.outlet_id = :outlet and t.archived_at is null order by a.position, t.number",
         outlet=outlet,
     )
@@ -92,6 +106,14 @@ async def save_areas(context: Context, outlet: UUID, wanted: Sequence[Area]) -> 
             {"id": uuid7(), **same, "area": area, "number": number, "name": name}
             for (area, number), name in changed.items()
             if (area, number) not in known
+        ],
+    )
+    await context.tx.run_each(
+        "update floor.tables set seats = :seats where area_id = :area and number = :number and seats <> :seats",
+        [
+            {"area": area.id, "number": number, "seats": seats}
+            for area in wanted
+            for number, seats in enumerate(area.seats[: area.tables], 1)
         ],
     )
 

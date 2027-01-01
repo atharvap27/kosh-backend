@@ -13,7 +13,7 @@ from kosh.core.times import now
 # What screens can show. A change names its topics, and only screens that show them load again.
 Topic = Literal[
     "approvals", "bills", "conversations", "customers", "day", "devices", "ideas", "kitchen", "menu", "menu-import", "office", "orders", "outlets", "promote",
-    "session", "settings", "setup", "staff", "stock", "tables", "waiter",
+    "session", "settings", "setup", "staff", "stock", "tables", "waiter", "waitlist",
 ]  # fmt: skip
 
 

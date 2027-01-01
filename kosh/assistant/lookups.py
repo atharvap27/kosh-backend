@@ -18,6 +18,7 @@ QUERIES: dict[str, Callable[[Asking], Awaitable[Found]]] = {
     "supplier-dues": queries.supplier_dues, "guests": queries.guests, "one-guest": queries.one_guest, "guests-away": queries.guests_away,
     "stock": queries.running_out, "one-item": queries.one_item, "cash": queries.money_in_the_till, "feedback": service.guests_say,
     "waiting": service.waiting, "menu": service.whole_menu, "together": service.ordered_together,
+    "waitlist": service.at_the_door,
 }  # fmt: skip
 
 

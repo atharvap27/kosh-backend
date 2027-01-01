@@ -217,7 +217,7 @@ async def get_setup(context: Context) -> Setup:
             SetupDish(id=dish.id, name=dish.name, category=dish.category, price=dish.price, food=dish.food)
             for dish in await menu.dishes(context)
         ],
-        areas=[SetupArea(**area._asdict()) for area in await floor.areas(context, outlet)],
+        areas=[SetupArea(**area._asdict() | {"seats": list(area.seats)}) for area in await floor.areas(context, outlet)],
         devices=[
             SetupDevice(
                 id=each.id, name=each.name, detail=f"{each.type}, {each.app.lower()}", kind="screen", status="connected"
@@ -270,7 +270,8 @@ async def save_details(context: Context, body: RestaurantDetails) -> None:
 @changes(owner)
 async def save_areas(context: Context, body: list[SetupArea]) -> None:
     outlet = await restaurants.first_outlet(context)
-    await floor.save_areas(context, outlet, [floor.Area(area.id, area.name, area.letter, area.tables) for area in body])
+    areas = [floor.Area(area.id, area.name, area.letter, area.tables, tuple(area.seats)) for area in body]
+    await floor.save_areas(context, outlet, areas)
     context.changed("setup", "tables")
 
 

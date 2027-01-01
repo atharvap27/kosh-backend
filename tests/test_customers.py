@@ -111,6 +111,9 @@ async def test_someone_who_is_removed_leaves_no_trace_but_the_bill(place, office
     assert (owing["id"], owing["name"], owing["amount"]) == (neha, "Neha Deshmukh", 21000)
     assert "still owes ₹210" in (await problem(await office.ask("DELETE", path)))["detail"]
     await place.till.do("POST", f"/till/customers/{neha}/dues/payments", {"mode": "cash", "amount": 21000})
+    group = str(uuid.uuid4())
+    await place.till.do("POST", "/waitlist", {"id": group, "name": "Neha", "guests": 2, "mobile": NEHA})
+    await place.till.do("PUT", f"/waitlist/{group}/left", {"left": True})
     await office.do("DELETE", path)
     assert await office.get(path) is None
     assert (await office.get(f"/office/sales/{bill['id']}"))["bill"]["customer"] is None
@@ -118,7 +121,13 @@ async def test_someone_who_is_removed_leaves_no_trace_but_the_bill(place, office
     async with database.transaction() as tx:
         mine = await tx.value("select restaurant_id from identity.owner_of(:mobile)", mobile=place.restaurant.mobile)
     async with database.transaction(mine) as tx:
-        for table in ("customers.customers", "messaging.messages", "orders.order_requests", "core.audit_log"):
+        for table in (
+            "customers.customers",
+            "messaging.messages",
+            "orders.order_requests",
+            "floor.waiting_groups",
+            "core.audit_log",
+        ):
             left = await tx.value(f"select string_agg(t::text, ' ') from {table} t")
             assert not any(word in (left or "") for word in (NEHA, "Neha", "Allergic", "umbrella")), table
     # The number is free for a new customer.

@@ -80,6 +80,13 @@ class Past:
             "reason": "For Rohan",
         }
         await place.till.do("POST", "/approvals/requests", asked)
+        group = str(uuid4())
+        await place.phone.do(
+            "POST",
+            "/waitlist",
+            {"id": group, "name": "Rohan", "guests": 2, "mobile": "9822000197", "note": "For Rohan"},
+        )
+        await place.phone.do("PUT", f"/waitlist/{group}/left", {"left": True})
         await self.admin(
             "insert into kitchen.notes (id, restaurant_id, outlet_id, note, ends_on)"
             f" select gen_random_uuid(), restaurant_id, id, 'Naan first', current_date from restaurants.outlets where restaurant_id = '{self.id}'"
@@ -135,7 +142,7 @@ async def test_nothing_goes_too_early(past, database):
     gone = {table for table in before if before[table] != after[table]}
     assert gone == {
         "messaging.messages", "customers.invitations", "core.commands", "core.jobs",
-        "identity.sessions", "ai.calls", "promote.chat_turns",
+        "identity.sessions", "ai.calls", "promote.chat_turns", "floor.waiting_groups",
     }  # fmt: skip
 
 
@@ -152,6 +159,11 @@ async def test_technical_records_go_after_30_days(past, database, browser):
     assert after["core.jobs"] == after["identity.sessions"] == after["printing.print_jobs"] == []
     assert after["messaging.messages"] and after["orders.order_lines"] and after["kitchen.kots"]
     assert after["floor.table_visits"], "the order from the table still needs it"
+    # That a group came and left is kept, but not who it was.
+    who = await past.rows(
+        f"select name, mobile, note, guests from floor.waiting_groups where restaurant_id = '{past.id}'"
+    )
+    assert [tuple(row) for row in who] == [("", "", "", 2)]
 
 
 async def test_after_two_years_only_the_books_are_left(past, database):
@@ -170,7 +182,7 @@ async def test_after_two_years_only_the_books_are_left(past, database):
     assert len(after["customers.consents"]) == len(before["customers.consents"]), "the proof stays"
     for table in ("messaging.messages", "kitchen.kots", "kitchen.kot_lines",
                   "kitchen.kot_orders", "floor.table_visits", "stock.entries", "kitchen.notes", "promote.chat_turns",
-                  "customers.invitations", "identity.approval_requests"):  # fmt: skip
+                  "customers.invitations", "identity.approval_requests", "floor.waiting_groups"):  # fmt: skip
         assert before[table] and not after[table], table
     assert after["stock.outlet_items"] == quantities
     # The dishes on a bill stay, those of a cancelled order go.

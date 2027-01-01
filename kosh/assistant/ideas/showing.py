@@ -211,7 +211,7 @@ def _invite_back(row: Row[Any]) -> Shown:
 # How the owner reads what an idea should change.
 AIMS = {
     "dish-sales": "More {dish} sold", "sales": "Higher sales", "average-bill": "Higher bills", "rating": "Better ratings", "complaints": "Fewer guests say: {reason}",
-    "kitchen-minutes": "Food is ready sooner", "paying-minutes": "Guests pay sooner", "food-cost": "Less spent on food", "wastage": "Less food thrown away",
+    "kitchen-minutes": "Food is ready sooner", "paying-minutes": "Guests pay sooner", "groups-left": "Fewer groups leave", "food-cost": "Less spent on food", "wastage": "Less food thrown away",
 }  # fmt: skip
 AREAS = {
     "menu": "Better menu", "kitchen": "Better food", "service": "Better service", "prices": "Better prices", "sales": "Raise revenue", "stock": "Save money",

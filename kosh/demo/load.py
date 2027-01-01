@@ -106,18 +106,16 @@ async def _load_outlet(context: Context, outlet: dict[str, Any]) -> None:
             person["pin"],
         )
     areas = [
-        floor.Area(demo_id("area", outlet["id"], area["letter"]), area["name"], area["letter"], len(area["seats"]))
+        floor.Area(
+            demo_id("area", outlet["id"], area["letter"]),
+            area["name"],
+            area["letter"],
+            len(area["seats"]),
+            tuple(area["seats"]),
+        )
         for area in outlet["areas"]
     ]
     await floor.save_areas(context, outlet_id, areas)
-    await tx.run_each(
-        "update floor.tables set seats = :seats where outlet_id = :outlet and name = :name",
-        [
-            {"outlet": outlet_id, "name": f"{area['letter']}{number}", "seats": seats}
-            for area in outlet["areas"]
-            for number, seats in enumerate(area["seats"], 1)
-        ],
-    )
 
 
 async def _load_customers(context: Context, data: dict[str, Any]) -> None:

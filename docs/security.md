@@ -176,14 +176,14 @@ India's privacy law (DPDP) makes the restaurant responsible and Kosh its helper.
 | Kind | How long |
 |---|---|
 | Bills, payments, credit notes, day reports, who did what, proof of consent | 72 months from the date the year's GST return is due |
-| Orders without a bill, kitchen tickets and notes, stock movements, attendance, ratings, questions to managers, ideas and what Kosh learned from them, customers who no longer come | 24 months after the last use |
+| Orders without a bill, that a group waited for a table, kitchen tickets and notes, stock movements, attendance, ratings, questions to managers, ideas and what Kosh learned from them, customers who no longer come | 24 months after the last use |
 | Where the salary of someone who left goes | 90 days |
 | Messages that were sent, and what Kosh wrote to guests who stayed away | 12 months |
-| Imported files, Ask Kosh questions, talks about posts, photos from Kosh that nobody used, technical records | 30 days |
+| Imported files, Ask Kosh questions, talks about posts, photos from Kosh that nobody used, technical records, and who was on the waitlist | 30 days |
 | Sign-in codes | 1 day |
 | Menu, tables, settings | Until 90 days after a restaurant leaves |
 
-**How it works.** The worker cleans once an hour, in small portions, so that nobody at a till waits (`core.forget`, newest in `migrations/sql/0012_forgetting.sql`, and `kosh/counter/forgetting.py`). The app itself still cannot delete any of these records.
+**How it works.** The worker cleans once an hour, in small portions, so that nobody at a till waits (`core.forget`, newest in `migrations/sql/0014_forgetting.sql`, and `kosh/counter/forgetting.py`). The app itself still cannot delete any of these records.
 
 - **The dishes on a bill stay with the bill.** The Back office shows an old bill from them, and the tax office may ask for it. Notes about a dish go after 24 months, unless they are printed on the bill.
 - **What a supplier sent stays with his bill**, because it is part of the accounts. Payslips and money given in advance stay too.

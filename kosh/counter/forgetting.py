@@ -9,6 +9,7 @@ from kosh.core.context import Context
 from kosh.core.database import Database, Transaction
 from kosh.core.problems import Problem
 from kosh.customers import feedback, invitations, people
+from kosh.floor import waitlist
 from kosh.orders import requests
 
 log = structlog.get_logger("kosh")
@@ -26,6 +27,7 @@ async def customer(context: Context, person: UUID) -> None:
         await invitations.forget(context, person)
         await messaging.forget(context, mobile)
         await requests.forget(context, mobile)
+        await waitlist.forget(context, mobile)
     context.changed("customers", "bills")
 
 

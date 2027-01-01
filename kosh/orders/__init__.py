@@ -7,7 +7,7 @@ the same moment wait for each other, and no dish is lost.
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field, fields, replace
 from datetime import date, datetime
-from typing import Any, Literal
+from typing import Any, Literal, NamedTuple
 from uuid import UUID, uuid7
 
 from sqlalchemy import Row
@@ -448,6 +448,51 @@ async def captain_figures(context: Context, person: UUID, day: date) -> tuple[in
         person=person, day=day,
     )  # fmt: skip
     return row.tables, row.dishes // WHOLE
+
+
+class Stay(NamedTuple):
+    """The middle one of many: half of the groups left sooner."""
+
+    times: int
+    minutes: float
+
+
+async def usual_stays(context: Context, since: date, zone: str, at: datetime) -> dict[int, tuple[Stay, Stay]]:
+    """How long 1 or 2 (0), 3 or 4 (1) and more people (2) stay: around this hour of this weekday, and at any time.
+
+    A bill that was opened after the meal, or forgotten until the next day, says nothing about it.
+    """
+    rows = await context.tx.all(
+        "select width_bucket(guests, array[3, 5]) as size, count(*) as ever, percentile_cont(0.5) within group (order by minutes) as usual,"
+        " count(*) filter (where like_now) as times, percentile_cont(0.5) within group (order by minutes) filter (where like_now) as now"
+        " from (select guests, extract(epoch from closed_at - opened_at) / 60 as minutes,"
+        "  extract(isodow from business_day) = extract(isodow from cast(:at as timestamptz) at time zone :zone - interval '5 hours')"
+        "  and abs(extract(hour from opened_at at time zone :zone) - extract(hour from cast(:at as timestamptz) at time zone :zone)) <= 1 as like_now"
+        "  from orders.orders where outlet_id = :outlet and business_day >= :since and kind = 'dine-in' and state = 'closed' and guests > 0) each"
+        " where minutes between 10 and 300 group by 1",
+        outlet=context.outlet_id, since=since, zone=zone, at=at,
+    )  # fmt: skip
+    return {row.size: (Stay(row.times, row.now or 0), Stay(row.ever, row.usual)) for row in rows}
+
+
+async def usual_paying(context: Context, since: date) -> Stay:
+    """From asking for the bill until it is paid."""
+    row: Any = await context.tx.one(
+        "select count(*) as times, coalesce(percentile_cont(0.5) within group (order by extract(epoch from closed_at - asked_at) / 60), 0) as minutes"
+        " from orders.orders where outlet_id = :outlet and business_day >= :since and state = 'closed' and closed_at > asked_at",
+        outlet=context.outlet_id, since=since,
+    )  # fmt: skip
+    return Stay(row.times, row.minutes)
+
+
+async def seats_used(context: Context, outlets: Sequence[UUID], first: date, last: date) -> Sequence[Row[Any]]:
+    """How many guests sat at tables of each size."""
+    return await context.tx.all(
+        "select t.seats, o.guests, count(*) as times from orders.orders o join floor.tables t on t.id = o.table_id"
+        " where o.outlet_id = any(:outlets) and o.business_day between :first and :last and o.kind = 'dine-in' and o.state = 'closed'"
+        " and o.guests > 0 group by 1, 2 order by 1, 3 desc, 2",
+        outlets=list(outlets), first=first, last=last,
+    )  # fmt: skip
 
 
 async def times_at_tables(context: Context, outlets: Sequence[UUID], first: date, last: date) -> Sequence[Row[Any]]:

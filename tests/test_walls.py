@@ -128,6 +128,7 @@ BILL_PATHS = {
     "/api/bills/{bill}/parts": {"parts": []}, "/api/bills/{bill}/payments": MONEY, "/api/bills/{bill}/unpaid": WHY,
     "/api/bills/{bill}/take-over": {}, "/api/kots/{kot}/told": {}, "/api/bills/{bill}/ebill": {"mobile": "9822000199"}, "/api/till/customers/{customer}/dues": {},
     "/api/till/customers/{customer}/dues/payments": MONEY, "/api/payment-requests/{request_id}": {}, "/api/prints/{job}/file": {},
+    "/api/waitlist/{group}/seat": {"id": str(uuid.uuid4()), "table": "T1"}, "/api/waitlist/{group}/left": {"left": True},
 }  # fmt: skip
 REFUND = {"lines": None, "amount": 100, "reason": "x"}
 A_DISH = {
@@ -227,6 +228,8 @@ async def test_bills_of_others_are_not_found(place, other_restaurant, app, admin
     await theirs.till.do("POST", f"/bills/{other['id']}/kots", {})
     ids["kot"] = (await theirs.kitchen.get("/kitchen/tickets"))[0]["id"]
     ids["job"] = (await theirs.paper(bill))["id"]
+    ids["group"] = str(uuid.uuid4())
+    await theirs.till.do("POST", "/waitlist", {"id": ids["group"], "name": "Rohan", "guests": 2})
     before = await theirs.till.get(f"/bills/{bill['id']}")
     for route in _routes(app):
         if route.path not in BILL_PATHS:
@@ -248,6 +251,8 @@ async def test_bills_of_others_are_not_found(place, other_restaurant, app, admin
     assert (await place.till.ask("PUT", f"/bills/{mine['id']}/customer", customer)).status_code == 404
     assert await place.till.do("POST", "/till/customers/find", {"mobile": "9822000199"}) is None
     assert await theirs.till.get(f"/bills/{bill['id']}") == before
+    assert (await place.till.get("/waitlist"))["groups"] == []
+    assert [each["name"] for each in (await theirs.till.get("/waitlist"))["groups"]] == ["Rohan"]
 
 
 async def test_the_back_office_does_not_find_things_of_others(place, other_restaurant, app, admin, database):
@@ -436,6 +441,7 @@ async def test_only_the_right_app_gets_in(restaurant, app, browser):
         "/api/pairing-code/app": {"app": "Counter"}, "/api/office/roles": {"names": [], "permissions": []}, "/api/tables/qr-codes": {},
         "/api/setup/details": (await restaurant.office.get("/setup"))["details"] | {"name": "x"}, "/api/prints": {"kind": "z-report", "number": 1},
         "/api/tables/{table}/seat": {"id": ids["bill"], "guests": 1}, "/api/tables/{table}/move": {"table": "T2"},
+        "/api/waitlist": {"id": ids["group"], "name": "x", "guests": 2},
         "/api/dishes/{code}/stock": {"inStock": True}, "/api/bills": {"id": ids["bill"], "kind": "takeaway", "first": None},
         "/api/till/customers/find": {"mobile": "9822000199"}, "/api/till/customers": {"mobile": "9822000199", "name": "x"},
         "/api/approvals": {"person": ids["person"], "pin": "1234", "action": "discount"},

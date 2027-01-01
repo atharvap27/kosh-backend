@@ -1,9 +1,12 @@
 """Look-ups about how it feels to be a guest here: what guests say, how long they wait, and what is on the menu for them."""
 
 from collections import Counter
-from collections.abc import Mapping
+from collections.abc import Callable, Iterable, Mapping
 from datetime import date, timedelta
+from typing import Any
 from zoneinfo import ZoneInfo
+
+from sqlalchemy import Row
 
 from kosh import kitchen, orders
 from kosh.assistant.privacy import hide_customers
@@ -12,6 +15,7 @@ from kosh.billing import figures
 from kosh.billing.figures import Period
 from kosh.core.words import money
 from kosh.customers import feedback
+from kosh.floor import waitlist
 from kosh.menu import editing
 from kosh.stock import recipes
 
@@ -24,6 +28,8 @@ MOST_WORDS = 40
 WEEKS = 4
 MOST_DISHES, MOST_PAIRS, SLOWEST = 150, 25, 12
 EVENING_FROM = 17
+SIZES = ["1 or 2 people", "3 or 4 people", "5 or more people"]
+MOST_SIZES = 20
 
 
 def _dish_list(names: list[str]) -> str:
@@ -108,6 +114,55 @@ async def waiting(asking: Asking) -> Found:
         ["Took the time from each kitchen ticket until its last dish was ready.", "Took the time from the bill that guests asked for until it was paid."],
         [("Kitchen tickets", days.text), ("Bills", days.text)], "Sure, if the kitchen marks dishes as ready.",
     )  # fmt: skip
+
+
+async def at_the_door(asking: Asking) -> Found:
+    """Who waited for a table, how long, and who left. And how well the tables fit the groups that sat there."""
+    context, days, zone = asking.context, asking.days, asking.place.zone
+    groups = await waitlist.between(context, list(asking.outlets), zone, days.first, days.last)
+    used = await orders.seats_used(context, list(asking.outlets), days.first, days.last)
+    tables = [
+        f"{many(row.times, 'time')} {many(row.guests, 'guest')} at a table for {row.seats}" for row in used[:MOST_SIZES]
+    ]
+    if not groups:
+        facts: dict[str, object] = {
+            **asking.about,
+            "result": "nobody was on the waitlist on these days",
+            "guests at tables": tables or "none",
+        }
+        return Found("the waitlist", facts, f"Nobody was on the waitlist, {days.text}.", sources=[("Waitlist", days.text)])  # fmt: skip
+
+    def said(of: list[Row[Any]]) -> str:
+        """Such as "9 groups, 3 of them left after 25 minutes, the others waited 18 minutes"."""
+        left, seated = ([row.minutes for row in of if row.state == state] for state in ("left", "seated"))
+        parts = [many(len(of), "group")]
+        if left:
+            parts.append(f"{len(left)} of them left after {round(sum(left) / len(left))} minutes")
+        if seated:
+            parts.append(f"{len(seated)} got a table after {round(sum(seated) / len(seated))} minutes")
+        return ", ".join(parts)
+
+    def by(key: Callable[[Row[Any]], str], names: Iterable[str]) -> list[str]:
+        return [f"{name}: {said(of)}" for name in names if (of := [row for row in groups if key(row) == name])]
+
+    left, before = sum(row.state == "left" for row in groups), await waitlist.between(context, list(asking.outlets), zone, days.first_before, days.last_before)  # fmt: skip
+    facts = {
+        **asking.about, "the waitlist": said(list(groups)), "before that": said(list(before)),
+        "by size": by(lambda row: _size(row.guests), SIZES), "by weekday": by(lambda row: f"{row.day:%A}", WEEKDAYS),
+        "by hour they came": by(lambda row: f"{row.hour}:00", [f"{hour}:00" for hour in range(24)]), "guests at tables": tables or "none",
+    }  # fmt: skip
+    return Found(
+        "the waitlist", facts, f"**{left} of {many(len(groups), 'group')}** left without a table, {days.text}.",
+        [table(["Group", ">Came", ">Left"], [
+            [size, str(len(of)), str(sum(row.state == "left" for row in of))] for size in SIZES if (of := [row for row in groups if _size(row.guests) == size])
+        ])],
+        ["Counted the groups on the waitlist, how long they waited, and who left.", "Counted how many guests sat at tables of each size."],
+        [("Waitlist", days.text), ("Bills", days.text)], "Sure, if someone marks the groups that leave.",
+    )  # fmt: skip
+
+
+def _size(guests: int) -> str:
+    return SIZES[0 if guests < 3 else 1 if guests < 5 else 2]
 
 
 def _last_weeks(asking: Asking, back: int = 0) -> Period:

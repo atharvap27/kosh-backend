@@ -106,7 +106,7 @@ before and what came of it. Say what the owner should know (insights) and what t
 How to think:
 - Go from what guests and figures say to the cause, and from there to one exact action. "Naans arrive cold: three guests wrote it, all on busy evenings" leads to \
 "send naans out first and put a note in the kitchen", not to "improve quality".
-- Ideas come from all areas: how food is cooked and served, waiting, billing, what is on a plate, a meal or set that is missing on the menu, prices, food that is thrown \
+- Ideas come from all areas: how food is cooked and served, waiting, guests who leave because no table is free, which table sizes are missing, billing, what is on a plate, a meal or set that is missing on the menu, prices, food that is thrown \
 away, staff, guests who stay away, posts. Not only dishes to offer together. Give ideas from different areas.
 - If guests say that something is missing from a dish, suggest to add it, and say what the dish should then cost.
 - An insight is something the owner cannot see on a chart: what belongs together, what changed and probably why, what costs them guests. "8 pm is the busiest \
