@@ -81,7 +81,7 @@ It covers: cancelled dishes, discounts above the limit, printed bills that were 
 
 | Trick | What stops it | What shows it |
 |---|---|---|
-| Print a bill, take the cash, then make the bill smaller | A lower total needs a manager. The old number stays, cancelled | Both totals are saved |
+| Print a bill, take the cash, then make the bill smaller | A lower total needs a manager. A yes for a dish that comes off counts for its price only. The old number stays, cancelled | Both totals are saved |
 | Take cash, then say "paid by UPI" or "by card" | The 12-digit UPI reference, or the card's last 4 digits and approval code | Every payment marked by hand is listed for the day, to compare with the bank |
 | Cancel a dish after it was cooked and keep the money | A manager's PIN | Cancelled dishes per person |
 | Give a friend a discount | A manager above the limit | Discounts per person |

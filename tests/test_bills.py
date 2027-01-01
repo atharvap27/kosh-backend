@@ -74,18 +74,37 @@ async def test_a_printed_bill_that_changes_gets_a_new_number(place):
     assert (needs["action"], needs["subject"], needs["amount"]) == ("cancel-dish", bill["id"], 20000)
     agreed = await place.agree("cancel-dish", bill["id"], 20000)
     changed = (await place.till.ask("POST", path, body, **agreed)).json()
-    # What the till must know to ask for a manager by itself: the printed bill came to more than this one.
-    assert (await place.till.get(f"/bills/{bill['id']}"))["leastTotal"] == changed["leastTotal"] > 0
-    # The same approval does not count twice.
+    # The manager agreed to this lower bill. What the till must know to ask for a manager by itself: not lower than that.
+    naan = changed["leastTotal"]
+    assert (await place.till.get(f"/bills/{bill['id']}"))["leastTotal"] == naan == 5300
+    # Taking off still more needs another yes. The first one does not count twice.
+    less = {"discount": {"kind": "percent", "value": 10, "reason": "Regular"}}
+    await place.till.do("PUT", f"/bills/{bill['id']}/discount", less)
     needs = await problem(
         await place.till.ask("POST", "/prints", {"kind": "bill", "bill": bill["id"]}, **agreed), "needs-approval"
     )
-    assert needs["action"] == "lower-bill"
+    assert (needs["action"], needs["amount"]) == ("lower-bill", 600)
     agreed = await place.agree("lower-bill", bill["id"], needs["amount"])
     assert (await place.till.ask("POST", "/prints", {"kind": "bill", "bill": bill["id"]}, **agreed)).status_code == 200
     # The till made this change, so the new number is from the till's own series.
     printed = await place.till.get(f"/bills/{bill['id']}")
     assert (printed["number"], printed["leastTotal"]) == ("A1", None)
+
+
+async def test_a_dish_that_was_never_served_needs_one_yes(place):
+    """The captain takes it off after the bill was printed. Then the guests pay the rest at once."""
+    bill = await place.seat("T1", "Dal", "Naan")
+    await place.phone.do("POST", f"/bills/{bill['id']}/kots", {})
+    await place.paper(bill)
+    line = next(each for each in bill["lines"] if each["name"] == "Naan")
+    body = {"quantity": 1, "reason": "Never served", "wasted": False}
+    path = f"/bills/{bill['id']}/lines/{line['id']}/cancel"
+    needs = await problem(await place.phone.ask("POST", path, body), "needs-approval")
+    agreed = await place.agree("cancel-dish", bill["id"], needs["amount"], device=place.phone)
+    left = (await place.phone.ask("POST", path, body, **agreed)).json()
+    assert [each["name"] for each in left["lines"]] == ["Dal"]
+    paid = await place.phone.do("POST", f"/bills/{bill['id']}/payments", {"mode": "cash", "amount": left["leastTotal"]})
+    assert paid["paidAt"]
 
 
 async def test_a_wrong_pin_and_a_cashier_cannot_agree(place):

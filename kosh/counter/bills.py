@@ -284,6 +284,7 @@ async def cancel_dish(
             return
         amount = line.unit_price * quantity
         approval = await approvals.need(context, "cancel-dish", order_id, amount)
+        before = totals_of(order).total
         await kitchen.cancel(
             context, order_id, line.dish_id, line.details, quantity, Cancelled(reason, was_wasted, approval)
         )
@@ -294,6 +295,8 @@ async def cancel_dish(
             context, "dish.cancelled", order_id, approval, amount=amount, dish=line.name, quantity=quantity, reason=reason,
             wasted=was_wasted, place=await long_place(context, order),
         )  # fmt: skip
+    # One yes is enough: printing the new bill does not ask for it again.
+    await billing.agree_off(context, order_id, before - totals_of(order).total)
     context.changed("kitchen")
 
 
