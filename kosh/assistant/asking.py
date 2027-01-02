@@ -86,6 +86,7 @@ wastage: food that was thrown away. supplier-dues: what is owed to suppliers.
 - stock: what runs out soon or has to be ordered. one-item: how much of one item is left and how long it lasts.
 - feedback: what guests said: stars, complaints about waiting, cold food, taste, service or price, and their own words. \
 waiting: how long food takes, the slowest dishes, how long guests sit, and how long paying takes.
+- waitlist: groups at the door who waited for a table, how long, how many left without one, and how many guests sit at tables of each size.
 - menu: the whole menu with prices, food cost and what never sells. together: dishes that are ordered on the same bill.
 - cash: only whether cash was missing or too much when a day was closed. How much cash came in is payments.
 How to pick:

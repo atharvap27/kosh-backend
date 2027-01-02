@@ -32,6 +32,7 @@ from kosh.api import (
     stock,
     sync,
     team,
+    waitlist,
 )
 from kosh.api.access import address_of, way_of
 from kosh.core.database import Database
@@ -77,6 +78,7 @@ def create_app() -> FastAPI:
         devices,
         bills,
         incoming,
+        waitlist,
         kitchen,
         payments,
         pictures,

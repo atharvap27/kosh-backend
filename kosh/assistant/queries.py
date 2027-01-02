@@ -42,7 +42,7 @@ CLOSE = 0.7
 class Lookup(BaseModel):
     what: Literal[
         "sales", "hours", "months", "kinds", "payments", "categories", "dishes", "one-dish", "given-away", "staff", "spending", "food-cost", "wastage",
-        "supplier-dues", "guests", "one-guest", "guests-away", "stock", "one-item", "cash", "feedback", "waiting", "menu", "together",
+        "supplier-dues", "guests", "one-guest", "guests-away", "stock", "one-item", "cash", "feedback", "waiting", "menu", "together", "waitlist",
     ]  # fmt: skip
     when: When
     weekday: Literal["", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"] = Field(description="Only for last-weekday")  # fmt: skip

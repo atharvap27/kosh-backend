@@ -291,6 +291,8 @@ class SetupArea(Shape):
     name: Annotated[str, StringConstraints(strip_whitespace=True, max_length=40)]
     letter: Annotated[str, Field(pattern=r"^[A-Z]{0,2}$")]
     tables: Annotated[int, Field(ge=0, le=200)]
+    # How many people fit at table 1, 2 and so on.
+    seats: Annotated[list[Annotated[int, Field(ge=1, le=100)]], Field(max_length=200)] = []
 
 
 class SetupDevice(Shape):

@@ -26,6 +26,7 @@ DAYS = 28
 ENOUGH_BILLS = 10
 FIRST = [
     "sales", "hours", "kinds", "feedback", "waiting", "menu", "together", "given-away", "food-cost", "wastage", "guests", "guests-away",
+    "waitlist",
 ]  # fmt: skip
 # These lists have the names of customers in them, so they are not kept with an idea.
 WITH_NAMES = {"guests", "guests-away", "one-guest"}

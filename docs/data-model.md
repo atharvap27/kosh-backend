@@ -37,7 +37,7 @@ A request sets the restaurant for its transaction only. Lookups that happen befo
 | **identity** | `users`, `memberships`, `people`, `person_roles`, `rights`, `roles`, `role_rights`, `sign_in_codes`, `sessions`, `devices`, `pairing_codes`, `pin_tries`, `approvals` | `push_devices`, `notification_choices` |
 | **restaurants** | `restaurants`, `outlets`, `gst_registrations`, `opening_hours`, `outlet_settings`, `bill_settings`, `payment_accounts`, `setup_steps`, `plans`, `subscriptions` | `subscription_invoices`, `top_ups`, `storefronts` (own web address and look), `holidays` |
 | **menu** | `categories`, `dishes`, `dish_sizes`, `dish_prices`, `dish_outlets`, `add_on_groups`, `add_ons`, `dish_add_on_groups`, `tax_profiles`, `tax_rates`, `menu_imports`, `menu_import_pages` | `availability_times`, `price_rules` (happy hour, combos), `dish_texts` (languages, diet tags) |
-| **floor** | `areas`, `tables`, `table_visits`, `waiter_calls` | `reservations`, `waiting_list`, positions for a drawn floor plan |
+| **floor** | `areas`, `tables`, `table_visits`, `waiter_calls`, `waiting_groups` | `reservations`, positions for a drawn floor plan |
 | **orders** | `orders`, `order_lines`, `order_line_add_ons`, `order_requests`, `open_tabs` | `delivery_app_orders` (Swiggy, Zomato), `delivery_app_items` |
 | **kitchen** | `stations`, `kots`, `kot_orders`, `kot_lines` | `kitchen_screens` |
 | **billing** | `number_series`, `bill_numbers`, `bills`, `bill_lines`, `bill_taxes`, `bill_adjustments`, `bill_parts`, `bill_replacements`, `credit_notes`, `credit_note_lines`, `gstin_corrections` | `coupons`, `advances`, `e_invoices` |
@@ -138,6 +138,7 @@ A Z report is saved as closed and never worked out again. Bills that come later 
 | 5 (built) | stock, staff and `posts` |
 | 6 (built) | ai, `menu_imports` with their pages, `offers` and `wordings` |
 | 7 | `day_additions`. `commands`, `checks` and the series of each till are already there |
+| After 8 (built) | `waiting_groups`: the waitlist, January 2027 |
 
 **Changed while building phase 2:** `kitchen.kot_orders` is new, because one kitchen ticket belongs to two bills after a split by dish. Dishes got a product code for the tax invoice (`hsn`), and people got `buzz` for the captain's phone. `events` waits until something reads it.
 

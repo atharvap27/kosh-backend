@@ -375,6 +375,7 @@ class Replaced:
     """Printed bills, and every order that together takes their place."""
 
     old_bills: list[UUID]
+    # Without what a manager agreed to take off.
     old_total: int
     orders: list[UUID]
 
@@ -389,7 +390,7 @@ async def replaced_by(context: Context, order_id: UUID) -> Replaced | None:
         "   select old_bill_id, order_id from billing.bill_replacements where old_bill_id = any(:bills)"
         "   union select r.old_bill_id, r.order_id from billing.bill_replacements r"
         "     join joined j on r.old_bill_id = j.old_bill_id or (r.order_id = j.order_id and r.new_bill_id is null)"
-        " ) select j.order_id, b.id, b.total, n.approval_id from joined j join billing.bills b on b.id = j.old_bill_id"
+        " ) select j.order_id, b.id, b.total - n.agreed_off as total, n.approval_id from joined j join billing.bills b on b.id = j.old_bill_id"
         " join billing.bill_numbers n on n.id = b.number_id",
         bills=bills,
     )
@@ -406,6 +407,17 @@ async def replacing(context: Context, orders: Sequence[UUID]) -> list[UUID]:
         ids=list(orders),
     )
     return [row.order_id for row in rows]
+
+
+async def agree_off(context: Context, order_id: UUID, amount: int) -> None:
+    """A manager agreed to take this much off what the printed bill before this one came to."""
+    old = await replaced_by(context, order_id)
+    if old and amount > 0:
+        await context.tx.run(
+            "update billing.bill_numbers set agreed_off = agreed_off + :amount"
+            " where id = (select number_id from billing.bills where id = :bill)",
+            amount=amount, bill=old.old_bills[0],
+        )  # fmt: skip
 
 
 async def note_new_total(context: Context, old_bills: Sequence[UUID], total: int, approval: UUID | None) -> None:

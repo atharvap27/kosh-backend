@@ -17,7 +17,9 @@ Everything that I add to your finished screens, one picture each. The plan is in
 | 21 to 23 | Found while building phase 5 | Yes, built in phase 5 |
 | 24 | Captains answer guests' orders, and help at every table | Yes, built on 29 December 2026 |
 | 25 to 27 | Tips, stars and feedback, designs for the table codes, the page with every rating | Yes, built on 29 December 2026, without the Google button in 26a |
-| 28 to 32 | The simple version of payments, Google and salaries | Waiting |
+| 28 to 32 | The simple version of payments, Google and salaries | Yes, built on 31 December 2026 |
+| 33 | A dish on the bill that was never served | Yes, built on 2 January 2027 |
+| 34 to 36 | The waitlist, and seats at each table | Yes, built on 2 January 2027 |
 
 **Offers on WhatsApp need no new part.** The tick for "agreed to offers" and the Send button exist already.
 
@@ -337,6 +339,66 @@ You asked for this on 29 December 2026.
 **Example:** Meena cleans and never signs in. She was away on 11 November, and nobody wrote it down. Before the owner approves the pay, Kosh asks, and the owner taps "Absent".
 
 A restaurant that never marks attendance sees every day of that month here. Marking each day in the evening keeps the list short.
+
+### 33. A dish was not served
+
+**Where:** captain's phone, a table, "Not served". Also in the question "Ask for the bill?", when a dish is not served yet. **When:** guests have a dish on the bill that never came.
+
+![Captain's phone: choose the dish, a manager agrees, the bill is lower](screens/33-dish-was-not-served.png)
+
+**Example:** table 9 gets the bill. One Mutton Rogan Josh never came. The captain taps "Not served" and the dish. The manager agrees on their own phone, or types the PIN on the captain's. The bill goes down with the right GST, and the guests pay the new amount.
+
+- **If the bill was printed,** its number is cancelled and a new one takes its place, as always. Both totals stay in the list.
+- **One yes is enough.** Before, Kosh asked the manager a second time when the lower bill was printed or paid. This is new at the till, too. Anything more, such as a discount on top, needs another yes.
+- **The till** has "Never served" as a reason now.
+- **The owner sees it** under "Who did what". If someone cancels far more cooked dishes than usual, the dashboard says so.
+
+## The waitlist
+
+**Example:** it is Saturday, 8:42 pm, and every table is taken. Today someone writes names on paper and walks around to see who is nearly done. With this, they type the name once, and Kosh watches the tables.
+
+### 34. The waitlist on the captain's phone
+
+**Where:** captain's phone, a new tab "Waitlist". **When:** guests come and no table is free.
+
+![Three phones: who waits and for which table, adding a group, seating a group](screens/34-waitlist-on-the-phone.png)
+
+1. **Add a group:** name, how many people, mobile number, and a note if needed. Kosh says at once how long it will take, so the guests hear an honest time.
+2. **Kosh plans a table for each group.** Rahul's group of 4 gets T3, because it has 4 seats and its bill is printed already. T5 has 2 seats and is free now, so Neha's group of 2 goes first.
+3. **Call, seat, or "They left".** "Call" opens the phone's dialler. "WhatsApp" opens WhatsApp with the message ready: "Your table at Tadka House is ready." Seating opens the table with the name, number and number of guests filled in.
+
+### 35. The waitlist at the counter
+
+**Where:** Counter, Tables, "Waitlist". **When:** the cashier looks after the door.
+
+![Tables, and the waitlist beside them](screens/35-waitlist-at-the-counter.png)
+
+It is the same list as on the phones, and a change shows on all of them at once. A table that is planned for someone says so, such as "For Rahul", so nobody gives it away by mistake.
+
+### 36. Seats at each table
+
+**Where:** Back office, the setup step "Tables", and Settings, Outlet, "Edit tables". **When:** once.
+
+![Setup: a number of seats for each table](screens/36-seats-at-each-table.png)
+
+**Why:** Kosh has to know that T5 has 2 seats and T9 has 6. Today every table of a new restaurant counts as 4 seats, and nobody can change that.
+
+### How Kosh decides
+
+- **When a table will be free** comes from this restaurant's own evenings: how long 2, 4 or 6 people usually stay, on this weekday and at this hour. Then what happens at the table now: dishes still cooking, everything served, bill asked for, bill printed, paid. A new restaurant starts with 60 minutes and gets more exact with every bill.
+- **Who gets which table:** the smallest table that fits, and whoever has waited longest first. A table for 6 is kept for a group of 6 if they would wait much longer otherwise. Kosh always says why.
+- **The person at the door decides.** They can give any free table to anyone.
+- **Our own code does this, not Gemini.** It is there at once, costs nothing, and still works when Gemini is busy.
+- **Gemini learns from it at night.** It gets how many groups came, how long they waited and how many left, without names or numbers. So the owner can read: "On Saturday 9 of 31 groups left, most after 25 minutes. 7 of them were 2 people, while tables for 4 had 2 guests. Try two small tables in the hall."
+
+### Rules
+
+- Everyone who may take orders sees and changes the waitlist.
+- A seated guest with a number becomes a customer, as when a captain types the number today. Offers still need their own yes.
+- Names, numbers and notes on the waitlist are deleted after 30 days. That a group came, and how long it waited, stays for two years.
+- A group that nobody took off the list is gone the next day.
+- The waitlist needs the internet. Without it, tables and bills go on as always.
+- **Later, not now:** guests adding themselves with a QR code, booking a table for another day, putting two tables together for a large group, and automatic WhatsApp messages (Kosh has no WhatsApp number yet).
 
 ## Phase 6 needed no new screen part
 

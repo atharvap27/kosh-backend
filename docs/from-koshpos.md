@@ -83,7 +83,7 @@ Every rule, "must" requirement, quality target and answer of yours from `koshpos
 | Source | Idea | Choice | Reason, and what changes | Where |
 |---|---|---|---|---|
 | FR-TAB-01, 02 | Tables per area with a live state | Use. Has a screen | Guests seated at a taken table | function-map |
-| FR-TAB-03 | Reservations and waiting list | Later: no screen | | |
+| FR-TAB-03 | Reservations and waiting list | The waitlist is built. Reservations: later, no screen | Guests leave because nobody knows how long it takes | new-screens 34 to 36 |
 | FR-KIT-01, 02 | Orders by station, oldest first, ready and undo | Use. Has a screen | Food forgotten | function-map |
 | FR-KIT-03 | Cancelled dishes show in the kitchen, printing again, a spare printer | Adapt: cancelling and printing again now, a spare printer with real printers | The kitchen cooks a cancelled dish | plan 4.3 |
 | FR-KIT-04 | Mains on call | Use. Has a screen | Mains arrive with the starters | function-map |

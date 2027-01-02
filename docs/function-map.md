@@ -129,6 +129,10 @@ Any change to a printed bill (dishes, discount, customer, service charge, split,
 | `isForLater`, `refusalReasons` | Stays in the app | | |
 | `getWaiterCalls`, `finishWaiterCall` | `GET /waiter-calls`, `POST /waiter-calls/{id}/done` | staff | waiter |
 | `callText` | Stays in the app | | |
+| `getWaitlist` | `GET /waitlist`: the groups, the table that `kosh/counter/waitlist.py` plans for each, every table, and how long the next group would wait | staff who take orders | waitlist, bills, kitchen, tables |
+| `addToWaitlist` | `POST /waitlist` | the same | waitlist |
+| `seatGroup` | `POST /waitlist/{id}/seat`: seats the guests in the same step | the same | waitlist, bills, customers |
+| `setGroupLeft` | `PUT /waitlist/{id}/left`, also takes it back | the same | waitlist |
 
 ## Guest
 

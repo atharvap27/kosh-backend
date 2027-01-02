@@ -12,14 +12,16 @@ from kosh.core.context import Context
 from kosh.core.words import money
 from kosh.counter import Here, store
 from kosh.customers import feedback
+from kosh.floor import waitlist
 
-type Name = Literal["dish-sales", "sales", "average-bill", "rating", "complaints", "kitchen-minutes", "paying-minutes", "food-cost", "wastage"]  # fmt: skip
+type Name = Literal["dish-sales", "sales", "average-bill", "rating", "complaints", "kitchen-minutes", "paying-minutes", "groups-left", "food-cost", "wastage"]  # fmt: skip
 NAMES: tuple[str, ...] = get_args(Name.__value__)
 # What the owner reads, and whether more of it is good.
 LABELS: Mapping[str, tuple[str, bool]] = {
     "dish-sales": ("{dish} sold a week", True), "sales": ("Sales a week", True), "average-bill": ("Average bill", True), "rating": ("Average rating", True),
     "complaints": ("Of 100 ratings, {reason}", False), "kitchen-minutes": ("Minutes from order to food", False),
-    "paying-minutes": ("Minutes from asking for the bill until it is paid", False), "food-cost": ("Food cost, of each ₹100", False), "wastage": ("Food thrown away a week", False),
+    "paying-minutes": ("Minutes from asking for the bill until it is paid", False),
+    "groups-left": ("Of 100 groups on the waitlist, left without a table", False), "food-cost": ("Food cost, of each ₹100", False), "wastage": ("Food thrown away a week", False),
 }  # fmt: skip
 REASONS = {
     "waited": "waited long", "cold": "food was cold", "taste": "did not like the taste", "service": "not happy with the service", "dirty": "not clean", "price": "too expensive",
@@ -29,6 +31,7 @@ BEFORE, AT_LEAST = timedelta(days=28), 14
 A_CHANGE = 10
 # With fewer ratings nobody can tell.
 ENOUGH_RATINGS = 5
+ENOUGH_GROUPS = 10
 
 
 class Measured(NamedTuple):
@@ -69,6 +72,11 @@ async def _value(context: Context, place: Here, goal: Mapping[str, str], first: 
             tables = [row for row in await orders.times_at_tables(context, [place.outlet], first, last) if row.asked]
             asked = sum(row.asked for row in tables)
             return sum(row.asked * (row.minutes_to_pay or 0) for row in tables) / asked if asked else None
+        case "groups-left":
+            groups = await waitlist.between(context, [place.outlet], place.zone, first, last)
+            return (
+                sum(row.state == "left" for row in groups) * 100 / len(groups) if len(groups) >= ENOUGH_GROUPS else None
+            )
         case "food-cost":
             known = store.share(await store.food_cost(context, [place.outlet], first, last), place.outlet)
             return known * 100 if known is not None else None
