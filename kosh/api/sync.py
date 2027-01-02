@@ -15,7 +15,7 @@ from kosh import billing, cash, customers, kitchen, menu, orders
 from kosh.api import sync_shapes as shape
 from kosh.api.access import app_of, biller, cook, cookie_of, device, staff, till
 from kosh.api.convert import dish, rights_shape, staff_member
-from kosh.api.devices import KITCHEN_TITLES
+from kosh.api.devices import kitchen_people
 from kosh.api.routing import WAITING, Endpoint, Enter, database_of, reads
 from kosh.billing import RESTAURANT_SERVICE
 from kosh.billing.states import place_of_supply
@@ -312,12 +312,13 @@ async def _series(context: Context, starts: date) -> shape.CopySeries:
 async def _people(context: Context) -> list[shape.CopyPerson]:
     """Only those who may use this device, or agree to something on it."""
     found = []
+    in_kitchen = {row.id for row in await kitchen_people(context)} if context.app != "Counter" else set()
     for row in await people.people_at(context, context.outlet_id):
         rights = await people.rights_of(context, row.id)
         if context.app == "Counter" and rights.keys() & {"bill.make", "bill.void", "day.close"}:
             found.append((row, rights, "bill.make" in rights))
-        elif context.app != "Counter" and (row.title in KITCHEN_TITLES or "bill.void" in rights):
-            found.append((row, rights, row.title in KITCHEN_TITLES))
+        elif context.app != "Counter" and (row.id in in_kitchen or "bill.void" in rights):
+            found.append((row, rights, row.id in in_kitchen))
     for row in await people.owners_with_pin(context):
         found.append((row, await people.rights_of(context, row.id), False))
     known = {each.person: each for each in await pins.device_checks(context, [row.id for row, _, _ in found])}

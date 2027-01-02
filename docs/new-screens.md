@@ -400,6 +400,49 @@ It is the same list as on the phones, and a change shows on all of them at once.
 - The waitlist needs the internet. Without it, tables and bills go on as always.
 - **Later, not now:** guests adding themselves with a QR code, booking a table for another day, putting two tables together for a large group, and automatic WhatsApp messages (Kosh has no WhatsApp number yet).
 
+## Refunds and coupons
+
+**Waiting for approval. Nothing of this is built.**
+
+**Example:** Neha paid ₹1,785 online, and the Keema Matar was bad. She gets ₹452 back.
+
+### 37. Four ways to give money back
+
+**Where:** Back office, Sales, a bill, "Refund".
+
+![The refund window, with and without Razorpay](screens/37-refund-ways.png)
+
+1. **A coupon for the next visit** belongs to her mobile number. No money leaves the restaurant.
+2. **Back to her UPI** goes through Razorpay by itself. This way shows only if Razorpay took the payment.
+3. **Cash** comes off what the till should have.
+4. **By UPI, sent by hand:** the person who sends it types the 12-digit reference.
+
+Nothing is chosen when the window opens, so nobody gives a coupon by accident. Every way makes the GST credit note, as today. An order that the restaurant refuses after the guest paid always goes back by itself, never as a coupon.
+
+### 38. The coupon at the till
+
+**Where:** Counter, when the cashier adds the guest's number.
+
+![A coupon taken off a bill](screens/38-coupon-at-the-till.png)
+
+The coupon counts as a payment, after the GST, because its GST was settled with the credit note. What is left of it stays for the next visit.
+
+### 39. Where is the refund?
+
+**Where:** on the bill in Back office, Sales.
+
+![The steps of a refund, and what to do if Razorpay says no](screens/39-where-is-the-refund.png)
+
+Each step comes from Razorpay, with Razorpay's own number for the guest. If Razorpay says no, the page says why in plain words and offers the other ways.
+
+### 40. A refund from the till
+
+**Where:** Counter, Orders, Completed.
+
+![The refund button at the till](screens/40-refund-at-the-till.png)
+
+The same window opens. The cashier asks, and a manager or the owner agrees on their phone or with the PIN.
+
 ## Phase 6 needed no new screen part
 
 Menu photos, Ask Kosh, ideas and offers use the screens of the sample version. Only a few texts are new, for things that the sample never had, such as "This photo did not open. Choose a JPG or PNG file."

@@ -7,7 +7,17 @@ from fastapi import APIRouter, Path, Query
 
 from kosh.api.access import office_right, owner
 from kosh.api.routing import changes, reads
-from kosh.api.shapes import IFSC, Activity, ActivityPage, OfficeAccess, OwnPin, Person, PersonChange, SalaryAccount
+from kosh.api.shapes import (
+    IFSC,
+    Activity,
+    ActivityPage,
+    ActivityPerson,
+    OfficeAccess,
+    OwnPin,
+    Person,
+    PersonChange,
+    SalaryAccount,
+)
 from kosh.api.team import persons
 from kosh.core.context import Context
 from kosh.core.problems import not_allowed
@@ -85,9 +95,12 @@ async def set_office_access(context: Context, person: UUID, body: OfficeAccess) 
 @router.get("/office/activity")
 @reads(owner)
 async def get_activity(
-    context: Context, group: Annotated[activity.Group | None, Query()] = None, before: UUID | None = None
+    context: Context,
+    group: Annotated[activity.Group | None, Query()] = None,
+    person: UUID | None = None,
+    before: UUID | None = None,
 ) -> ActivityPage:
-    found = await activity.lines(context, group, before, LINES + 1)
+    found = await activity.lines(context, group, person, before, LINES + 1)
     return ActivityPage(
         lines=[
             Activity(
@@ -97,4 +110,5 @@ async def get_activity(
             for line in found[:LINES]
         ],
         more=len(found) > LINES,
+        people=[ActivityPerson(id=row.id, name=row.name) for row in await people.everyone(context)],
     )  # fmt: skip

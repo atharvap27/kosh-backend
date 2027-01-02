@@ -135,6 +135,13 @@ async def people_at(context: Context, outlet: UUID, right: str | None = None) ->
     )  # fmt: skip
 
 
+async def everyone(context: Context) -> Sequence[Row[Any]]:
+    """Of all outlets, by name. Those who left come last."""
+    return await context.tx.all(
+        "select id, name from identity.people where name <> '' order by archived_at is not null, name, id"
+    )
+
+
 async def team(
     context: Context, outlet: UUID, zone: str, day_ends: time, since: date | None, also: Sequence[UUID]
 ) -> Sequence[Row[Any]]:

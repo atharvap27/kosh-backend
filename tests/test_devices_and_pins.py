@@ -114,6 +114,30 @@ async def test_the_kitchen_keeps_its_workplace(restaurant):
     assert await screen.get("/kitchen/session") is None
 
 
+async def test_an_own_role_works_on_the_captains_phone(restaurant):
+    """A waiter who may take orders signs in there. A role that may do nothing there is not in the list."""
+    roles = await restaurant.office.get("/office/roles")
+    take_orders = [[name == "Take orders and bill", False] for name in (each["name"] for each in roles["permissions"])]
+    await restaurant.office.do(
+        "PUT",
+        "/office/roles",
+        {
+            "names": [*roles["names"], "Waiter", "Guard"],
+            "permissions": [
+                {**each, "allowed": [*each["allowed"], *extra]}
+                for each, extra in zip(roles["permissions"], take_orders, strict=True)
+            ],
+        },
+    )
+    waiter = await restaurant.add_person("Waiter", "1111")
+    guard = await restaurant.add_person("Guard", "2222")
+    phone = await restaurant.pair("Captain")
+    assert [each["role"] for each in await phone.get("/kitchen/people")] == ["Waiter"]
+    assert (await phone.sign_in(waiter, "1111", "kitchen"))["status"] == "ok"
+    refused = await phone.ask("POST", "/kitchen/session", {"person": guard, "pin": "2222"})
+    assert refused.status_code == 404
+
+
 async def test_removing_a_person_or_changing_a_pin_counts_at_once(restaurant):
     cashier = await restaurant.add_person("Cashier", "1234")
     till = await restaurant.pair()
@@ -184,6 +208,9 @@ async def test_changing_your_own_pin(place):
     assert (await till.sign_in(place.cashier, "2222"))["status"] == "ok"
     lines = (await place.restaurant.office.get("/office/activity"))["lines"]
     assert "own PIN" in lines[0]["what"], lines[0]
+    mine = await place.restaurant.office.get(f"/office/activity?person={place.cashier}")
+    assert {line["who"] for line in mine["lines"]} == {"Sunita Pawar"}
+    assert str(place.cashier) in {each["id"] for each in mine["people"]}
 
 
 def _question(bill, amount=5000, action="discount"):

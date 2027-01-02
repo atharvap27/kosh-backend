@@ -408,8 +408,15 @@ class Activity(Shape):
     place: str
 
 
+class ActivityPerson(Shape):
+    id: UUID
+    name: str
+
+
 class ActivityPage(Shape):
     lines: list[Activity]
+    # Whose lines the owner can choose, also of people who left.
+    people: list[ActivityPerson]
     # Whether there are older ones.
     more: bool
 
