@@ -219,8 +219,10 @@ class Done(NamedTuple):
     device: str | None
 
 
-async def lines(context: Context, group: Group | None, before: UUID | None, most: int) -> list[Done]:
-    """The newest first. `before` is the last line that is shown already."""
+async def lines(
+    context: Context, group: Group | None, person: UUID | None, before: UUID | None, most: int
+) -> list[Done]:
+    """The newest first, of everyone or of one person. `before` is the last line that is shown already."""
     actions = [action for action, (own, _) in WORDS.items() if group in (None, own)]
     rows: Sequence[Row[Any]] = await context.tx.all(
         "select a.id, a.at, a.action, coalesce(a.amount, 0) as amount, coalesce(a.before, '{}') as before, coalesce(a.after, '{}') as after,"
@@ -230,9 +232,10 @@ async def lines(context: Context, group: Group | None, before: UUID | None, most
         " from core.audit_log a left join identity.people w on w.id = a.person_id left join identity.people y on y.id = a.approver_id"
         " left join identity.approvals v on v.id = a.approval_id left join identity.devices d on d.id = a.device_id left join identity.people s on s.id = a.subject_id"
         " where (a.outlet_id = :outlet or a.outlet_id is null) and a.action = any(:actions)"
+        " and (cast(:person as uuid) is null or a.person_id = :person)"
         " and (cast(:before as uuid) is null or (a.at, a.id) < (select at, id from core.audit_log where id = :before))"
         " order by a.at desc, a.id desc limit :most",
-        outlet=context.outlet, actions=actions, before=before, most=most,
+        outlet=context.outlet, actions=actions, person=person, before=before, most=most,
     )  # fmt: skip
     return [
         Done(

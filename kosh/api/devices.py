@@ -1,8 +1,10 @@
 """Pairing a device, and staff who sign in with a PIN."""
 
+from typing import Any
 from uuid import UUID
 
 from fastapi import APIRouter, Request, Response
+from sqlalchemy import Row
 
 from kosh import customers, floor, menu, orders, restaurants
 from kosh.api.access import DEVICE_KEEPS, address_of, anyone, app_of, cookie_of, device, set_cookie, staff
@@ -44,6 +46,8 @@ from kosh.identity import devices, people, pins
 router = APIRouter()
 
 KITCHEN_TITLES = {"Manager", "Head chef", "Tandoor chef", "Captain", "Helper"}
+# An owner's own role, such as "Waiter", works there too if it may do one of these.
+KITCHEN_RIGHTS = ("bill.make", "dish.ready")
 # What a pairing code can be for, to work in each app.
 CODES_FOR = {"counter": {"Counter"}, "kitchen": {"Kitchen", "Captain"}}
 
@@ -171,9 +175,14 @@ async def get_person_rights(context: Context, person: UUID) -> Rights:
 @router.get("/kitchen/people")
 @reads(device)
 async def get_kitchen_people(context: Context) -> list[StaffMember]:
-    return [
-        staff_member(row) for row in await people.people_at(context, context.outlet_id) if row.title in KITCHEN_TITLES
-    ]
+    return [staff_member(row) for row in await kitchen_people(context)]
+
+
+async def kitchen_people(context: Context) -> list[Row[Any]]:
+    outlet = context.outlet_id
+    able = {row.id for right in KITCHEN_RIGHTS for row in await people.people_at(context, outlet, right)}
+    everyone = await people.people_at(context, outlet)
+    return [row for row in everyone if row.title in KITCHEN_TITLES or (row.title != "Cashier" and row.id in able)]
 
 
 @router.get("/kitchen/session")
@@ -185,7 +194,7 @@ async def get_kitchen_session(request: Request) -> KitchenSession | None:
 
 @router.post("/kitchen/session")
 async def sign_in_to_kitchen(request: Request, body: PinTry) -> SignInResult:
-    return await _sign_in(request, body, titles=KITCHEN_TITLES)
+    return await _sign_in(request, body, in_kitchen=True)
 
 
 @router.put("/kitchen/session/workplace", status_code=204)
@@ -218,12 +227,14 @@ async def get_tables(context: Context) -> list[Table]:
 
 # ---------- shared by the till and the kitchen
 async def _sign_in(
-    request: Request, body: PinTry, *, right: str | None = None, titles: set[str] | None = None
+    request: Request, body: PinTry, *, right: str | None = None, in_kitchen: bool = False
 ) -> SignInResult:
     """Not a command that can be repeated: each request counts as one try."""
     async with entered(request, device) as context:
-        here = await people.people_at(context, context.outlet_id, right)
-        row = next((each for each in here if each.id == body.person and (titles is None or each.title in titles)), None)
+        here = (
+            await kitchen_people(context) if in_kitchen else await people.people_at(context, context.outlet_id, right)
+        )
+        row = next((each for each in here if each.id == body.person), None)
         if row is None:
             raise not_found("This person")
         result = pin_result(await pins.check(context, body.person, body.pin))
